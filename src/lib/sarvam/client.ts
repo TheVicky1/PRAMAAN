@@ -84,7 +84,22 @@ export async function sarvamFetchJson<T>(
         );
       }
 
-      return (await response.json()) as T;
+      // Some endpoints answer with no body (DELETE /voices/delete/{id} is 204).
+      const bodyText = await response.text();
+      if (!bodyText.trim()) {
+        return undefined as T;
+      }
+      try {
+        return JSON.parse(bodyText) as T;
+      } catch {
+        // Not retried: the request itself succeeded, so sending it again
+        // would repeat (and bill) the work.
+        throw new SarvamApiError(
+          `Sarvam API returned a non-JSON body on ${endpoint}`,
+          502,
+          endpoint
+        );
+      }
     } catch (error) {
       lastError = error;
       if (error instanceof SarvamApiError) {

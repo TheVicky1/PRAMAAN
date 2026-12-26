@@ -19,6 +19,8 @@ services:
         generateValue: true
       - key: MCP_API_KEY
         generateValue: true
+      - key: AGNIPARIKSHA_RUN_KEY
+        generateValue: true
       - key: NEXT_PUBLIC_APP_URL
         sync: false
 

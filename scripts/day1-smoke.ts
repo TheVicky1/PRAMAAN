@@ -79,23 +79,38 @@ const checks: SmokeCheck[] = [
     name: "Sarvam Prism (/v2/systemone)",
     run: async () => {
       const data = await postJson("/v2/systemone", {
-        question: 'Do "Karthik" and "Kartik" refer to the same Indian name variant?',
-        context: "Participant spoken intro vs college admission letter.",
+        model: "sarvam-prism",
+        state: "Spoken name: Karthik\nName on document: Kartik",
+        questions: {
+          same_person: {
+            type: "noul",
+            instructions:
+              "Are the spoken name and the name on the document the same person's name, allowing for spelling variants of Indian names?",
+          },
+        },
       });
-      return `Answer=${String(data.answer)}, Prob=${String(data.probability ?? data.confidence ?? "n/a")}`;
+      const answers = data.answers as Record<string, { noul?: number }> | undefined;
+      const noul = answers?.same_person?.noul;
+      if (typeof noul !== "number") {
+        throw new Error("Prism returned no probability.");
+      }
+      return `Probability of yes: ${noul.toFixed(3)}`;
     },
   },
   {
     name: "Bulbul v4-flash TTS (hi-IN)",
     run: async () => {
       const data = await postJson("/text-to-speech", {
-        inputs: ["नमस्ते आरव शर्मा, आपका कार्ड तैयार है।"],
-        target_language_code: "hi-IN",
+        text: "नमस्ते आरव शर्मा, आपका कार्ड तैयार है।",
+        language_code: "hi-IN",
         model: "bulbul:v4-flash",
-        speaker: "anushka",
+        speaker: "aparna_hi_customer",
       });
       const audios = data.audios as string[] | undefined;
-      return `Audio base64 length: ${audios?.[0]?.length ?? 0}`;
+      if (!audios?.[0]) {
+        throw new Error("Bulbul returned no audio.");
+      }
+      return `Audio base64 length: ${audios[0].length}`;
     },
   },
 ];

@@ -16,7 +16,7 @@ export interface SessionPayload {
   exp: number;
 }
 
-function getAuthSecret(): string {
+export function getAuthSecret(): string {
   const secret = process.env.AUTH_SECRET?.trim();
   if (secret) {
     return secret;

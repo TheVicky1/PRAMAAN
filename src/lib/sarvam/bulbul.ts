@@ -3,6 +3,24 @@ import { SarvamApiError, sarvamFetchJson } from "./client";
 
 export const BULBUL_MAX_CHARS = 2500;
 
+/**
+ * Default `bulbul:v4-flash` voice per language. v4-flash speaker ids have the
+ * form `<name>_<lang>_<style>`; the older bare names (`anushka`) get a 400.
+ * Each id below was accepted by the live API on 26 Dec 2026.
+ */
+export const BULBUL_DEFAULT_SPEAKERS: Record<LanguageCode, string> = {
+  "hi-IN": "aparna_hi_customer",
+  "ta-IN": "nila_ta_customer",
+  "te-IN": "bindu_te_customer",
+  "kn-IN": "sahana_kn_customer",
+  "ml-IN": "sreejith_ml_customer",
+  "bn-IN": "roopa_bn_conversational",
+  "mr-IN": "ishita_mr_conversational",
+  "gu-IN": "pooja_gu_customer",
+  "pa-IN": "anand_pa_customer",
+  "od-IN": "subhashree_or_customer",
+};
+
 interface BulbulApiResponse {
   audios?: string[];
   request_id?: string;
@@ -17,6 +35,7 @@ export interface SynthesizeSpeechResult {
 /**
  * Synthesizes speech using Bulbul v4 Flash (`bulbul:v4-flash`).
  * Enforces the documented 2,500-character limit per request.
+ * Returns base64 WAV.
  */
 export async function synthesizeSpeech(params: {
   text: string;
@@ -35,16 +54,17 @@ export async function synthesizeSpeech(params: {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({
-      inputs: [safeText],
-      target_language_code: ttsLang,
+      text: safeText,
+      language_code: ttsLang,
       model: "bulbul:v4-flash",
-      speaker: params.speaker ?? "anushka",
+      speaker: params.speaker ?? BULBUL_DEFAULT_SPEAKERS[params.languageCode],
     }),
   });
 
-  return {
-    audioBase64: data.audios?.[0] ?? "",
-    languageCodeUsed: ttsLang,
-    truncated,
-  };
+  const audioBase64 = data?.audios?.[0];
+  if (!audioBase64) {
+    throw new SarvamApiError("Bulbul returned no audio.", 502, "/text-to-speech");
+  }
+
+  return { audioBase64, languageCodeUsed: ttsLang, truncated };
 }
