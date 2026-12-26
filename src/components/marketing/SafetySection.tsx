@@ -60,7 +60,7 @@ export function SafetySection() {
           <Guarantee
             className="bg-signal"
             title="Keep your documents"
-            body="An uploaded letter is deleted as soon as its details are read. Only the badge details are saved."
+            body="We delete your letter as soon as its details are read, and save only the badge details. Sarvam, which reads it for us, keeps its job data for 8 days."
           >
             <div className="divide-y divide-line hand-drawn bg-white text-ink px-5">
               <p className="flex items-center gap-3 py-4 text-ink-soft">

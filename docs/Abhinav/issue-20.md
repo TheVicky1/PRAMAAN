@@ -13,7 +13,14 @@ The first version from #39 (3D badge hero, story, product switches, Agnipariksha
 - `src/app/page.tsx` is back to the version in #45. It mounts `Hero`, `LanguageShowcase`, `SharePost`, `SafetySection` and `FaqFooter`.
 - The components and styles that only #39 used are deleted, along with their test and screenshots.
 - `@react-three/fiber`, `@react-three/drei` and `@react-three/rapier` are removed. `three` stays because the campus uses it.
-- No file from #45 is changed. How those sections work is written up in `docs/Harshita/issue-15.md`.
+- How the sections from #45 work is written up in `docs/Harshita/issue-15.md`.
+
+A second PR then added:
+- `SarvamSection.tsx` and `sarvam-tools.ts`: the 11 Sarvam products. Pick one to take it away, and the sample badge shows what is lost. Wording is in `sarvam-tools.ts`. Voice Agents is marked as still being built, because #19 is open.
+- A "Sarvam" link in the navigation.
+- An "Issued by" line on every sample badge and on the share picture.
+- Safety wording that says Sarvam keeps its job data for 8 days.
+- `widest` in `campus/engine.ts`: on windows wider than 3:2 the first camera shot shows more to the sides, so the campus no longer covers the hero text.
 
 ## Fallbacks & Edge Cases Handled
 - Without WebGL 2, or with reduced motion on, the hero and footer show a still drawing.
@@ -22,22 +29,20 @@ The first version from #39 (3D badge hero, story, product switches, Agnipariksha
 ## Asked for in #20 but not on this page
 - The problem and personal story section.
 - The six-step walkthrough. The hero has three steps instead.
-- The grid of 11 Sarvam products with the Removal Test.
 - The Agnipariksha teaser. The hero and footer link to the scoreboard.
 
 The old code is in the history of #39 (`d8e6986`) if any of it is needed again.
 
 ## Still open
-- At 1920x940 the classroom roof covers the last line of the hero text. Reported on #45.
-- The sample badge and the share picture have no "Issued by" line.
-- "An uploaded letter is deleted as soon as its details are read" is true for our server only. Sarvam keeps Document AI job data for 8 days.
+- At 1366x650 the last line of the language section is cut by about 10px. It was like that before.
+- The page says a post opens in LinkedIn, WhatsApp or X with the picture ready. Check this when #21 is built.
 - `/app/organiser`, `/participate/demo`, `/agnipariksha` and `/agnipariksha/submit` show the 404 page until their issues land.
 
 ## Verification & Proof
 ```
 npm run lint       no findings
 npm run typecheck  no errors
-npm test           Test Files 18 passed (18), Tests 320 passed (320)
-npm run build      ○ /  7.48 kB  119 kB
+npm test           Test Files 19 passed (19), Tests 326 passed (326)
+npm run build      ○ /  9.64 kB  121 kB
 ```
-Checked in Chrome at 1440x900 and 390x844: no sideways scroll, no errors while scrolling, both 3D scenes load. Screenshots are in `docs/Abhinav/screenshots/issue-20/`. Safari and real phones were not tested.
+The hero was checked in Chrome at 1366x650, 1440x900, 1536x730, 1920x940, 1920x1000 and 2560x1250, and the other sections at 1366x650, 1440x900 and 390x844: no sideways scroll, no errors while scrolling, both 3D scenes load. Screenshots are in `docs/Abhinav/screenshots/issue-20/`. Safari and real phones were not tested.
