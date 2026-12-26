@@ -70,8 +70,13 @@ export interface OrganiserRecord {
 export interface EventThemeConfig {
   primaryColor: string;
   accentColor: string;
-  badgeStyle: "minimal" | "modern" | "classic";
+  badgeStyle: "minimal" | "modern" | "classic" | "woven" | "arch" | "bold";
+  /** Details shown for each person, such as "college" or "role". */
   fields: string[];
+  /** One language for every badge. Missing means each person's own language. */
+  language?: LanguageCode;
+  /** College or organisation printed under the event name. */
+  hostName?: string;
 }
 
 export interface EventConfig {
