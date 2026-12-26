@@ -27,7 +27,7 @@
 
 ## Phase 3: Core PRAMAAN App — Core 6 Sarvam Products (Dec 27–28)
 - [x] Organiser Auth (`scrypt` + HMAC cookies), Event CRUD + Prompt-to-Template (`105B`), Card Approval APIs, Public `/api/verify/[cardId]`, & Gov-ID lookalike guard (Vicky, Issue #10, PR #30 & #35)
-- [ ] Organiser Dashboard (`/app/organiser`) + Prompt-to-Template Studio + Review Queue UI (Harshita, `#16`)
+- [x] Organiser Dashboard (`/app/organiser`) + Prompt-to-Template Studio + Review Queue UI (Harshita, `#16`)
 - [ ] Voice Intake Pipeline (`Saaras` → `105B` → `Mayura` → `pronunciation_fixes` → `Bulbul`) + Voice Correction Loop (Abhinav, `#12`)
 - [ ] Document Intake Pipeline (`Document AI` → immediate `try/finally` file deletion → `Prism` match check → `Token Factory` consensus) (Abhinav, `#13`)
 - [ ] Participant No-Login Mobile UI (`/participate/[eventId]`) (Harshita, `#17`)
