@@ -1,0 +1,225 @@
+/**
+ * Shared TypeScript contracts and language mappings for PRAMAAN & Agnipariksha.
+ * All 4 team streams build against these interfaces to enable parallel, non-blocking work.
+ */
+
+export type LanguageCode =
+  | "hi-IN"
+  | "ta-IN"
+  | "te-IN"
+  | "kn-IN"
+  | "ml-IN"
+  | "bn-IN"
+  | "mr-IN"
+  | "gu-IN"
+  | "pa-IN"
+  | "od-IN";
+
+export interface SupportedLanguage {
+  code: LanguageCode;
+  /** Odia uses or-IN on realtime STT endpoints and od-IN elsewhere. */
+  sttCode: string;
+  englishName: string;
+  nativeName: string;
+  scriptName: string;
+}
+
+export const SUPPORTED_LANGUAGES: readonly SupportedLanguage[] = [
+  { code: "hi-IN", sttCode: "hi-IN", englishName: "Hindi", nativeName: "हिन्दी", scriptName: "Devanagari" },
+  { code: "ta-IN", sttCode: "ta-IN", englishName: "Tamil", nativeName: "தமிழ்", scriptName: "Tamil" },
+  { code: "te-IN", sttCode: "te-IN", englishName: "Telugu", nativeName: "తెలుగు", scriptName: "Telugu" },
+  { code: "kn-IN", sttCode: "kn-IN", englishName: "Kannada", nativeName: "ಕನ್ನಡ", scriptName: "Kannada" },
+  { code: "ml-IN", sttCode: "ml-IN", englishName: "Malayalam", nativeName: "മലയാളം", scriptName: "Malayalam" },
+  { code: "bn-IN", sttCode: "bn-IN", englishName: "Bengali", nativeName: "বাংলা", scriptName: "Bengali" },
+  { code: "mr-IN", sttCode: "mr-IN", englishName: "Marathi", nativeName: "मराठी", scriptName: "Devanagari" },
+  { code: "gu-IN", sttCode: "gu-IN", englishName: "Gujarati", nativeName: "ગુજરાતી", scriptName: "Gujarati" },
+  { code: "pa-IN", sttCode: "pa-IN", englishName: "Punjabi", nativeName: "ਪੰਜਾਬੀ", scriptName: "Gurmukhi" },
+  { code: "od-IN", sttCode: "or-IN", englishName: "Odia", nativeName: "ଓଡ଼ିଆ", scriptName: "Odia" },
+] as const;
+
+export const LANGUAGE_BY_CODE: Record<LanguageCode, SupportedLanguage> =
+  SUPPORTED_LANGUAGES.reduce(
+    (acc, lang) => {
+      acc[lang.code] = lang;
+      return acc;
+    },
+    {} as Record<LanguageCode, SupportedLanguage>
+  );
+
+/**
+ * Resolves the exact Sarvam API language code for a given endpoint type.
+ * Ensures Odia uses `or-IN` for STT (`saaras`) and `od-IN` for translate/TTS/LLM.
+ */
+export function resolveSarvamLanguageCode(
+  code: LanguageCode,
+  endpoint: "stt" | "translate" | "tts" | "llm"
+): string {
+  const entry = LANGUAGE_BY_CODE[code];
+  return endpoint === "stt" ? entry.sttCode : entry.code;
+}
+
+export type CardStatus = "pending" | "flagged" | "valid" | "expired" | "revoked";
+
+export interface OrganiserRecord {
+  id: string;
+  email: string;
+  name: string;
+  createdAt: string;
+}
+
+export interface EventThemeConfig {
+  primaryColor: string;
+  accentColor: string;
+  badgeStyle: "minimal" | "modern" | "classic";
+  fields: string[];
+}
+
+export interface EventConfig {
+  id: string;
+  organiserId: string;
+  name: string;
+  prompt: string;
+  themeConfig: EventThemeConfig;
+  logoUrl: string | null;
+  hashtag: string | null;
+  socialHandles: string | null;
+  createdAt: string;
+}
+
+export interface CardRecord {
+  id: string;
+  eventId: string;
+  status: CardStatus;
+  languageCode: LanguageCode;
+  fullNameEn: string;
+  fullNameNative: string;
+  fields: Record<string, string>;
+  voiceClipUrl: string | null;
+  clonedVoiceId: string | null;
+  prismConfidence: number | null;
+  flagReasons: string[];
+  approvedBy: string | null;
+  approvedAt: string | null;
+  createdAt: string;
+}
+
+export interface PublicVerifyResponse {
+  cardId: string;
+  status: CardStatus;
+  eventName: string;
+  issuerName: string;
+  issuedAt: string | null;
+  languageCode: LanguageCode;
+  fullNameEn: string;
+  fullNameNative: string;
+  fields: Record<string, string>;
+  audioUrl: string | null;
+}
+
+export interface VoiceIntakeResponse {
+  cardDraft: {
+    languageCode: LanguageCode;
+    fullNameEn: string;
+    fullNameNative: string;
+    fields: Record<string, string>;
+  };
+  transcript: string;
+  missingFields: string[];
+  followUpQuestion: string | null;
+  readBackText: string;
+  readBackAudioBase64: string | null;
+  socialCaptionEn: string;
+  socialCaptionNative: string;
+}
+
+export interface VoiceCorrectResponse {
+  updatedDraft: VoiceIntakeResponse["cardDraft"];
+  transcript: string;
+  readBackText: string;
+  readBackAudioBase64: string | null;
+}
+
+export interface DocIntakeResponse {
+  cardId: string;
+  status: CardStatus;
+  extractedFields: Record<string, string>;
+  fullNameEn: string;
+  fullNameNative: string;
+  prismConfidence: number | null;
+  flagReasons: string[];
+}
+
+export type AgniparikshaItemType =
+  | "own_name"
+  | "surname"
+  | "parent_name"
+  | "hometown"
+  | "college"
+  | "address";
+
+export type AgniparikshaStep = "hear" | "read" | "write" | "say";
+
+export interface AgniparikshaVolunteer {
+  id: string;
+  displayName: string;
+  nativeLanguage: LanguageCode;
+  consentPublishName: boolean;
+  consentPublishAudio: boolean;
+  createdAt: string;
+}
+
+export interface AgniparikshaItem {
+  id: string;
+  volunteerId: string;
+  itemType: AgniparikshaItemType;
+  expectedEn: string;
+  expectedNative: string;
+  audioUrl: string | null;
+  docImageUrl: string | null;
+}
+
+export interface AgniparikshaResult {
+  id: string;
+  itemId: string;
+  step: AgniparikshaStep;
+  modelOutput: string;
+  autoPassed: boolean;
+  ownerPassed: boolean | null;
+  suggestedRespelling: string | null;
+  respellingAccepted: boolean;
+  createdAt: string;
+}
+
+export interface PronunciationFix {
+  id: string;
+  originalName: string;
+  languageCode: LanguageCode;
+  acceptedRespelling: string;
+  sourceResultId: string | null;
+  createdAt: string;
+}
+
+export interface AgniparikshaStepStats {
+  step: AgniparikshaStep;
+  total: number;
+  autoPassed: number;
+  ownerPassed: number;
+}
+
+export interface AgniparikshaStatsResponse {
+  totalItems: number;
+  gapNumberPercent: number;
+  byStep: AgniparikshaStepStats[];
+  consentedExamples: Array<{
+    originalName: string;
+    languageCode: LanguageCode;
+    step: AgniparikshaStep;
+    modelOutput: string;
+    acceptedRespelling: string | null;
+  }>;
+}
+
+export interface ApiErrorResponse {
+  error: string;
+  code?: string;
+}
