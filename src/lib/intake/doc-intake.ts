@@ -162,7 +162,7 @@ export async function saveCard(
 
 async function readDocument(
   upload: DocUpload,
-  fieldNames: string[],
+  languageCode: LanguageCode,
   deps: DocIntakeDeps
 ): Promise<string> {
   if (!upload.bytes) {
@@ -175,7 +175,10 @@ async function readDocument(
       // A fixed name, so the holder's own file name is not sent on.
       filename: `document.${extension}`,
       mimeType: upload.mimeType,
-      prompt: `Extract the person's full name and: ${fieldNames.join(", ")}.`,
+      // No field names: Document AI only reads the page text. The fields are
+      // then picked out twice, by 105B and by the second model, so the two
+      // readings that get compared are independent of each other.
+      languageCode,
     });
     const fromFields = Object.entries(result.fields)
       .map(([k, v]) => `${k}: ${v}`)
@@ -196,7 +199,7 @@ export async function runDocIntake(
   try {
     const fieldNames = await loadEventFields(input.eventId, deps.dbQuery);
 
-    const documentText = await readDocument(input.upload, fieldNames, deps);
+    const documentText = await readDocument(input.upload, input.languageCode, deps);
     if (!documentText) {
       throw new DocIntakeError(
         "No text could be read from this document. Try a clearer scan or photo.",
@@ -227,8 +230,30 @@ export async function runDocIntake(
     const spokenName = cleanName(spoken?.fullNameEn ?? "");
     const spokenForPrism = sanitiseNameForPrism(spokenName);
     const documentName = first.fullNameEn;
+    const documentNative = first.fullNameNative;
+    const flagReasons: string[] = [];
+
     // The holder's own spelling wins. A differing document only adds a flag.
-    const fullNameEn = spokenName || documentName;
+    let fullNameEn = spokenName || documentName;
+    if (!fullNameEn && documentNative) {
+      // The document prints the name in native script only.
+      try {
+        fullNameEn = cleanName(
+          await deps.transliterateName({
+            input: documentNative,
+            sourceLanguageCode: input.languageCode,
+            targetLanguageCode: "en-IN",
+          })
+        );
+      } catch {
+        fullNameEn = "";
+      }
+      if (fullNameEn) {
+        flagReasons.push(
+          `English name "${fullNameEn}" was machine-made from "${documentNative}" on the document, please check the spelling`
+        );
+      }
+    }
     if (!fullNameEn) {
       throw new DocIntakeError(
         "No name could be found in this document.",
@@ -245,8 +270,9 @@ export async function runDocIntake(
       deps.secondOpinionComplete({ messages }),
     ]);
 
-    const flagReasons: string[] = [];
     let prismConfidence: number | null = null;
+    // True only when nothing stands between the spoken and the document name.
+    let namesAgree = !spokenName;
     if (prism.status === "rejected") {
       flagReasons.push(
         `Name check could not run: spoken "${spokenName}" and document "${documentName}" were not compared`
@@ -255,8 +281,11 @@ export async function runDocIntake(
       prismConfidence = prism.value.probability;
       const reason = prismFlagReason(prism.value, spokenName, documentName);
       if (reason) flagReasons.push(reason);
+      else namesAgree = true;
     } else if (spokenName) {
-      flagReasons.push(`No name found in the document to compare with spoken "${spokenName}"`);
+      flagReasons.push(
+        `No English-letter name found in the document to compare with spoken "${spokenName}"`
+      );
     }
 
     const merged = mergeFields(first.fields, spoken?.fields ?? {}, fieldNames);
@@ -269,32 +298,39 @@ export async function runDocIntake(
 
     flagReasons.push(...secondReasons, ...merged.reasons);
 
-    // The native name is always made on the server from the name we kept.
-    // A native name sent by the client is the holder's version, so it is
-    // kept, but only an exact match with ours avoids a flag.
+    // The native name is never taken from the client unchecked. The check
+    // is the spelling printed on the document when the document is about the
+    // same person, else a machine transliteration of the name we kept. A
+    // native name sent by the client is the holder's version, so it is kept,
+    // but only an exact match avoids a flag.
     const suppliedNative = spokenName ? cleanName(spoken?.fullNameNative ?? "") : "";
-    let transliterated = "";
-    try {
-      transliterated = cleanName(
-        await deps.transliterateName({
-          input: fullNameEn,
-          sourceLanguageCode: "en-IN",
-          targetLanguageCode: input.languageCode,
-        })
-      );
-    } catch {
-      transliterated = "";
+    const printedNative = namesAgree ? documentNative : "";
+    let reference = printedNative;
+    if (!reference) {
+      try {
+        reference = cleanName(
+          await deps.transliterateName({
+            input: fullNameEn,
+            sourceLanguageCode: "en-IN",
+            targetLanguageCode: input.languageCode,
+          })
+        );
+      } catch {
+        reference = "";
+      }
     }
-    const fullNameNative = suppliedNative || transliterated || fullNameEn;
-    if (!transliterated) {
+    const fullNameNative = suppliedNative || reference || fullNameEn;
+    if (!reference) {
       flagReasons.push(
         suppliedNative
           ? `Native name "${suppliedNative}" was supplied by the participant and could not be checked`
           : "Native script name could not be generated, English name is shown instead"
       );
-    } else if (suppliedNative && suppliedNative.normalize("NFC") !== transliterated.normalize("NFC")) {
+    } else if (suppliedNative && suppliedNative.normalize("NFC") !== reference.normalize("NFC")) {
       flagReasons.push(
-        `Native name "${suppliedNative}" was supplied by the participant and differs from transliteration "${transliterated}"`
+        printedNative
+          ? `Native name "${suppliedNative}" was supplied by the participant and differs from "${reference}" printed on the document`
+          : `Native name "${suppliedNative}" was supplied by the participant and differs from the machine transliteration "${reference}". Either one may be wrong, please check the spelling`
       );
     }
 

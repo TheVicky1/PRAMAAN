@@ -278,7 +278,12 @@ describe("POST /api/doc-intake decisions", () => {
     expect(String(fetchMock.mock.calls[0][0])).toContain("/v2/chat/completions");
     expect(body).toMatchObject({ model: "gemma4", reasoning_effort: "low", max_tokens: 2048 });
     expect(body.messages).toEqual(vi.mocked(sarvam.chatComplete).mock.calls[0][0].messages);
-    expect(vi.mocked(sarvam.extractDocument).mock.calls[0][0].filename).toBe("document.pdf");
+    // Page text mode: no field names, so 105B and the second model both read
+    // the same text on their own. The participant's language is passed on.
+    const extractArgs = vi.mocked(sarvam.extractDocument).mock.calls[0][0];
+    expect(extractArgs).toMatchObject({ filename: "document.pdf", languageCode: "ta-IN" });
+    expect(extractArgs.fieldNames).toBeUndefined();
+    expect(extractArgs.prompt).toBeUndefined();
   });
 
   it("uses SARVAM_SECOND_MODEL when it is set", async () => {
@@ -329,7 +334,7 @@ describe("POST /api/doc-intake decisions", () => {
     expect(body.status).toBe("flagged");
     expect(body.fullNameNative).toBe("Organiser Approved VIP");
     expect(body.flagReasons).toEqual([
-      `Native name "Organiser Approved VIP" was supplied by the participant and differs from transliteration "${NATIVE}"`,
+      `Native name "Organiser Approved VIP" was supplied by the participant and differs from the machine transliteration "${NATIVE}". Either one may be wrong, please check the spelling`,
     ]);
     expect(insertCalls(db)[0][1]?.[1]).toBe("flagged");
   });
@@ -352,6 +357,87 @@ describe("POST /api/doc-intake decisions", () => {
     const draft = { fullNameEn: "Karthik Rao", fields: {} };
     const body = await (await POST(buildRequest({ spokenDraft: draft }))).json();
     expect(body).toMatchObject({ status: "pending", fullNameNative: NATIVE });
+  });
+
+  describe("when the document prints the name in native script", () => {
+    const DOC_NATIVE = "கார்த்திக் ராவ்";
+    const withNative = (fullNameEn = "Kartik Rao") =>
+      JSON.stringify({
+        fullNameEn,
+        fullNameNative: DOC_NATIVE,
+        fields: { college: "IIT Madras", role: "Mentor" },
+      });
+    const useReading = (reading: string) => {
+      mockDb();
+      mockSecondModel(reading);
+      vi.mocked(sarvam.chatComplete).mockResolvedValue(reading);
+      vi.mocked(sarvam.transliterateName).mockResolvedValue("கார்திக் ராவ்");
+    };
+
+    it("uses the printed native name and does not transliterate", async () => {
+      useReading(withNative());
+      const body = await (await POST(buildRequest())).json();
+      expect(body).toMatchObject({ status: "pending", fullNameNative: DOC_NATIVE, flagReasons: [] });
+      expect(sarvam.transliterateName).not.toHaveBeenCalled();
+    });
+
+    it("accepts a client native name that equals the printed one", async () => {
+      useReading(withNative());
+      const body = await (await POST(buildRequest({ spokenDraft: SPOKEN }))).json();
+      expect(body).toMatchObject({ status: "pending", fullNameNative: DOC_NATIVE, flagReasons: [] });
+      expect(sarvam.transliterateName).not.toHaveBeenCalled();
+    });
+
+    it("flags a client native name that differs from the printed one", async () => {
+      useReading(withNative());
+      const draft = { ...SPOKEN, fullNameNative: "கார்திக் ராவ்" };
+      const body = await (await POST(buildRequest({ spokenDraft: draft }))).json();
+      expect(body.fullNameNative).toBe("கார்திக் ராவ்");
+      expect(body.flagReasons).toEqual([
+        `Native name "கார்திக் ராவ்" was supplied by the participant and differs from "${DOC_NATIVE}" printed on the document`,
+      ]);
+    });
+
+    it("does not borrow the printed native name when the names were not accepted as one person", async () => {
+      useReading(withNative());
+      vi.mocked(sarvam.verifyMatchWithPrism).mockResolvedValue({
+        isMatch: false,
+        probability: 0.04,
+        verdict: "mismatch",
+      });
+      const draft = { fullNameEn: "Suresh Kumar", fields: {} };
+      const body = await (await POST(buildRequest({ spokenDraft: draft }))).json();
+      expect(body.status).toBe("flagged");
+      expect(body.fullNameNative).toBe("கார்திக் ராவ்");
+      expect(sarvam.transliterateName).toHaveBeenCalledTimes(1);
+    });
+
+    it("makes an English name from a native-only document and flags it", async () => {
+      useReading(withNative(DOC_NATIVE));
+      vi.mocked(sarvam.transliterateName).mockResolvedValue("Karthik Rao");
+      const body = await (await POST(buildRequest())).json();
+      expect(body).toMatchObject({
+        status: "flagged",
+        fullNameEn: "Karthik Rao",
+        fullNameNative: DOC_NATIVE,
+      });
+      expect(body.flagReasons).toEqual([
+        `English name "Karthik Rao" was machine-made from "${DOC_NATIVE}" on the document, please check the spelling`,
+      ]);
+      expect(sarvam.transliterateName).toHaveBeenCalledWith({
+        input: DOC_NATIVE,
+        sourceLanguageCode: "ta-IN",
+        targetLanguageCode: "en-IN",
+      });
+    });
+
+    it("returns 422 when a native-only name cannot be turned into English", async () => {
+      useReading(withNative(DOC_NATIVE));
+      vi.mocked(sarvam.transliterateName).mockRejectedValue(new Error("down"));
+      const res = await POST(buildRequest());
+      expect(res.status).toBe(422);
+      expect((await res.json()).code).toBe("NAME_NOT_FOUND");
+    });
   });
 
   it("cleans the spoken name before it goes to Prism", async () => {
@@ -386,7 +472,7 @@ describe("POST /api/doc-intake decisions", () => {
     const body = await (await POST(buildRequest({ spokenDraft: SPOKEN }))).json();
     expect(body).toMatchObject({ status: "flagged", fullNameEn: "Karthik Rao", prismConfidence: null });
     expect(body.flagReasons).toEqual([
-      'No name found in the document to compare with spoken "Karthik Rao"',
+      'No English-letter name found in the document to compare with spoken "Karthik Rao"',
     ]);
     expect(sarvam.verifyMatchWithPrism).not.toHaveBeenCalled();
   });
@@ -459,6 +545,11 @@ describe("POST /api/doc-intake decisions", () => {
     expect((await failed.json()).flagReasons).toEqual([SECOND_CHECK_FAILED_REASON]);
 
     mockSecondModel("");
+    expect((await (await POST(buildRequest())).json()).flagReasons).toEqual([
+      SECOND_CHECK_FAILED_REASON,
+    ]);
+
+    vi.stubGlobal("fetch", vi.fn(async () => new Response("", { status: 200 })));
     expect((await (await POST(buildRequest())).json()).flagReasons).toEqual([
       SECOND_CHECK_FAILED_REASON,
     ]);

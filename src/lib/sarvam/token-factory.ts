@@ -37,5 +37,5 @@ export async function secondOpinionComplete(params: {
     { timeoutMs: 30_000, retries: 0 }
   );
 
-  return (data.choices?.[0]?.message?.content ?? "").trim();
+  return (data?.choices?.[0]?.message?.content ?? "").trim();
 }

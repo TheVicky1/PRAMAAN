@@ -43,6 +43,7 @@ describe("parseDocReading", () => {
     const raw = 'Here it is:\n```json\n{"fullNameEn": " Kartik  Rao ", "fields": {"College": "IIT Madras", "role": ""}}\n```';
     expect(parseDocReading(raw, FIELDS)).toEqual({
       fullNameEn: "Kartik Rao",
+      fullNameNative: "",
       fields: { college: "IIT Madras" },
     });
   });
@@ -57,6 +58,39 @@ describe("parseDocReading", () => {
     expect(reading?.fields.college.length).toBe(MAX_FIELD_CHARS);
   });
 
+  it("keeps the printed native name apart and never leaves native script in fullNameEn", () => {
+    const both = parseDocReading(
+      JSON.stringify({ fullNameEn: "Tamilselvan Murugesan", fullNameNative: "தமிழ்செல்வன் முருகேசன்" }),
+      FIELDS
+    );
+    expect(both).toMatchObject({
+      fullNameEn: "Tamilselvan Murugesan",
+      fullNameNative: "தமிழ்செல்வன் முருகேசன்",
+    });
+    // Seen live: 105B put the Tamil spelling in fullNameEn.
+    const swapped = parseDocReading(JSON.stringify({ fullNameEn: "தமிழ்செல்வன் முருகேசன்" }), FIELDS);
+    expect(swapped).toMatchObject({ fullNameEn: "", fullNameNative: "தமிழ்செல்வன் முருகேசன்" });
+    // Seen live: both spellings in one slot, copied from a bilingual line.
+    for (const reply of [
+      { fullNameEn: "தமிழ்செல்வன் முருகேசன் / Tamilselvan Murugesan" },
+      { fullNameEn: "", fullNameNative: "தமிழ்செல்வன் முருகேசன் / Tamilselvan Murugesan" },
+      { fullNameEn: "Tamilselvan Murugesan (தமிழ்செல்வன் முருகேசன்)", fullNameNative: "" },
+    ]) {
+      expect(parseDocReading(JSON.stringify(reply), FIELDS)).toMatchObject({
+        fullNameEn: "Tamilselvan Murugesan",
+        fullNameNative: "தமிழ்செல்வன் முருகேசன்",
+      });
+    }
+    expect(
+      parseDocReading(JSON.stringify({ fullNameEn: "Karthik (Kartik) Rao / K. Rao" }), FIELDS)
+    ).toMatchObject({ fullNameEn: "Karthik (Kartik) Rao / K. Rao", fullNameNative: "" });
+    const latinInNative = parseDocReading(
+      JSON.stringify({ fullNameEn: "José D'Souza", fullNameNative: "Jose" }),
+      FIELDS
+    );
+    expect(latinInNative).toMatchObject({ fullNameEn: "José D'Souza", fullNameNative: "" });
+  });
+
   it("returns null for text with no JSON object, broken JSON, or an array", () => {
     expect(parseDocReading("I could not read this.", FIELDS)).toBeNull();
     expect(parseDocReading('{"fullNameEn": "Asha", ', FIELDS)).toBeNull();
@@ -65,22 +99,35 @@ describe("parseDocReading", () => {
 });
 
 describe("flag reasons and status", () => {
-  const first = { fullNameEn: "Kartik Rao", fields: { college: "IIT Madras", role: "Mentor" } };
+  const first = {
+    fullNameEn: "Kartik Rao",
+    fullNameNative: "கார்த்திக் ராவ்",
+    fields: { college: "IIT Madras", role: "Mentor" },
+  };
 
   it("gives no reasons when the second model agrees after normalising", () => {
-    const second = { fullNameEn: "KARTIK RAO", fields: { college: "IIT, Madras", role: "mentor" } };
+    const second = {
+      fullNameEn: "KARTIK RAO",
+      fullNameNative: "கார்த்திக்  ராவ்",
+      fields: { college: "IIT, Madras", role: "mentor" },
+    };
     expect(compareReadings(first, second, FIELDS)).toEqual([]);
   });
 
   it("names each value the second model read differently", () => {
-    const second = { fullNameEn: "Karthik Rao", fields: { college: "IIT Bombay" } };
+    const second = { fullNameEn: "Karthik Rao", fullNameNative: "கார்திக் ராவ்", fields: { college: "IIT Bombay" } };
     expect(compareReadings(first, second, FIELDS)).toEqual([
       'Second model read name as "Karthik Rao", first model read "Kartik Rao"',
+      'Second model read native name as "கார்திக் ராவ்", first model read "கார்த்திக் ராவ்"',
       'Second model read college as "IIT Bombay", first model read "IIT Madras"',
       'Second model found no role, first model read "Mentor"',
     ]);
     expect(
-      compareReadings({ fullNameEn: "A", fields: {} }, { fullNameEn: "A", fields: { role: "Judge" } }, FIELDS)
+      compareReadings(
+        { fullNameEn: "A", fullNameNative: "", fields: {} },
+        { fullNameEn: "A", fullNameNative: "", fields: { role: "Judge" } },
+        FIELDS
+      )
     ).toEqual(['Second model read role as "Judge", first model found none']);
   });
 
