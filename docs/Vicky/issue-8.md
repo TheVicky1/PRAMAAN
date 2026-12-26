@@ -1,6 +1,7 @@
 # Issue #8: Next.js + TypeScript Scaffold, Shared Contracts & Render PostgreSQL Schema
 
 - **Assignee:** Vicky Patel (`@TheVicky1`)
+- **PR:** #26
 - **Status:** Completed
 
 ## What Was Solved
