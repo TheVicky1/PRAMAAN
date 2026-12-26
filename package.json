@@ -10,7 +10,8 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "db:migrate": "node --experimental-strip-types src/lib/db/migrate.ts",
-    "smoke:day1": "node --experimental-strip-types scripts/day1-smoke.ts"
+    "smoke:day1": "node --experimental-strip-types scripts/day1-smoke.ts",
+    "verify:prod": "node --experimental-strip-types scripts/verify-prod.ts"
   },
   "dependencies": {
     "lucide-react": "^0.475.0",

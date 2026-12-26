@@ -47,7 +47,7 @@
 - [ ] **Token Factory:** Second-opinion model disagreement flagging in `/api/doc-intake` (Abhinav, `#13`)
 - [ ] **Dictate:** Organiser spoken bulk roster import (`/api/dictate-roster`) (Abhinav, `#14`)
 - [ ] **Voice Agents:** Event help-desk web widget + `/api/voice-agent/status` (Mahak, `#19`)
-- [ ] **Cowork:** `/api/mcp` MCP connector for organiser chat approvals (Vicky, `#11`)
+- [x] **Cowork:** `/api/mcp` MCP connector for organiser chat approvals (Vicky, Issue #11)
 
 ## Phase 6: 10-Language QA, Polish & Submission (Dec 28–29)
 - [ ] Test & check off all 10 languages end-to-end (`hi-IN`, `ta-IN`, `te-IN`, `kn-IN`, `ml-IN`, `bn-IN`, `mr-IN`, `gu-IN`, `pa-IN`, `od-IN`/`or-IN`) (Mahak, `#19`)
