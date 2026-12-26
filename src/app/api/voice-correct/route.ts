@@ -1,6 +1,8 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { LanguageCodeSchema, apiError, parseVoiceForm, voiceErrorResponse } from "@/lib/intake/voice-http";
+import { EditsSchema, applyEdits } from "@/lib/intake/confirm";
+import { readDraft, type DraftPayload } from "@/lib/intake/draft-token";
 import { runVoiceCorrect } from "@/lib/intake/voice-pipeline";
 
 export const runtime = "nodejs";
@@ -23,11 +25,27 @@ export async function POST(request: Request): Promise<NextResponse> {
     const parsed = await parseVoiceForm(request, ROUTE, LIMIT_PER_MINUTE);
     if (!parsed.ok) return parsed.response;
 
-    let draftJson: unknown;
-    try {
-      draftJson = JSON.parse(String(parsed.form.get("cardDraft") ?? ""));
-    } catch {
-      return apiError(400, "cardDraft must be a JSON string.", "BAD_CARD_DRAFT");
+    // A signed draft is used as it is. A plain one can be corrected, but not saved afterwards.
+    const token = parsed.form.get("draftToken");
+    let signed: DraftPayload | null = null;
+    if (token !== null) {
+      signed = readDraft(String(token));
+      if (!signed || signed.eventId !== parsed.eventId) {
+        return apiError(400, "This badge has expired. Please start again.", "DRAFT_EXPIRED");
+      }
+      // What the holder typed counts first, so speech corrects the badge they are looking at.
+      const edits = EditsSchema.safeParse(JSON.parse(String(parsed.form.get("edits") ?? "{}")));
+      if (!edits.success) return apiError(400, "The typed changes are not valid.", "BAD_EDITS");
+      signed = applyEdits(signed, edits.data);
+    }
+
+    let draftJson: unknown = signed?.draft;
+    if (!signed) {
+      try {
+        draftJson = JSON.parse(String(parsed.form.get("cardDraft") ?? ""));
+      } catch {
+        return apiError(400, "cardDraft must be a JSON string.", "BAD_CARD_DRAFT");
+      }
     }
     const draft = CardDraftSchema.safeParse(draftJson);
     if (!draft.success) {
@@ -42,6 +60,7 @@ export async function POST(request: Request): Promise<NextResponse> {
       eventId: parsed.eventId,
       languageCode: parsed.languageCode,
       draft: draft.data,
+      signed,
     });
     return NextResponse.json(body);
   } catch (err) {
