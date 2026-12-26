@@ -3,8 +3,9 @@
 import Link from "next/link";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { sameName } from "@/lib/agnipariksha/match";
-import { MAX_NAME_LENGTH, cleanName, distinctSpellings } from "@/lib/yatra/names";
+import { MAX_NAME_LENGTH, cleanName } from "@/lib/yatra/names";
 import { HOME, STOPS, type StopResult } from "@/lib/yatra/stops";
+import { Homecoming } from "./Homecoming";
 import { RouteMap } from "./RouteMap";
 import { StationBoard } from "./StationBoard";
 
@@ -72,6 +73,7 @@ export function Yatra() {
   /** Goes up when a journey is replaced, so an old one stops by itself. */
   const journey = useRef(0);
   const latest = useRef<HTMLLIElement>(null);
+  const arrival = useRef<HTMLDivElement>(null);
 
   const home = results.length === STOPS.length && !travelling;
 
@@ -86,7 +88,9 @@ export function Yatra() {
   useEffect(() => {
     if (results.length === 0) return;
     const calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    latest.current?.scrollIntoView({ block: "center", behavior: calm ? "auto" : "smooth" });
+    const behavior = calm ? "auto" : "smooth";
+    if (home) arrival.current?.scrollIntoView({ block: "start", behavior });
+    else latest.current?.scrollIntoView({ block: "center", behavior });
   }, [results.length, home]);
 
   /** Resolves when the clip ends, fails, is replaced, or takes too long. */
@@ -236,16 +240,16 @@ export function Yatra() {
             <p className="text-3xl font-bold break-words">{start}</p>
             <ol className="mt-6 space-y-8 border-l-4 border-dashed border-ink/30 pl-5" aria-live="polite">
               {results.map((result, index) => (
-                <li key={STOPS[index].id} ref={index === results.length - 1 && !home ? latest : undefined}>
+                <li key={STOPS[index].id} ref={index === results.length - 1 ? latest : undefined}>
                   <StationBoard stop={STOPS[index]} result={result} arrivedAs={results[index - 1]?.english ?? start} onPlay={(clip) => void play(clip)} />
                 </li>
               ))}
-              {home && (
-                <li ref={latest}>
-                  <Homecoming start={start} results={results} />
-                </li>
-              )}
             </ol>
+            {home && (
+              <div ref={arrival} className="scroll-mt-6 pt-10">
+                <Homecoming start={start} results={results} hasOwner={!SAMPLES.some((sample) => sameName(sample, start))} />
+              </div>
+            )}
             {travelling && results.length < STOPS.length && (
               <p className="mt-6 text-lg font-semibold" role="status">
                 {queued
@@ -268,29 +272,5 @@ export function Yatra() {
         </main>
       )}
     </div>
-  );
-}
-
-function Homecoming({ start, results }: { start: string; results: StopResult[] }) {
-  const end = results[results.length - 1].english;
-  const spellings = distinctSpellings(start, results.map((result) => result.english));
-  return (
-    <section aria-labelledby="homecoming">
-      <h2 id="homecoming" className="font-display text-[clamp(2rem,7vw,3.2rem)] leading-tight text-balance break-words">
-        {sameName(start, end) ? `You came home as ${end}` : `You left as ${start}. You came home as ${end}.`}
-      </h2>
-      <p className="mt-4 text-xl">
-        {spellings.length === 1
-          ? "Your name kept its spelling at every stop."
-          : `One person, ${spellings.length} spellings. A computer that compares letters may see ${spellings.length} people.`}
-      </p>
-      {spellings.length > 1 && (
-        <ul className="mt-4 flex flex-wrap gap-2">
-          {spellings.map((spelling) => (
-            <li key={spelling} className="border-2 border-ink bg-white px-3 py-1.5 text-lg font-semibold">{spelling}</li>
-          ))}
-        </ul>
-      )}
-    </section>
   );
 }

@@ -26,3 +26,10 @@ export function distinctSpellings(start: string, spellings: string[]): string[] 
   }
   return found;
 }
+
+/** Positions of the stops where the spelling became different from the one that arrived. */
+export function changedStops(start: string, spellings: string[]): number[] {
+  return spellings.flatMap((spelling, index) =>
+    sameName(index === 0 ? start : spellings[index - 1], spelling) ? [] : [index]
+  );
+}
