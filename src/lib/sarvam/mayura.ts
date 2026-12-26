@@ -38,7 +38,7 @@ export async function translateText(params: {
     }),
   });
 
-  return (data.translated_text ?? params.input).trim();
+  return (data?.translated_text ?? params.input).trim();
 }
 
 /**
@@ -69,5 +69,5 @@ export async function transliterateName(params: {
     }),
   });
 
-  return (data.transliterated_text ?? params.input).trim();
+  return (data?.transliterated_text ?? params.input).trim();
 }
