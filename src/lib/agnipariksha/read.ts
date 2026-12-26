@@ -14,7 +14,7 @@ interface LetterItemRow {
 
 export interface LetterField {
   itemId: string;
-  /** Printed as the label on the letter and asked for by the same name. */
+  /** Asked for by this name. The letter prints it through letterLabel. */
   field: string;
   expectedNative: string;
   done: boolean;
@@ -35,6 +35,12 @@ export function letterFields(
       done: row.done,
     };
   });
+}
+
+/** "parent_name_2" is printed as "Parent name 2". */
+export function letterLabel(field: string): string {
+  const text = field.replaceAll("_", " ");
+  return text.charAt(0).toUpperCase() + text.slice(1);
 }
 
 /** The letter page and the check below must use the same order and labels. */
