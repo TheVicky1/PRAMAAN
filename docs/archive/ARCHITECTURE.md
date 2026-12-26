@@ -21,6 +21,7 @@ PRAMAAN/
 │   ├── app/
 │   │   ├── page.tsx                  # Wrapper / Marketing Landing Page (Abhinav + Harshita)
 │   │   ├── app/organiser/            # Organiser Dashboard & Review Queue (Harshita)
+│   │   ├── event/[eventId]/          # Public Event Landing Page for social share links (Harshita)
 │   │   ├── participate/[eventId]/    # No-login Participant Voice/Doc Flow (Harshita)
 │   │   ├── verify/[cardId]/          # Public QR Verification + Hear Name (Harshita)
 │   │   ├── agnipariksha/             # Scoreboard, Submit, Judge Pages (Mahak)
@@ -64,6 +65,7 @@ PRAMAAN/
 4. **`agnipariksha_volunteers`**: `id`, `display_name`, `native_language`, `consent_publish_name` (bool), `consent_publish_audio` (bool), `created_at`
 5. **`agnipariksha_items`**: `id`, `volunteer_id`, `item_type` (`own_name` | `surname` | `parent_name` | `hometown` | `college` | `address`), `expected_en`, `expected_native`, `audio_url`, `doc_image_url`
 6. **`agnipariksha_results`**: `id`, `item_id`, `step` (`hear` | `read` | `write` | `say`), `model_output`, `auto_passed` (bool), `owner_passed` (bool), `suggested_respelling`, `respelling_accepted` (bool), `created_at`
+7. **`pronunciation_fixes`**: `id`, `original_name`, `language_code`, `accepted_respelling`, `source_result_id` (nullable FK -> `agnipariksha_results.id`), `created_at` (used by `/api/voice-intake` and `/verify/[cardId]` for Bulbul TTS)
 
 ---
 

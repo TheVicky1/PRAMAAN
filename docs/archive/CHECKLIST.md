@@ -7,7 +7,8 @@
 ## Phase 1: Foundation & Infra (Dec 26)
 - [x] GitHub repo `TheVicky1/PRAMAAN` initialized with CI/CD (`CI Gate`, `Secret Scan`, `CodeQL`, `Conventional PR Title`, `PR Size & Hygiene`)
 - [x] Branch ruleset `PRAMAAN - Protect Main` active
-- [ ] `docs/archive/*` master docs & `RULESET_ISSUE.md` merged to `main`
+- [x] `docs/archive/*` master docs & `RULESET_ISSUE.md` merged to `main` (PR #7)
+- [x] All 16 GitHub Issues (#8–#23) created, labeled, and assigned across Vicky, Abhinav, Harshita, and Mahak
 - [ ] Next.js + TypeScript + Tailwind scaffold + `src/types/pramaan.ts` shared contracts
 - [ ] Render PostgreSQL provisioned + schema/migrations pushed + `render.yaml` configured
 - [ ] Unified Sarvam SDK wrapper (`lib/sarvam/`) implemented with `reasoning_effort="none"` on 105B and Odia `or-IN`/`od-IN` handling
@@ -30,7 +31,8 @@
 - [ ] Participant No-Login Mobile UI (`/participate/[eventId]`) (Harshita)
 - [ ] Dual-Script Card Renderer + PNG/PDF Download (Harshita)
 - [ ] Public QR Verification Page (`/verify/[cardId]`) with `valid`/`revoked` + "Hear this name" (Harshita)
-- [ ] Ready-to-Post Social Kit (LinkedIn, X, WhatsApp + privacy-safe share image without ID/QR) (Harshita)
+- [ ] Public Event Page (`/event/[eventId]`) for social share links (Harshita)
+- [ ] Ready-to-Post Social Kit (LinkedIn, X, WhatsApp + privacy-safe share image without ID/QR, linking to `/event/[eventId]`) (Harshita)
 
 ## Phase 4: Agnipariksha — Name Trial Suite (Dec 27–28)
 - [ ] Consent-first Volunteer Submission Portal (`/agnipariksha/submit`) (Mahak)
@@ -49,7 +51,10 @@
 ## Phase 6: 10-Language QA, Polish & Submission (Dec 28–29)
 - [ ] Test & check off all 10 languages end-to-end (`hi`, `ta`, `te`, `kn`, `ml`, `bn`, `mr`, `gu`, `pa`, `od`)
 - [ ] Verify every Sarvam product claimed in submission is visibly called in public code
-- [ ] Verify zero secrets in repo, zero source document retention, gov-ID blocklist active
+- [ ] Verify zero secrets in repo, zero source document retention, gov-ID blocklist active, and no-login intake size/rate-limit guards active
+- [ ] Fill in the team's 2-line real personal story (Section 1) for `/` and demo video intro
+- [ ] Run 5-real-person live card test + capture raw footage on Dec 28
+- [ ] Publish daily build social posts (`@SarvamAI`, `@SarvamForDevs`, `#SarvamYearEndHackathon`) via hackathon form
 - [ ] Update `README.md` with setup steps, screenshots, language checklist, known issues, Agnipariksha stats
 - [ ] Record <2 min real-footage Demo Video (personal story → voice intake + correction → doc upload + mismatch approval → QR verify + hear name → social share → Agnipariksha scoreboard)
 - [ ] Submit Sarvam Feedback Form + Final Hackathon Update Form (same team name, all 4 emails)
