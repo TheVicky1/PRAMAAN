@@ -17,11 +17,13 @@ export async function callJudge<T>(
   } catch {
     throw new Error("No internet connection. Please try again.");
   }
-  const body = await res.json().catch(() => ({}));
+  const body = await res.json().catch(() => null);
   if (!res.ok) {
-    const error = new Error(body.error ?? "Something went wrong. Please try again.");
-    throw Object.assign(error, { code: body.code as string | undefined });
+    const error = new Error(body?.error ?? "Something went wrong. Please try again.");
+    throw Object.assign(error, { code: body?.code as string | undefined });
   }
+  // The connection can drop after a good status but before the full reply.
+  if (body === null) throw new Error("The reply did not arrive. Please try again.");
   return body as T;
 }
 
