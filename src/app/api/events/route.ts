@@ -2,19 +2,22 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { getAuthenticatedOrganiser } from "@/lib/auth/session";
 import { dbQuery } from "@/lib/db/pool";
+import { LogoSchema } from "@/lib/events/logo";
+import { ThemeSchema, generateTheme } from "@/lib/events/theme";
 import {
   GovIdBlockedError,
   assertNotGovIdLookalike,
 } from "@/lib/safety/gov-id-guard";
-import { chatComplete } from "@/lib/sarvam";
 import type { EventConfig, EventThemeConfig } from "@/types/pramaan";
 
 const CreateEventSchema = z.object({
   name: z.string().trim().min(2).max(120),
   prompt: z.string().trim().min(5).max(500),
-  logoUrl: z.string().trim().url().max(500).nullable().optional(),
+  logoUrl: LogoSchema.nullable().optional(),
   hashtag: z.string().trim().max(80).nullable().optional(),
   socialHandles: z.string().trim().max(200).nullable().optional(),
+  /** The theme the organiser saw in the preview. Generated from the prompt when missing. */
+  themeConfig: ThemeSchema.optional(),
 });
 
 interface EventRow {
@@ -41,67 +44,6 @@ function mapEventRow(row: EventRow): EventConfig {
     socialHandles: row.social_handles,
     createdAt: row.created_at,
   };
-}
-
-const DEFAULT_THEME: EventThemeConfig = {
-  primaryColor: "#1d4ed8",
-  accentColor: "#f59e0b",
-  badgeStyle: "modern",
-  fields: ["name", "college", "role"],
-};
-
-async function generateThemeFromPrompt(
-  prompt: string
-): Promise<EventThemeConfig> {
-  if (!process.env.SARVAM_API_KEY?.trim()) {
-    return DEFAULT_THEME;
-  }
-
-  try {
-    const raw = await chatComplete({
-      messages: [
-        {
-          role: "system",
-          content:
-            'Convert the badge description into ONLY valid JSON with keys: primaryColor (hex), accentColor (hex), badgeStyle ("minimal"|"modern"|"classic"), fields (string[] of 2-6 short field names).',
-        },
-        { role: "user", content: prompt },
-      ],
-      temperature: 0.1,
-      maxTokens: 256,
-    });
-
-    const match = raw.match(/\{[\s\S]*\}/);
-    if (!match) return DEFAULT_THEME;
-    const parsed = JSON.parse(match[0]) as Partial<EventThemeConfig>;
-
-    const validStyle =
-      parsed.badgeStyle === "minimal" ||
-      parsed.badgeStyle === "modern" ||
-      parsed.badgeStyle === "classic"
-        ? parsed.badgeStyle
-        : DEFAULT_THEME.badgeStyle;
-
-    return {
-      primaryColor:
-        typeof parsed.primaryColor === "string" &&
-        /^#[0-9a-f]{6}$/i.test(parsed.primaryColor)
-          ? parsed.primaryColor
-          : DEFAULT_THEME.primaryColor,
-      accentColor:
-        typeof parsed.accentColor === "string" &&
-        /^#[0-9a-f]{6}$/i.test(parsed.accentColor)
-          ? parsed.accentColor
-          : DEFAULT_THEME.accentColor,
-      badgeStyle: validStyle,
-      fields:
-        Array.isArray(parsed.fields) && parsed.fields.length > 0
-          ? parsed.fields.slice(0, 6).map((f) => String(f).trim()).filter(Boolean)
-          : DEFAULT_THEME.fields,
-    };
-  } catch {
-    return DEFAULT_THEME;
-  }
 }
 
 export async function GET(): Promise<NextResponse> {
@@ -143,9 +85,12 @@ export async function POST(request: Request): Promise<NextResponse> {
       );
     }
 
+    // Checked first so a blocked request never reaches the AI.
     assertNotGovIdLookalike(parsed.data.name, parsed.data.prompt);
 
-    const themeConfig = await generateThemeFromPrompt(parsed.data.prompt);
+    const themeConfig =
+      parsed.data.themeConfig ?? (await generateTheme(parsed.data.prompt)).themeConfig;
+    assertNotGovIdLookalike(parsed.data.name, parsed.data.prompt, themeConfig.hostName ?? "", ...themeConfig.fields);
 
     const result = await dbQuery<EventRow>(
       `INSERT INTO events (organiser_id, name, prompt, theme_config, logo_url, hashtag, social_handles)
