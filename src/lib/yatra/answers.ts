@@ -21,6 +21,8 @@ export const AnswerSchema = z
   .strict()
   .refine((answer) => answer.ownSpellings <= answer.spellings)
   .refine((answer) => new Set(answer.changedAt).size === answer.changedAt.length)
+  // A name can only break at a stop that changed it.
+  .refine((answer) => answer.brokeAt === null || answer.changedAt.includes(answer.brokeAt))
   // Every new spelling needs a stop that made it.
   .refine((answer) => answer.changedAt.length >= answer.spellings - 1)
   .refine((answer) => answer.spellings > 1 || (answer.changedAt.length === 0 && answer.brokeAt === null));

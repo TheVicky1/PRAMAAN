@@ -35,6 +35,7 @@ describe("POST /api/yatra/answer", () => {
     ["the same stop twice", { ...GOOD, changedAt: ["kolkata", "kolkata"] }],
     ["new spellings that no stop made", { ...GOOD, changedAt: ["kolkata"] }],
     ["a break without a change", { spellings: 1, ownSpellings: 1, changedAt: [], brokeAt: "kolkata" }],
+    ["a break at a stop that changed nothing", { ...GOOD, brokeAt: "chennai" }],
     ["nothing", null],
   ])("refuses %s", async (_what, body) => {
     expect((await send(body)).status).toBe(400);
