@@ -1,8 +1,14 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { POST as postAccept } from "@/app/api/agnipariksha/respell/accept/route";
 import { POST as postRespell } from "@/app/api/agnipariksha/respell/route";
-import { mergeRespellings, parseRespellings, type RejectedName } from "@/lib/agnipariksha/respell";
+import {
+  acceptRespelling,
+  mergeRespellings,
+  parseRespellings,
+  type RejectedName,
+} from "@/lib/agnipariksha/respell";
 import { resetRateLimits } from "@/lib/intake/guards";
+import { nameLookupKeys, spokenName } from "@/lib/intake/voice-pipeline";
 import {
   ITEM as RESULT,
   ITEM_2 as OTHER_RESULT,
@@ -91,6 +97,16 @@ describe("other spellings", () => {
     expect(query).not.toHaveBeenCalled();
     expect((await postAccept(judgeRequest({ resultId: RESULT, respelling, offer }))).status).toBe(200);
     expect(query.mock.calls[0][1]).toEqual([RESULT, VOLUNTEER, respelling]);
+  });
+
+  it("saves the fix the way the card read-back looks it up", async () => {
+    const query = mockQuery([], 1);
+    await acceptRespelling(VOLUNTEER, RESULT, "श्रा वणी");
+    // The English spelling is the key, so any card with that name finds the fix.
+    expect(query.mock.calls[0][0]).toMatch(/SELECT expected_en, native_language, \$3, id FROM fixed/);
+    const fix = { original_name: name.expectedEn, accepted_respelling: "श्रा वणी" };
+    expect(nameLookupKeys("Sravani Reddy", "श्रावणी रेड्डी")).toContain(fix.original_name.toLowerCase());
+    expect(spokenName("Sravani Reddy", "श्रावणी रेड्डी", [fix])).toBe("श्रा वणी रेड्डी");
   });
 
   it("spends nothing on a name that was not rejected", async () => {
