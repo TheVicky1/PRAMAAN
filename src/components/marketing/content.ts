@@ -102,6 +102,48 @@ export const PRODUCTS: Product[] = [
   { id: "cowork", name: "Cowork", group: "addon", does: "Approves cards from chat", without: "Approvals happen only in the dashboard." },
 ];
 
+// What the sample card holds when Sarvam 105B is off and nothing turns the
+// capture into fields. Speech wins when both inputs are on. Null means
+// nothing was captured at all.
+export const RAW_SPOKEN =
+  "\u201Cmy name is tamizhselvi murugan i am from ceg chennai i am speaking today\u201D";
+export const RAW_LETTER =
+  "ADMISSION LETTER. Name of candidate: TAMILSELVI MURUGAN. College of Engineering Guindy, Chennai.";
+
+export function rawCapture(saarasOn: boolean, docaiOn: boolean): string | null {
+  if (saarasOn) return RAW_SPOKEN;
+  if (docaiOn) return RAW_LETTER;
+  return null;
+}
+
+// Text alternative for the badge picture at each walkthrough step. Phase -1
+// is the finished badge in the hero, 0 to 5 are the six steps.
+export function badgeLabel(phase: number, holder: SampleHolder): string {
+  const who = `${holder.nameEn}, ${holder.role}`;
+  const both = `with the name in English and in ${holder.language}`;
+  switch (phase) {
+    case 0:
+      return `Empty badge template for a ${holder.role}, with no name on it yet`;
+    case 1:
+      return "Badge listening to the participant: a sound wave where the name will go";
+    case 2:
+      return `Badge for ${who}, ${both}, being read back aloud`;
+    case 3:
+      return `Badge for ${who}, ${both}, marked approved by the organiser`;
+    case 4:
+      return `Badge for ${who}, ${both}, approved, with a QR code added`;
+    case 5:
+      return `Share image for ${who}, ${both}, without the QR code or id number`;
+    default:
+      return `Sample badge for ${who}, ${both}, approved, with a QR code`;
+  }
+}
+
+// The hero badge changes holder on a timer, then stops after this many full
+// passes through HOLDERS.
+export const HOLDER_ROTATION_MS = 2800;
+export const HOLDER_ROTATION_CYCLES = 2;
+
 export const ROUTES = {
   organiser: "/app/organiser",
   demo: "/participate/demo",

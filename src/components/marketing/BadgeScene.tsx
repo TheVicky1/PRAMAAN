@@ -38,6 +38,8 @@ interface SceneProps {
   phase: Phase;
   holder: SampleHolder;
   fonts: BadgeFonts;
+  // True while the stage is scrolled out of view: physics and drawing stop.
+  paused?: boolean;
   // Called once the physics world is running and the first frame is drawn.
   onReady?: () => void;
 }
@@ -54,7 +56,7 @@ function useFaceTexture() {
   }, []);
 }
 
-function Lanyard({ phase, holder, fonts, onReady }: SceneProps) {
+function Lanyard({ phase, holder, fonts, onReady }: Omit<SceneProps, "paused">) {
   const announced = useRef(false);
   const fixed = useRef<RapierRigidBody>(null!);
   const j1 = useRef<RapierRigidBody>(null!);
@@ -193,9 +195,13 @@ function Lanyard({ phase, holder, fonts, onReady }: SceneProps) {
     bandGeometry.computeBoundingSphere();
 
     // Ease the card back to face the camera.
-    const ang = card.current.angvel();
-    const rot = card.current.rotation();
-    card.current.setAngvel({ x: ang.x, y: ang.y - rot.y * 0.25, z: ang.z }, true);
+    // Skipped once the card is asleep or already facing forward, so a badge
+    // at rest is not woken on every frame.
+    const correction = card.current.rotation().y * 0.25;
+    if (!card.current.isSleeping() && Math.abs(correction) > 1e-3) {
+      const ang = card.current.angvel();
+      card.current.setAngvel({ x: ang.x, y: ang.y - correction, z: ang.z }, true);
+    }
 
     // Step 6 turns the badge over to show the share image.
     const target = phase === 5 ? Math.PI : 0;
@@ -250,6 +256,10 @@ function Lanyard({ phase, holder, fonts, onReady }: SceneProps) {
               (e.target as Element).releasePointerCapture?.(e.pointerId);
               setDrag(null);
             }}
+            // A drag can also end without a pointer-up: the browser takes the
+            // pointer for a gesture, or the capture is lost.
+            onPointerCancel={() => setDrag(null)}
+            onLostPointerCapture={() => setDrag(null)}
           >
             <mesh geometry={bodyGeometry}>
               <meshStandardMaterial color="#dfe3ec" roughness={0.6} />
@@ -277,10 +287,11 @@ function Lanyard({ phase, holder, fonts, onReady }: SceneProps) {
   );
 }
 
-export default function BadgeScene(props: SceneProps) {
+export default function BadgeScene({ paused = false, ...props }: SceneProps) {
   return (
     <Canvas
       flat
+      frameloop={paused ? "never" : "always"}
       camera={{ position: [0, 0, 13], fov: 25 }}
       dpr={[1, 2]}
       gl={{ alpha: true, antialias: true }}
@@ -288,7 +299,7 @@ export default function BadgeScene(props: SceneProps) {
       aria-hidden="true"
     >
       <ambientLight intensity={2.9} />
-      <Physics gravity={[0, -40, 0]} timeStep={1 / 60}>
+      <Physics gravity={[0, -40, 0]} timeStep={1 / 60} paused={paused}>
         <Lanyard {...props} />
       </Physics>
       <Environment resolution={128} environmentIntensity={0.25}>

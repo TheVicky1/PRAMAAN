@@ -16,6 +16,12 @@ export default function StorySection({ story }: { story?: string }) {
       </div>
       <div className="pm-story-text">
         <h2 id="pm-story-title">Four badges, four spellings, none of them his</h2>
+        {/* The names beside this are decoration for sighted readers; this
+            says the same thing for a screen reader. */}
+        <p className="pm-sr-only">
+          The badges read {WRONG.slice(0, -1).join(", ")} and {WRONG[WRONG.length - 1]}. His name
+          is Dnyaneshwar, <span lang="mr">ज्ञानेश्वर</span>.
+        </p>
         <p>
           At most college events a volunteer types names from a form, or from what they think they
           heard. The badge comes back in English only, spelled the way the typist guessed, and the

@@ -4,7 +4,7 @@
 // one off and the card loses what that product did.
 
 import { useState } from "react";
-import { HOLDERS, PRODUCTS } from "./content";
+import { HOLDERS, PRODUCTS, rawCapture } from "./content";
 import { SCRIPT_FAMILY } from "./fonts";
 
 const HOLDER = HOLDERS[1];
@@ -22,6 +22,7 @@ export default function EngineSection() {
 
   const allOff = off.size === PRODUCTS.length;
   const heard = isOn("saaras") || isOn("docai");
+  const raw = rawCapture(isOn("saaras"), isOn("docai"));
   const lost = PRODUCTS.filter((p) => off.has(p.id));
 
   return (
@@ -75,15 +76,13 @@ export default function EngineSection() {
                   {HOLDER.nameNative}
                 </div>
               ) : null}
-              <div className="pm-mini-name">{heard && isOn("saaras") ? HOLDER.nameEn : "Tamilselvi Murugan"}</div>
+              <div className="pm-mini-name">{isOn("saaras") ? HOLDER.nameEn : "Tamilselvi Murugan"}</div>
               <div className="pm-mini-field">{HOLDER.college}</div>
             </>
-          ) : heard ? (
-            <div className="pm-mini-raw">
-              “my name is tamizhselvi murugan i am from ceg chennai i am speaking today”
-            </div>
+          ) : raw ? (
+            <div className={isOn("saaras") ? "pm-mini-raw" : "pm-mini-raw pm-mini-letter"}>{raw}</div>
           ) : (
-            <div className="pm-mini-empty">Name typed by hand</div>
+            <div className="pm-mini-empty">Nothing captured. Name typed by hand.</div>
           )}
           <div className="pm-mini-foot">
             <span className="pm-mini-qr" aria-hidden="true" />

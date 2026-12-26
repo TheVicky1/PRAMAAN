@@ -164,26 +164,25 @@ function speaker(ctx: CanvasRenderingContext2D) {
   }
 }
 
-function stamp(ctx: CanvasRenderingContext2D, fonts: BadgeFonts) {
+// The organiser's approval, drawn as a plain outlined tag. It is kept flat
+// and rectangular on purpose so it cannot be mistaken for an official seal.
+function approvedTag(ctx: CanvasRenderingContext2D, fonts: BadgeFonts) {
+  const w = 240;
+  const h = 92;
+  const x = BADGE_W - 48 - w;
+  const y = 640;
   ctx.save();
-  ctx.translate(BADGE_W - 150, 640);
-  ctx.rotate(-0.24);
   ctx.strokeStyle = KUMKUM;
   ctx.fillStyle = KUMKUM;
   ctx.globalAlpha = 0.88;
-  ctx.lineWidth = 6;
-  ctx.beginPath();
-  ctx.arc(0, 0, 92, 0, Math.PI * 2);
-  ctx.stroke();
-  ctx.lineWidth = 2;
-  ctx.beginPath();
-  ctx.arc(0, 0, 78, 0, Math.PI * 2);
+  ctx.lineWidth = 4;
+  roundedRect(ctx, x, y, w, h, 14);
   ctx.stroke();
   ctx.textAlign = "center";
   ctx.font = `700 34px ${fonts.latin}`;
-  ctx.fillText("Approved", 0, 4);
+  ctx.fillText("Approved", x + w / 2, y + 46);
   ctx.font = `500 17px ${fonts.latin}`;
-  ctx.fillText("checked by organiser", 0, 32);
+  ctx.fillText("checked by organiser", x + w / 2, y + 74);
   ctx.restore();
 }
 
@@ -238,13 +237,14 @@ export function paintBadgeFront(ctx: CanvasRenderingContext2D, s: BadgeState) {
   if (phase === 1) waveform(ctx, s.time);
   if (phase === -1 || phase >= 2) nameBlock(ctx, s);
   if (phase === 2) speaker(ctx);
-  if (phase === -1 || phase >= 3) stamp(ctx, fonts);
+  if (phase === -1 || phase >= 3) approvedTag(ctx, fonts);
   if (phase === -1 || phase >= 4) qrPicture(ctx);
   footer(ctx, fonts);
   ctx.restore();
 }
 
 // Back of the badge: the share image. No QR and no id number, by design.
+// The issuer line stays, as it does on every card.
 export function paintBadgeBack(ctx: CanvasRenderingContext2D, s: BadgeState) {
   const { fonts, holder } = s;
   ctx.clearRect(0, 0, BADGE_W, BADGE_H);
@@ -273,5 +273,7 @@ export function paintBadgeBack(ctx: CanvasRenderingContext2D, s: BadgeState) {
   ctx.fillStyle = "rgba(255,255,255,0.7)";
   ctx.font = `400 22px ${fonts.latin}`;
   ctx.fillText("Share image. No QR, no id number.", 48, BADGE_H - 140);
+  ctx.font = `500 23px ${fonts.latin}`;
+  ctx.fillText(ISSUER, 48, BADGE_H - 36);
   ctx.restore();
 }

@@ -7,12 +7,16 @@ import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import type { Phase } from "./badge-painter";
 import BadgeStage from "./BadgeStage";
-import { HOLDERS, ROUTES, STEPS } from "./content";
+import { HOLDER_ROTATION_CYCLES, HOLDER_ROTATION_MS, HOLDERS, ROUTES, STEPS } from "./content";
 
 export default function HeroWalkthrough() {
   const [phase, setPhase] = useState<Phase>(-1);
   const [holderIndex, setHolderIndex] = useState(0);
   const copy = useRef<HTMLDivElement>(null);
+  // Refs, not state: the timer reads them and nothing needs to re-render.
+  const pointerOnStage = useRef(false);
+  const focusInHero = useRef(false);
+  const advances = useRef(0);
 
   useEffect(() => {
     const blocks = copy.current?.querySelectorAll<HTMLElement>("[data-phase]");
@@ -32,11 +36,20 @@ export default function HeroWalkthrough() {
   }, []);
 
   // In the hero the badge shows a new holder, in a new script, every few
-  // seconds. Inside the walkthrough it stays on one person.
+  // seconds. Inside the walkthrough it stays on one person. The rotation
+  // waits while the pointer is on the badge or focus is in the hero, and it
+  // stops for good after a set number of passes through the holders.
   useEffect(() => {
     if (phase !== -1) return;
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-    const timer = window.setInterval(() => setHolderIndex((i) => (i + 1) % HOLDERS.length), 2800);
+    const limit = HOLDERS.length * HOLDER_ROTATION_CYCLES;
+    if (advances.current >= limit) return;
+    const timer = window.setInterval(() => {
+      if (pointerOnStage.current || focusInHero.current) return;
+      advances.current += 1;
+      setHolderIndex((i) => (i + 1) % HOLDERS.length);
+      if (advances.current >= limit) window.clearInterval(timer);
+    }, HOLDER_ROTATION_MS);
     return () => window.clearInterval(timer);
   }, [phase]);
 
@@ -44,12 +57,29 @@ export default function HeroWalkthrough() {
 
   return (
     <section className="pm-journey">
-      <div className="pm-stage">
+      <div
+        className="pm-stage"
+        onPointerEnter={() => {
+          pointerOnStage.current = true;
+        }}
+        onPointerLeave={() => {
+          pointerOnStage.current = false;
+        }}
+      >
         <BadgeStage phase={phase} holder={holder} />
       </div>
 
       <div className="pm-copy" ref={copy}>
-        <div className="pm-hero" data-phase={-1}>
+        <div
+          className="pm-hero"
+          data-phase={-1}
+          onFocus={() => {
+            focusInHero.current = true;
+          }}
+          onBlur={(e) => {
+            if (!e.currentTarget.contains(e.relatedTarget)) focusInHero.current = false;
+          }}
+        >
           <h1>ID cards you create by talking, that get Indian names right.</h1>
           <p className="pm-lede">
             Speak in your own language or photograph a letter. You get a card with your name in

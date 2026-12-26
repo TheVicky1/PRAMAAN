@@ -4,8 +4,8 @@
 // its own when WebGL is unavailable or the visitor prefers reduced motion.
 
 import { useEffect, useRef } from "react";
-import { BADGE_H, BADGE_W, paintBadgeFront, type BadgeFonts, type Phase } from "./badge-painter";
-import type { SampleHolder } from "./content";
+import { BADGE_H, BADGE_W, paintBadgeBack, paintBadgeFront, type BadgeFonts, type Phase } from "./badge-painter";
+import { badgeLabel, type SampleHolder } from "./content";
 
 interface Props {
   phase: Phase;
@@ -21,7 +21,11 @@ export default function FlatBadge({ phase, holder, fonts, className }: Props) {
     let cancelled = false;
     const paint = () => {
       const ctx = ref.current?.getContext("2d");
-      if (ctx && !cancelled) paintBadgeFront(ctx, { phase, holder, fonts, time: 0.6 });
+      if (!ctx || cancelled) return;
+      // Step 6 shows the share image, which is the back of the badge.
+      const state = { phase, holder, fonts, time: 0.6 };
+      if (phase === 5) paintBadgeBack(ctx, state);
+      else paintBadgeFront(ctx, state);
     };
     paint();
     Promise.all([
@@ -40,7 +44,7 @@ export default function FlatBadge({ phase, holder, fonts, className }: Props) {
       height={BADGE_H}
       className={className}
       role="img"
-      aria-label={`Sample badge for ${holder.nameEn}, ${holder.role}, with the name also written in ${holder.language}`}
+      aria-label={badgeLabel(phase, holder)}
     />
   );
 }

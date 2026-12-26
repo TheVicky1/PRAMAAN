@@ -21,7 +21,11 @@
 }
 
 .pm a { color: inherit; }
-.pm :focus-visible { outline: 3px solid var(--pm-marigold); outline-offset: 3px; border-radius: 4px; }
+/* Ink ring on the light sections (13.99:1 on paper). The story section is ink
+   itself, so the ring turns marigold there (7.76:1). */
+.pm :focus-visible { outline: 3px solid var(--pm-ink); outline-offset: 2px; }
+.pm .pm-story :focus-visible { outline-color: var(--pm-marigold); }
+.pm .pm-sr-only { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0; }
 .pm h1, .pm h2, .pm h3 { color: var(--pm-ink); font-weight: 600; line-height: 1.08; letter-spacing: -0.01em; margin: 0; text-wrap: balance; }
 .pm h2 { font-size: clamp(1.9rem, 3.6vw, 3rem); }
 .pm p { margin: 0; max-width: 34em; }
@@ -66,8 +70,13 @@
 .pm-steps { padding-bottom: 20svh; }
 .pm-steps h2 { padding: 4rem 0 1rem; }
 .pm-steps ol { list-style: none; margin: 0; padding: 0; counter-reset: step; }
-.pm-step { counter-increment: step; min-height: 72svh; display: flex; flex-direction: column; justify-content: center; gap: 0.9rem; opacity: 0.38; transition: opacity 0.3s ease; }
-.pm-step-on { opacity: 1; }
+/* Steps that are not current stay readable: at 0.72 the body text is 5.75:1
+   and the heading 6.04:1 on paper. The product line is left at full strength
+   because kumkum would fall under 4.5:1 if dimmed. The current step is marked
+   by the filled marigold number and the full-strength heading. */
+.pm-step { counter-increment: step; min-height: 72svh; display: flex; flex-direction: column; justify-content: center; gap: 0.9rem; }
+.pm-step > h3, .pm-step > p:not(.pm-step-product), .pm-step::before { opacity: 0.72; transition: opacity 0.3s ease; }
+.pm-step-on > h3, .pm-step-on > p:not(.pm-step-product), .pm-step-on::before { opacity: 1; }
 .pm-step::before { content: counter(step); width: 3rem; height: 3rem; border-radius: 50%; display: grid; place-items: center; font-weight: 700; font-size: 1.25rem; color: var(--pm-ink); border: 2px solid var(--pm-ink); }
 .pm-step-on::before { background: var(--pm-marigold); border-color: var(--pm-marigold); }
 .pm-step h3 { font-size: clamp(1.5rem, 2.6vw, 2.1rem); }
@@ -115,11 +124,12 @@
 .pm-mini { background: var(--pm-sheet); border-radius: 18px; overflow: hidden; box-shadow: 0 24px 48px -28px rgba(28, 26, 92, 0.5); display: grid; gap: 0.35rem; padding-bottom: 1.1rem; min-height: 300px; align-content: start; }
 .pm-mini > * { padding: 0 1.25rem; }
 .pm-mini-head { background: var(--pm-ink); color: #fff; font-weight: 600; padding: 1.4rem 1.25rem 1rem; margin-bottom: 0.8rem; }
-.pm-mini-bare .pm-mini-head { background: #9a9fae; }
+.pm-mini-bare .pm-mini-head { background: #6b7080; }
 .pm-mini-native { font-size: 1.7rem; font-weight: 600; line-height: 1.25; }
 .pm-mini-name { font-size: 1.15rem; color: var(--pm-ink); font-weight: 500; }
 .pm-mini-field { color: var(--pm-muted); }
 .pm-mini-raw { color: var(--pm-muted); font-style: italic; }
+.pm-mini-letter { font-style: normal; font-size: 0.9rem; letter-spacing: 0.02em; }
 .pm-mini-empty { color: var(--pm-muted); border-bottom: 2px dashed var(--pm-rule); margin: 0.5rem 1.25rem; padding: 0 0 0.5rem; }
 .pm-mini-foot { display: flex; gap: 0.9rem; align-items: center; margin-top: auto; padding-top: 1rem; font-size: 0.9rem; color: var(--pm-muted); }
 .pm-mini-qr { width: 56px; height: 56px; flex: none; background: conic-gradient(var(--pm-graphite) 25%, #fff 0 50%, var(--pm-graphite) 0 75%, #fff 0) 0 0 / 14px 14px; border: 4px solid #fff; outline: 1px solid var(--pm-rule); }

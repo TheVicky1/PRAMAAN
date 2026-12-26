@@ -1,5 +1,17 @@
 import { describe, expect, it } from "vitest";
-import { HOLDERS, PRODUCTS, ROUTES, STEPS } from "@/components/marketing/content";
+import {
+  badgeLabel,
+  HOLDER_ROTATION_CYCLES,
+  HOLDER_ROTATION_MS,
+  HOLDERS,
+  PRODUCTS,
+  RAW_LETTER,
+  RAW_SPOKEN,
+  rawCapture,
+  ROUTES,
+  STEPS,
+} from "@/components/marketing/content";
+import SceneBoundary from "@/components/marketing/SceneBoundary";
 import { SUPPORTED_LANGUAGES } from "@/types/pramaan";
 
 describe("landing page content", () => {
@@ -38,5 +50,56 @@ describe("landing page content", () => {
     expect(ROUTES.organiser).toBe("/app/organiser");
     expect(ROUTES.demo).toBe("/participate/demo");
     expect(ROUTES.scoreboard).toBe("/agnipariksha");
+  });
+
+  it("shows a spoken transcript only when Saaras is on", () => {
+    expect(rawCapture(true, true)).toBe(RAW_SPOKEN);
+    expect(rawCapture(true, false)).toBe(RAW_SPOKEN);
+    expect(rawCapture(false, true)).toBe(RAW_LETTER);
+    expect(rawCapture(false, false)).toBeNull();
+    expect(RAW_SPOKEN).toMatch(/my name is/);
+    expect(RAW_LETTER).not.toMatch(/my name is|speaking/i);
+    expect(RAW_LETTER).toMatch(/letter/i);
+  });
+
+  it("describes the badge differently at each step", () => {
+    const holder = HOLDERS[0];
+    const labels = [-1, 0, 1, 2, 3, 4, 5].map((phase) => badgeLabel(phase, holder));
+    expect(new Set(labels).size).toBe(labels.length);
+    // No name is on the badge in the first two steps, so none is announced.
+    expect(badgeLabel(0, holder)).not.toContain(holder.nameEn);
+    expect(badgeLabel(1, holder)).not.toContain(holder.nameEn);
+    expect(badgeLabel(0, holder)).toMatch(/empty/i);
+    expect(badgeLabel(1, holder)).toMatch(/listening/i);
+    for (const phase of [-1, 2, 3, 4, 5]) {
+      expect(badgeLabel(phase, holder)).toContain(holder.nameEn);
+      expect(badgeLabel(phase, holder)).toContain(holder.language);
+    }
+    expect(badgeLabel(2, holder)).not.toMatch(/approved|QR/);
+    expect(badgeLabel(3, holder)).toMatch(/approved/);
+    expect(badgeLabel(3, holder)).not.toMatch(/QR/);
+    expect(badgeLabel(4, holder)).toMatch(/QR code added/);
+    expect(badgeLabel(5, holder)).toMatch(/^Share image/);
+  });
+
+  it("stops the hero rotation after two passes", () => {
+    expect(HOLDER_ROTATION_CYCLES).toBe(2);
+    expect(HOLDER_ROTATION_MS).toBeGreaterThanOrEqual(2000);
+  });
+});
+
+describe("3D scene error boundary", () => {
+  it("renders its children until something throws, then nothing", () => {
+    const boundary = new SceneBoundary({ children: "scene" });
+    expect(boundary.render()).toBe("scene");
+    boundary.state = SceneBoundary.getDerivedStateFromError();
+    expect(boundary.render()).toBeNull();
+  });
+
+  it("tells the stage when the scene has failed", () => {
+    let calls = 0;
+    const boundary = new SceneBoundary({ children: null, onError: () => { calls += 1; } });
+    boundary.componentDidCatch();
+    expect(calls).toBe(1);
   });
 });

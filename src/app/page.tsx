@@ -18,7 +18,8 @@ export default function HomePage() {
         <StorySection />
         <EngineSection />
         {/* Slot: <LanguageShowcase /> from #15 */}
-        {/* Slot: <SafetySection /> from #15, with id="safety" */}
+        {/* Slot: <SafetySection /> from #15, with id="safety". Add the "Safety"
+            link back to LINKS in Navbar.tsx in the same change. */}
         <AgniTeaser />
         {/* Slot: <FaqFooter /> from #15 */}
       </main>
