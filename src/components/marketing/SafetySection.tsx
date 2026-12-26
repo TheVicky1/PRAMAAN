@@ -1,5 +1,4 @@
 import { Check, FileText, X } from "lucide-react";
-import Image from "next/image";
 import type { ReactNode } from "react";
 
 function Guarantee({
@@ -14,12 +13,12 @@ function Guarantee({
   children: ReactNode;
 }) {
   return (
-    <li className={`flex flex-col hand-drawn justify-between gap-8 p-6 sm:p-9 ${className}`}>
+    <li className={`flex w-[84vw] shrink-0 snap-center flex-col justify-between gap-8 border-ink p-6 transition-[flex-grow] duration-500 sm:w-[60vw] sm:p-9 max-lg:border-r-[2.5px] lg:w-0 lg:grow lg:basis-0 lg:px-[1.8vw] lg:py-[4svh] lg:hover:grow-[1.35] lg:not-first:border-l-[2.5px] motion-reduce:transition-none ${className}`}>
       <div>
-        <h3 className="font-display text-[1.75rem] leading-tight sm:text-[2.1rem]">
+        <h3 className="font-display text-[1.9rem] leading-[1.12] lg:text-[clamp(1.6rem,min(2.7vw,5svh),3.2rem)]">
           {title}
         </h3>
-        <p className="mt-3 max-w-[48ch] text-lg leading-relaxed">{body}</p>
+        <p className="mt-4 max-w-[44ch] text-lg leading-normal lg:text-[clamp(1rem,2.2svh,1.35rem)]">{body}</p>
       </div>
       {/* Illustrates the sentence above, so it is hidden from screen readers. */}
       <div aria-hidden="true">{children}</div>
@@ -32,29 +31,16 @@ export function SafetySection() {
     <section
       id="safety"
       aria-labelledby="safety-heading"
-      className="bg-paper font-brand text-ink"
+      className="screen flex flex-col overflow-hidden bg-paper font-brand text-ink"
     >
-      <div className="mx-auto max-w-6xl px-5 py-20 sm:px-8 lg:py-28">
-        <div className="grid items-center gap-x-12 gap-y-8 lg:grid-cols-12">
-          <h2
-            id="safety-heading"
-            className="font-display text-[2.6rem] leading-[1.08] text-balance sm:text-6xl lg:col-span-5"
-          >
-            Four things PRAMAAN will not do
-          </h2>
-          <Image
-            src="/art/campus-lanyards.webp"
-            alt="Engraved drawing of lanyards and name badges on a registration counter, beside a microphone, a laptop and a badge printer"
-            width={1728}
-            height={1104}
-            sizes="(min-width: 1024px) 640px, 100vw"
-            className="hand-drawn w-full lg:col-span-7"
-          />
-        </div>
+      <h2 id="safety-heading" className="px-5 pb-[4.5svh] pt-[7svh] font-display text-[clamp(2.6rem,min(5.5vw,12.5svh),7.5rem)] leading-[1.03] sm:px-[3vw] lg:whitespace-nowrap">
+        Four things PRAMAAN will not do
+      </h2>
 
-        <ul className="mt-12 grid gap-4 lg:grid-cols-12">
+      {/* Side by side on desktop. On smaller screens they swipe, so the section stays one screen. */}
+      <ul tabIndex={0} aria-label="Safety guarantees" className="flex grow snap-x snap-mandatory overflow-x-auto border-t-[2.5px] border-ink focus-visible:outline-3 focus-visible:-outline-offset-3 focus-visible:outline-cobalt lg:overflow-hidden">
           <Guarantee
-            className="bg-ink text-white lg:col-span-7"
+            className="bg-ink text-white"
             title="Copy a government ID"
             body="Ask for an Aadhaar, PAN, passport, voter ID or driving licence lookalike and the request is refused before a template is made."
           >
@@ -72,7 +58,7 @@ export function SafetySection() {
           </Guarantee>
 
           <Guarantee
-            className="bg-signal lg:col-span-5"
+            className="bg-signal"
             title="Keep your documents"
             body="An uploaded letter is deleted as soon as its details are read. Only the badge details are saved."
           >
@@ -91,7 +77,7 @@ export function SafetySection() {
           </Guarantee>
 
           <Guarantee
-            className="bg-peacock text-white lg:col-span-5"
+            className="bg-peacock text-white"
             title="Put your details in the QR code"
             body="The code holds a random link and nothing else. Every scan checks the live record, so a revoked badge shows as revoked."
           >
@@ -109,7 +95,7 @@ export function SafetySection() {
           </Guarantee>
 
           <Guarantee
-            className="bg-rani lg:col-span-7"
+            className="bg-rani"
             title="Use your voice without asking"
             body="Volunteers in Agnipariksha, our public test of Indian names, choose what can be published. Both boxes start empty, and anyone who leaves them that way is only ever counted in totals."
           >
@@ -124,8 +110,7 @@ export function SafetySection() {
               </p>
             </div>
           </Guarantee>
-        </ul>
-      </div>
+      </ul>
     </section>
   );
 }

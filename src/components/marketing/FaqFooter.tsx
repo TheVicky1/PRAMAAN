@@ -1,6 +1,7 @@
 import { Plus } from "lucide-react";
+import Image from "next/image";
 import Link from "next/link";
-import { SketchScene } from "./SketchScene";
+import { CampusScene } from "./campus/CampusScene";
 
 const REPO_URL = "https://github.com/TheVicky1/PRAMAAN";
 
@@ -73,27 +74,28 @@ export function FaqFooter() {
       <section
         id="faq"
         aria-labelledby="faq-heading"
-        className="bg-paper font-brand text-ink"
+        className="screen grid border-t-[2.5px] border-ink bg-paper font-brand text-ink lg:grid-cols-[5fr_7fr]"
       >
-        <div className="mx-auto grid max-w-6xl gap-10 border-t-[2.5px] border-ink px-5 py-20 sm:px-8 lg:grid-cols-[1fr_1.7fr] lg:gap-16 lg:py-28">
-          <h2
-            id="faq-heading"
-            className="max-w-[12ch] font-display text-[2.6rem] leading-[1.08] sm:text-6xl"
-          >
+        <div className="relative flex flex-col overflow-hidden border-ink bg-signal max-lg:border-b-[2.5px] lg:border-r-[2.5px]">
+          <h2 id="faq-heading" className="px-5 pb-6 pt-12 font-display text-[clamp(2.6rem,min(5.6vw,11.5svh),6.5rem)] leading-[1.03] sm:px-[3vw] lg:pt-[7svh]">
             Questions people ask first
           </h2>
-
+          <div className="relative min-h-56 grow border-t-[2.5px] border-ink">
+            <Image src="/art/campus-queue.webp" alt="" fill sizes="(min-width: 1024px) 60vw, 100vw" quality={90} className="object-cover object-[52%_100%]" />
+          </div>
+        </div>
+        <div className="flex flex-col justify-center px-5 py-10 sm:px-[4vw] lg:py-4">
           <div className="border-b-2 border-ink/25">
-            {FAQS.map(({ question, answer }) => (
-              <details key={question} name="faq" className="faq-item group border-t-2 border-ink/25 first:border-t-0">
-                <summary className="flex cursor-pointer list-none items-center justify-between gap-6 rounded-sm py-5 text-xl font-semibold leading-snug outline-offset-2 hover:text-geru focus-visible:outline-3 focus-visible:outline-ink [&::-webkit-details-marker]:hidden">
+            {FAQS.map(({ question, answer }, i) => (
+              <details key={question} name="faq" open={i === 0} className="faq-item group border-t-2 border-ink/25 first:border-t-0">
+                <summary className="flex cursor-pointer list-none items-center justify-between gap-6 rounded-sm py-4 text-xl font-semibold leading-snug lg:py-[2.4svh] lg:text-[clamp(1.15rem,3svh,1.9rem)] outline-offset-2 hover:text-geru focus-visible:outline-3 focus-visible:outline-ink [&::-webkit-details-marker]:hidden">
                   {question}
                   <Plus
                     aria-hidden="true"
                     className="size-5 shrink-0 transition-transform group-open:rotate-45 motion-reduce:transition-none"
                   />
                 </summary>
-                <p className="max-w-[62ch] pb-6 pr-10 text-lg leading-relaxed text-ink-soft">
+                <p className="max-w-[70ch] pb-5 pr-10 text-lg leading-normal lg:text-[clamp(1.05rem,2.4svh,1.45rem)] text-ink-soft">
                   {answer}
                 </p>
               </details>
@@ -102,34 +104,31 @@ export function FaqFooter() {
         </div>
       </section>
 
-      <footer className="overflow-hidden bg-night font-brand text-white">
-        <div aria-hidden="true" className="h-10 bg-[url(/art/border.svg)] bg-repeat-x" />
-        <div className="mx-auto max-w-6xl px-5 pt-16 sm:px-8 sm:pt-20">
-          <div className="grid gap-14 lg:grid-cols-[1.1fr_1fr] lg:gap-16">
-            <div>
-              <h2 className="max-w-[10ch] font-display text-[clamp(2.4rem,12.4vw,5rem)] leading-[1.04] lg:text-[clamp(3.5rem,5.5vw,5rem)]">
-                See you at the next one
-              </h2>
-              <p className="mt-5 max-w-[36ch] text-xl leading-normal text-white/85">
-                Running an event? Describe the badge in one line, share the link
-                and let everyone say their own name.
-              </p>
-              <Link href="/app/organiser" className="hand-drawn mt-7 inline-block bg-signal px-7 py-3 text-lg font-semibold text-ink hover:bg-white focus-visible:outline-3 focus-visible:outline-offset-3 focus-visible:outline-signal">
-                Enter PRAMAAN
-              </Link>
-            </div>
-
-            <nav aria-label="Footer" className="grid grid-cols-2 gap-x-6 gap-y-10 sm:grid-cols-3 lg:pt-3">
+      <footer data-campus-track className="screen flex flex-col overflow-hidden bg-night font-brand text-white">
+        <CampusScene scene="night" />
+        <div aria-hidden="true" className="relative h-10 shrink-0 bg-[url(/art/border.svg)] bg-[length:auto_100%] bg-repeat-x" />
+        <div className="relative grid gap-x-[5vw] gap-y-8 px-5 pb-[46svh] pt-8 sm:px-[3vw] lg:grid-cols-[1.25fr_1fr] lg:pb-0 lg:pt-[3.5svh]">
+          <div>
+            <h2 className="font-display text-[clamp(2.4rem,min(4.3vw,9svh),6rem)] leading-[1.04] lg:whitespace-nowrap">
+              See you at the next one
+            </h2>
+            <p className="mt-[1.4svh] max-w-[48ch] text-lg leading-normal text-white/85 lg:text-[clamp(1rem,2.2svh,1.35rem)]">
+              Running an event? Describe the badge in one line, share the link
+              and let everyone say their own name.
+            </p>
+            <Link href="/app/organiser" className="hand-drawn mt-[2.2svh] inline-block bg-signal px-7 py-2.5 text-lg font-semibold text-ink hover:bg-white focus-visible:outline-3 focus-visible:outline-offset-3 focus-visible:outline-signal">
+              Enter PRAMAAN
+            </Link>
+          </div>
+          <div>
+            <nav aria-label="Footer" className="grid grid-cols-2 gap-x-6 gap-y-6 sm:grid-cols-3">
               {FOOTER_GROUPS.map((group) => (
                 <div key={group.title}>
                   <h3 className="font-semibold">{group.title}</h3>
-                  <ul className="mt-2">
+                  <ul className="mt-1">
                     {group.links.map((link) => (
                       <li key={link.href}>
-                        <Link
-                          href={link.href}
-                          className="inline-block rounded-sm py-1.5 text-white/75 underline-offset-4 hover:text-white hover:underline focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-signal"
-                        >
+                        <Link href={link.href} className="inline-block rounded-sm py-1 text-white/80 underline-offset-4 hover:text-white hover:underline focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-signal">
                           {link.label}
                         </Link>
                       </li>
@@ -138,23 +137,11 @@ export function FaqFooter() {
                 </div>
               ))}
             </nav>
-          </div>
-
-          <div className="mt-16 flex flex-col gap-x-16 gap-y-3 border-t border-white/20 pt-6 text-white/75 lg:flex-row lg:justify-between">
-            <p>
-              PRAMAAN comes from <span lang="hi" className="font-display">प्रमाण</span>,
-              the word for proof.
-            </p>
-            <p>
-              Built for the Sarvam AI Year-End Hackathon, December 2026. Open
-              source under the MIT License.
+            <p data-sky-line className="mt-[1.6svh] text-sm leading-normal text-white/75">
+              PRAMAAN comes from <span lang="hi" className="font-display">प्रमाण</span>, the word for proof.
+              Built for the Sarvam AI Year-End Hackathon, December 2026. MIT License.
             </p>
           </div>
-        </div>
-
-        {/* The drawing closes the page. Phones see the stage close up. */}
-        <div className="relative left-1/2 mt-8 w-[230vw] -translate-x-1/2 sm:w-[150vw] lg:left-0 lg:mt-4 lg:w-full lg:translate-x-0">
-          <SketchScene scene="closing" sizes="(min-width: 1024px) 100vw, (min-width: 640px) 150vw, 230vw" />
         </div>
       </footer>
     </>
