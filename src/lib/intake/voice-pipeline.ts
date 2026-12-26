@@ -17,6 +17,7 @@ import {
   type VoiceCorrectResponse,
   type VoiceIntakeResponse,
 } from "@/types/pramaan";
+import { sealDraft } from "./draft-token";
 
 export type CardDraft = VoiceIntakeResponse["cardDraft"];
 
@@ -428,25 +429,24 @@ export function sanitiseDraft(draft: CardDraft, requiredFields: string[]): CardD
 
 // ---------- response assembly ----------
 
-// The only place a draft leaves the server. When the signed `draftToken` is
-// agreed, compute it here from the draft (and its flag reasons) and return it
-// next to the draft. Both routes go through this function.
-function sealDraft(draft: CardDraft): { draft: CardDraft } {
-  return { draft };
+// The only place a draft leaves the server. `eventId` is null when the draft
+// came from the browser unsigned: signing it would vouch for text nobody said.
+function tokenFor(draft: CardDraft, eventId: string | null): string | null {
+  return eventId && draft.fullNameEn ? sealDraft(draft, eventId) : null;
 }
 
 export function assembleIntakeResponse(
-  parts: Omit<VoiceIntakeResponse, "cardDraft"> & { draft: CardDraft }
+  parts: Omit<VoiceIntakeResponse, "cardDraft" | "draftToken"> & { draft: CardDraft; eventId: string }
 ): VoiceIntakeResponse {
-  const { draft, ...rest } = parts;
-  return { cardDraft: sealDraft(draft).draft, ...rest };
+  const { draft, eventId, ...rest } = parts;
+  return { cardDraft: draft, ...rest, draftToken: tokenFor(draft, eventId) };
 }
 
 export function assembleCorrectResponse(
-  parts: Omit<VoiceCorrectResponse, "updatedDraft"> & { draft: CardDraft }
+  parts: Omit<VoiceCorrectResponse, "updatedDraft" | "draftToken"> & { draft: CardDraft; eventId: string | null }
 ): VoiceCorrectResponse {
-  const { draft, ...rest } = parts;
-  return { updatedDraft: sealDraft(draft).draft, ...rest };
+  const { draft, eventId, ...rest } = parts;
+  return { updatedDraft: draft, ...rest, draftToken: tokenFor(draft, eventId) };
 }
 
 // ---------- steps that call Sarvam or the database ----------
@@ -458,7 +458,7 @@ interface EventRow {
   theme_config: { fields?: unknown } | null;
 }
 
-export async function loadEvent(eventId: string, deps: VoiceDeps): Promise<EventInfo> {
+export async function loadEvent(eventId: string, deps: Pick<VoiceDeps, "dbQuery">): Promise<EventInfo> {
   const result = await deps.dbQuery<EventRow>(
     "SELECT name, hashtag, social_handles, theme_config FROM events WHERE id = $1",
     [eventId]
@@ -521,7 +521,10 @@ async function speak(text: string, languageCode: LanguageCode, deps: VoiceDeps):
   }
 }
 
-async function lookupFixes(draft: CardDraft, deps: VoiceDeps): Promise<PronunciationFixRow[]> {
+export async function lookupFixes(
+  draft: Omit<CardDraft, "fields">,
+  deps: Pick<VoiceDeps, "dbQuery">
+): Promise<PronunciationFixRow[]> {
   const keys = nameLookupKeys(draft.fullNameEn, draft.fullNameNative);
   if (keys.length === 0) return [];
   try {
@@ -641,6 +644,7 @@ export async function runVoiceIntake(
 
   return assembleIntakeResponse({
     draft,
+    eventId: input.eventId,
     transcript,
     missingFields,
     followUpQuestion,
@@ -652,10 +656,18 @@ export async function runVoiceIntake(
 }
 
 export async function runVoiceCorrect(
-  input: { audio: AudioInput; eventId: string; languageCode: LanguageCode; draft: CardDraft },
+  input: {
+    audio: AudioInput;
+    eventId: string;
+    languageCode: LanguageCode;
+    draft: CardDraft;
+    /** True when the draft came out of our own signed token. */
+    signed?: boolean;
+  },
   deps: VoiceDeps = defaultVoiceDeps
 ): Promise<VoiceCorrectResponse> {
   const { languageCode } = input;
+  const eventId = input.signed ? input.eventId : null;
   const event = await loadEvent(input.eventId, deps);
   // Only event field names reach the system prompt. Client text stays in the user message.
   const allowed = eventFieldNames(event.requiredFields);
@@ -700,6 +712,7 @@ export async function runVoiceCorrect(
     );
     return assembleCorrectResponse({
       draft,
+      eventId,
       transcript,
       readBackText: text,
       readBackAudioBase64: await speak(text, languageCode, deps),
@@ -721,6 +734,7 @@ export async function runVoiceCorrect(
   const readBack = await buildReadBack(updated, null, deps);
   return assembleCorrectResponse({
     draft: updated,
+    eventId,
     transcript,
     readBackText: readBack.text,
     readBackAudioBase64: readBack.audioBase64,

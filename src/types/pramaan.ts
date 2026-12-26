@@ -135,6 +135,8 @@ export interface VoiceIntakeResponse {
   readBackAudioBase64: string | null;
   socialCaptionEn: string;
   socialCaptionNative: string;
+  /** Send to POST /api/cards/confirm to save the draft. Null until there is a name. */
+  draftToken: string | null;
 }
 
 export interface VoiceCorrectResponse {
@@ -142,6 +144,18 @@ export interface VoiceCorrectResponse {
   transcript: string;
   readBackText: string;
   readBackAudioBase64: string | null;
+  /** Replaces the earlier token. Null when the request did not send one. */
+  draftToken: string | null;
+}
+
+export interface ConfirmCardRequest {
+  eventId: string;
+  draftToken: string;
+}
+
+export interface ConfirmCardResponse {
+  cardId: string;
+  status: CardStatus;
 }
 
 export interface DocIntakeResponse {

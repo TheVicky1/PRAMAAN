@@ -318,6 +318,7 @@ describe("response assembly", () => {
   it("returns exactly the contract keys", () => {
     const intake = assembleIntakeResponse({
       draft,
+      eventId: "e",
       transcript: "t",
       missingFields: [],
       followUpQuestion: null,
@@ -328,6 +329,7 @@ describe("response assembly", () => {
     });
     expect(Object.keys(intake).sort()).toEqual([
       "cardDraft",
+      "draftToken",
       "followUpQuestion",
       "missingFields",
       "readBackAudioBase64",
@@ -336,7 +338,7 @@ describe("response assembly", () => {
       "socialCaptionNative",
       "transcript",
     ]);
-    const correct = assembleCorrectResponse({ draft, transcript: "t", readBackText: "r", readBackAudioBase64: "a" });
-    expect(Object.keys(correct).sort()).toEqual(["readBackAudioBase64", "readBackText", "transcript", "updatedDraft"]);
+    const correct = assembleCorrectResponse({ draft, eventId: null, transcript: "t", readBackText: "r", readBackAudioBase64: "a" });
+    expect(Object.keys(correct).sort()).toEqual(["draftToken", "readBackAudioBase64", "readBackText", "transcript", "updatedDraft"]);
   });
 });
