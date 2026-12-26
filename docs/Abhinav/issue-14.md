@@ -3,7 +3,8 @@
 - Issue: [#14](https://github.com/TheVicky1/PRAMAAN/issues/14)
 - PR: #TBD
 - Assignee: Abhinav Singh (`@OfficialAbhinavSingh`)
-- Status: built on `feat/dictate-roster-voice-clone`, tested with mocks only, not yet run against the live Sarvam API or a real database
+- Status: built on `feat/dictate-roster-voice-clone`. Run live on 26 Dec 2026 against the real Sarvam API and a local PostgreSQL (see section 4).
+- Depends on: PR [#41](https://github.com/TheVicky1/PRAMAAN/pull/41) (`fix/sarvam-wrappers`). This branch is rebased on it and needs its `sarvamFetchJson` change for empty response bodies. Merge #41 first.
 
 ## 1. What Was Solved
 
@@ -168,7 +169,9 @@ Voice clone:
 Other points:
 
 - `createVoice` is never retried. A retry after a lost response could save the voice twice and use two of the 50 slots.
-- `deleteVoice` treats 404 as done.
+- `deleteVoice` is done on the API's 204 (no body) in one call, and treats 404 as done too.
+- The model is asked a second time when its first reply is not usable JSON. In the live run two of the first three requests failed this way and passed when sent again.
+- `name`, `full name` and `role` are never copied into `fields`, even when the event lists them, because a row has its own slots for them.
 - A Sarvam 422 with code `INVALID_REQUEST` means our request was wrong, not the sample, so it is returned as 502.
 - Audio, transcripts and names are never logged. Only an error class name, or a voice id when cleanup fails, goes to the log.
 
@@ -179,6 +182,8 @@ Known limitations:
 - The size check before the body is read relies on the declared `Content-Length`. The per-file 5 MB check after parsing still applies.
 - The voice clone rate limit is per IP. People on one venue network share an address, so 10 samples per 10 minutes is a shared budget there. The limiter is in memory, so it is also per server instance.
 - Browser recordings are usually WebM, which the voices API does not list. The UI has to record or convert to WAV.
+- Values in `fields` are written by the model and are not checked against the transcript. In the live run the same Hindi clip gave the college once in Devanagari and once translated to English. Only names are protected. The organiser has to read the fields.
+- Speaking one short name with a cloned voice took about 4.2 s in the live run. The verify page should not make that call while the visitor waits: create the audio once and cache it, or fall back to Bulbul.
 - When the model writes a name with different punctuation from the transcript (`D Souza` for `D'Souza`), the words are checked but the model's punctuation is kept.
 
 Follow-ups outside this issue:
@@ -189,18 +194,9 @@ Follow-ups outside this issue:
 
 ## 4. Verification & Proof
 
-Everything is mocked. There is no `SARVAM_API_KEY` or `DATABASE_URL` on the build machine. Wrapper and route tests replace global `fetch`; route tests also replace `dbQuery` and `getAuthenticatedOrganiser`. Nothing here has been run against the real API.
+### Unit and route tests (mocked)
 
-Needs a live run:
-
-- The `/v2/dictate` response shape and how often the `light` preset changes Indian names.
-- Whether 105B copies names letter for letter when told to, and how many rows end up flagged on a real 30 second clip.
-- `/voices/create`: the 201 body, the 422 and 403 error bodies, and whether Odia wants `od-IN` or `or-IN` in `language`.
-- `DELETE /voices/delete/{id}`: whether it returns a JSON body. The shared client parses JSON, so an empty body would be retried once and then hit the 404 path.
-- Whether 5 MB is enough for a 10 to 15 second WAV from a phone (it is at 16 bit mono up to 48 kHz).
-- The swap statement in `clone-voice.ts` against a real PostgreSQL. The concurrency test uses a fake that models the row lock.
-
-Local results:
+Wrapper and route tests replace global `fetch`. Route tests also replace `dbQuery` and `getAuthenticatedOrganiser`.
 
 ```
 $ npm run lint
@@ -213,18 +209,130 @@ $ npm run typecheck
 
 $ npm test
  ✓ tests/pramaan-contracts.test.ts (4 tests)
- ✓ tests/issue-14-wrappers.test.ts (11 tests)
+ ✓ tests/issue-14-wrappers.test.ts (13 tests)
  ✓ tests/health.test.ts (3 tests)
- ✓ tests/issue-14-name-preservation.test.ts (14 tests)
+ ✓ tests/issue-14-name-preservation.test.ts (16 tests)
  ✓ tests/issue-11-mcp.test.ts (5 tests)
  ✓ tests/issue-10-auth-events-cards.test.ts (11 tests)
- ✓ tests/sarvam-wrappers.test.ts (8 tests)
+ ✓ tests/sarvam-wrappers.test.ts (17 tests)
  ✓ tests/issue-14-routes.test.ts (25 tests)
  Test Files  8 passed (8)
-      Tests  81 passed (81)
+      Tests  94 passed (94)
 
 $ npm run build
  ✓ Compiled successfully
  ├ ƒ /api/dictate-roster
  └ ƒ /api/voice-clone
 ```
+
+### Live run, 26 Dec 2026
+
+Setup: `next dev` on port 3423, the real Sarvam API, a local throwaway PostgreSQL with the schema applied. Two organisers were made through `POST /api/auth/register`. Events and cards were inserted with SQL. Requests were sent with curl. All audio was synthetic speech made with Bulbul (`bulbul:v4-flash`); no real person's voice was used. 34 Sarvam calls were made in total. All test rows and all voices were deleted afterwards.
+
+#### Dictate roster
+
+Each clip dictates "add three mentors" with three names and colleges. The event's fields were `name, college, role`.
+
+| Clip | Length | Result | Time |
+| :--- | :--- | :--- | :--- |
+| Hindi, `hi-IN` | 10.9 s | 200, 3 rows | 1.35 s, 1.17 s on a second run |
+| Tamil, `ta-IN` | 12.0 s | first try 502 `MODEL_OUTPUT_INVALID`, second try 200, 3 rows | 0.92 s, 1.40 s |
+| Odia, `od-IN` (sent to Dictate as `or-IN`) | 8.9 s | first try 502 `MODEL_OUTPUT_INVALID`, second try 200, 3 rows | 0.84 s, 0.86 s |
+
+The time is for the whole route: Dictate plus 105B.
+
+Hindi, trimmed:
+
+```
+transcript:  तीन मेंटर जोड़ो: ज्ञानेश्वर पाटिल, सी.ओ.ई.बी. कॉलेज से, शुभ्रज्योति चट्टोपाध्याय, जादवपुर विश्वविद्यालय से और हरप्रीत कौर अहलूवालिया, थापर कॉलेज से।
+cleanedText: (same as the transcript)
+rows:
+  fullNameNative ज्ञानेश्वर पाटिल          role Mentor  college C.O.E.B. College     needsReview true
+  fullNameNative शुभ्रज्योति चट्टोपाध्याय     role Mentor  college Jadavpur University  needsReview true
+  fullNameNative हरप्रीत कौर अहलूवालिया     role Mentor  college Thapar College       needsReview true
+```
+
+Tamil, trimmed:
+
+```
+transcript:  மூன்று வழிகாட்டிகளைச் சேர்க்கவும். தேன்மொழி செல்வராஜ், அண்ணா பல்கலைக்கழகத்திலிருந்து, அறிவழகன் முத்துசாமி, லயோலா கல்லூரியிலிருந்து, யாழினி பழனிசாமி, பிஎஸ்ஜி கல்லூரியிலிருந்து.
+cleanedText: (same as the transcript)
+rows:
+  fullNameNative தேன்மொழி செல்வராஜ்     role Mentor  college அண்ணா பல்கலைக்கழகம்  needsReview true
+  fullNameNative அறிவழகன் முத்துசாமி    role Mentor  college லயோலா கல்லூரி        needsReview true
+  fullNameNative யாழினி பழனிசாமி       role Mentor  college பிஎஸ்ஜி கல்லூரி       needsReview true
+```
+
+Odia, trimmed:
+
+```
+transcript:  3 ଜଣ ମେଣ୍ଟର ଯୋଡ଼ନ୍ତୁ: ଶୁଭଶ୍ରୀ ମହାପାତ୍ର ଉତ୍କଳ ବିଶ୍ୱବିଦ୍ୟାଳୟରୁ, ବିଶ୍ୱଜିତ ପଟ୍ଟନାୟକ ରେଭେନ୍ସା କଲେଜରୁ ଏବଂ ଜ୍ୟୋତିର୍ମୟୀ ଦାସ କିଟ୍ କଲେଜରୁ।
+cleanedText: (same as the transcript)
+rows:
+  fullNameNative ଶୁଭଶ୍ରୀ ମହାପାତ୍ର      role Mentor  college ଉତ୍କଳ ବିଶ୍ୱବିଦ୍ୟାଳୟ  needsReview true
+  fullNameNative ବିଶ୍ୱଜିତ ପଟ୍ଟନାୟକ     role Mentor  college ରେଭେନ୍ସା କଲେଜ       needsReview true
+  fullNameNative ଜ୍ୟୋତିର୍ମୟୀ ଦାସ       role Mentor  college କିଟ୍ କଲେଜ           needsReview true
+```
+
+What this shows:
+
+- All nine rows were flagged, each with the one reason "The name was heard in native script. Type the English spelling." `fullNameEn` was empty on every row. No row was flagged for a changed name: the model copied all nine names letter for letter from the transcript.
+- With the `light` preset the cleaned text was the same as the raw transcript on all three clips, so the "cleaned text changed a name" path did not fire live. It is covered by unit tests only.
+- Speech recognition itself wrote a few words differently from the text the clips were made from (Hindi पाटील as पाटिल, Odia ସୁଭଶ୍ରୀ as ଶୁଭଶ୍ରୀ and ଦାଶ as ଦାସ, COEP as सी.ओ.ई.बी.). The check cannot see that, because the raw transcript is its reference. This is why every row goes to the organiser as a draft.
+- The Dictate response matched the wrapper: `transcript`, `text`, `language_code`, `corrections: []`, `degraded: null`, model `dictate-v1-2026-11-11`.
+
+Refusals, all as expected:
+
+| Request | Result |
+| :--- | :--- |
+| No session cookie | 401 `Unauthorized` |
+| Another organiser's event | 403 |
+| Unknown event id | 404 |
+| Chunked upload with no `Content-Length` | 411 |
+| JSON body | 415 |
+| Audio part typed `application/pdf` | 415 |
+
+#### Voice clone
+
+| Request | Result | Time |
+| :--- | :--- | :--- |
+| No `consent`, `consent=false`, `consent=TRUE` | 403 `CONSENT_REQUIRED` | under 0.2 s |
+| Consent, 13.1 s Hindi WAV, Hindi card | 201, `cards.cloned_voice_id` set to `svc-830db1fe...` | 3.65 s |
+| Same card again | 201, card now `svc-18b30fce...`; `GET /voices/svc-830db1fe...` then answered 404 | 2.06 s |
+| 4 s clip | 422 `SAMPLE_REJECTED`: "Audio validation failed. Recording is too short. Please record at least 5 seconds of speech. Total speech duration is too short. Please speak for at least 4 seconds." Card unchanged. | 0.90 s |
+| WebM sample | 415 with the accepted types and the WebM note | |
+| Unknown card id | 404 `CARD_NOT_FOUND` | |
+| Revoked card | 409 `CARD_REVOKED` | |
+| Consent, 8.9 s Odia WAV, Odia card (`language=od-IN`) | 201, card set to `svc-4ddad06b...` | 2.47 s |
+
+No Sarvam call without consent: for this check the server was started with `SARVAM_API_BASE_URL` pointing at a local recorder. Three requests without valid consent left the recorder's log empty. A fourth request with `consent=true` then logged `POST /voices/create`, which shows the recorder would have seen a call.
+
+`speakWithClonedVoice` was called once with the second voice and the text ज्ञानेश्वर पाटील: 4.17 s, a valid WAV (PCM 16 bit, 22,050 Hz, mono, 1.47 s).
+
+Voices created and removed:
+
+| Voice | Created by | Removed by | Check |
+| :--- | :--- | :--- | :--- |
+| `svc-830db1fe-6266-48d9-b36e-e9f14ba6e680` | first clone, Hindi card | the route, on the second clone | `GET` gave 404 |
+| `svc-18b30fce-2fe2-47c0-9be3-ef2fb2c3a6da` | second clone, Hindi card | `DELETE /voices/delete/{id}` | 204, no body |
+| `svc-4ddad06b-16de-4c99-a005-34f4bc3a5e98` | Odia card | `DELETE /voices/delete/{id}` | 204, no body |
+
+Afterwards `GET /voices` returned `{"status":"success","data":{"voices":[],"total":0}}`.
+
+#### What the live run changed in the code
+
+- Two of the first three dictate requests came back 502 because the model reply was not usable JSON. The same clips passed when sent again, and the same prompt sent directly returned valid JSON, so the cause was not found. The pipeline now asks the model a second time, and the route logs the kind of failure and the reply length (never the reply).
+- The model copied the person's name into `fields.name`. `name`, `full name` and `role` are now kept out of `fields` and out of the prompt's key list.
+- `dictateClip`, `createVoice` and `speakWithClonedVoice` crashed on an empty success body, which the client from #41 now returns as `undefined`. They are guarded.
+- `deleteVoice` needed no change once #41 was in. A test now pins the 204 case to one call.
+
+#### Still not verified
+
+- Why the model reply was unusable on the first Tamil and Odia requests. It was not reproduced after logging was added.
+- The "cleaned text changed a name" and "model changed a name" paths on real audio. They did not occur in three clips.
+- Latin-script or code-mixed dictation (an organiser speaking English with Indian names). Only native-script clips were run.
+- Real microphone recordings: noise, phone codecs, and a real 5 MB or 30 s clip. Dictate's own 400 for a clip over 30 s was not triggered.
+- Two voice clone requests for one card at the same moment through the route. The swap SQL was run by hand with two overlapping sessions and behaved correctly, and the route was run twice in a row, but not in parallel.
+- 403 `TIER_LIMIT_REACHED` (it needs 50 saved voices) and the cleanup after a failed database update. Both are covered by mocked tests only.
+- The route's own delete of the replaced voice was confirmed by the voice being gone, not by seeing its 204.
+- Whether a cloned voice made from a synthetic sample tells us anything about quality with a real voice. Sound quality was not judged.
