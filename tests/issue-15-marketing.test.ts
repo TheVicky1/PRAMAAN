@@ -5,7 +5,9 @@ import PlatformStartPage from "@/app/app/page";
 import { PLATFORM_LINKS } from "@/components/app/platform-links";
 import { FaqFooter } from "@/components/marketing/FaqFooter";
 import { LanguageShowcase } from "@/components/marketing/LanguageShowcase";
+import { Hero } from "@/components/marketing/Hero";
 import { SafetySection } from "@/components/marketing/SafetySection";
+import { SharePost } from "@/components/marketing/SharePost";
 import { LANGUAGE_SAMPLES } from "@/components/marketing/language-samples";
 import { SUPPORTED_LANGUAGES } from "@/types/pramaan";
 
@@ -50,6 +52,24 @@ describe("Issue #15 marketing sections", () => {
     expect(renderToStaticMarkup(createElement(LanguageShowcase))).toContain('id="languages"');
     expect(renderToStaticMarkup(createElement(SafetySection))).toContain('id="safety"');
     expect(renderToStaticMarkup(createElement(FaqFooter))).toContain('id="faq"');
+  });
+
+  it("gives every link in the main navigation a section to land on", () => {
+    const page = [Hero, LanguageShowcase, SharePost, SafetySection, FaqFooter]
+      .map((section) => renderToStaticMarkup(createElement(section)))
+      .join("");
+    const anchors = [...page.matchAll(/href="#([^"]+)"/g)].map(([, id]) => id);
+    expect(anchors).toHaveLength(4);
+    for (const id of anchors) expect(page).toContain(`id="${id}"`);
+  });
+
+  it("offers a ready-made post for LinkedIn, WhatsApp and X, and never links to verification", () => {
+    const html = renderToStaticMarkup(createElement(SharePost));
+    for (const platform of ["LinkedIn", "WhatsApp", "X"]) {
+      expect(html).toContain(`value="${platform}"`);
+    }
+    expect(html).toContain("Ready to post on LinkedIn");
+    expect(html).not.toContain("/verify");
   });
 
   it("covers all four safety guarantees and the required footer links", () => {
