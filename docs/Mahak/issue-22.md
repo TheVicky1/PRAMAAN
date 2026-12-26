@@ -64,7 +64,7 @@ Known limits:
 
 ## 4. Verification & Proof
 
-- `npm run lint`, `npm run typecheck`, `npm run build`: pass. `npm test`: 80 passed, 35 of them for this issue.
+- `npm run lint`, `npm run typecheck`, `npm run build`: pass. `npm test`: 332 passed, 37 of them for this issue.
 - End to end on a local Postgres 16 with the production build and a local stand-in for the Sarvam API that rejects undocumented request shapes. With Odia speech switched off, the first run saved the other results and reported `sarvam_503`; the second run filled in only the missing ones; the third did nothing.
 - The migration was applied over the previous schema, then a second time.
 - Live run against the real Sarvam API on 27 Dec, with 13 made-up names in all 10 languages. Every call worked:
