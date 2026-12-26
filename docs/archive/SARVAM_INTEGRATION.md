@@ -29,5 +29,15 @@
 
 ---
 
-## 3. Removal Test Standard
+## 3. Code Mapping & Smoke Testing
+All Core 6 wrappers are implemented in `src/lib/sarvam/` and exported via `src/lib/sarvam/index.ts`:
+- `src/lib/sarvam/saaras.ts` — `transcribeSpeech()` (`saaras:v4`, auto-maps Odia `od-IN` → `or-IN`)
+- `src/lib/sarvam/document-ai.ts` — `extractDocument()` (`/doc-ai/v1/extract`)
+- `src/lib/sarvam/llm.ts` — `chatComplete()` & `structureFieldsFromSpeech()` (`sarvam-105b`, `reasoning_effort="none"`)
+- `src/lib/sarvam/mayura.ts` — `translateText()` & `transliterateName()`
+- `src/lib/sarvam/prism.ts` — `verifyMatchWithPrism()` & `classifyPrismBand()`
+- `src/lib/sarvam/bulbul.ts` — `synthesizeSpeech()` (`bulbul:v4-flash`, 2,500-char limit)
+- `scripts/day1-smoke.ts` — Live smoke test CLI (`npm run smoke:day1`)
+
+## 4. Removal Test Standard
 If Sarvam is removed from PRAMAAN, the app cannot hear speech, read documents, structure fields, transliterate scripts, cross-check mismatches, or speak names—only a static card layout and QR code remain.

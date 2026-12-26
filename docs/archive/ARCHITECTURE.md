@@ -39,9 +39,20 @@ PRAMAAN/
 │   │       ├── voice-agent/          # Voice Agent status lookup tool (Mahak)
 │   │       └── mcp/                  # Cowork MCP server connector (Vicky)
 │   ├── lib/
-│   │   ├── db/                       # Render Postgres client + schema + migrations (Vicky)
-│   │   ├── sarvam/                   # Unified Sarvam API client & helpers (Vicky)
-│   │   └── safety/                   # Gov-ID lookalike filter & file cleanup (Vicky)
+│   │   ├── db/
+│   │   │   ├── pool.ts               # Render Postgres singleton pool & checkDatabaseHealth()
+│   │   │   ├── schema.sql            # Idempotent 7-table PostgreSQL DDL
+│   │   │   └── migrate.ts            # Migration runner (npm run db:migrate)
+│   │   ├── sarvam/
+│   │   │   ├── client.ts             # Shared HTTP client, timeouts, retries, SarvamApiError
+│   │   │   ├── saaras.ts             # saaras:v4 STT (Odia od-IN -> or-IN)
+│   │   │   ├── document-ai.ts        # /doc-ai/v1 extract
+│   │   │   ├── llm.ts                # sarvam-105b (reasoning_effort="none")
+│   │   │   ├── mayura.ts             # translate & transliterate
+│   │   │   ├── prism.ts              # /v2/systemone + classifyPrismBand()
+│   │   │   ├── bulbul.ts             # bulbul:v4-flash TTS (<= 2500 chars)
+│   │   │   └── index.ts              # Unified barrel exports
+│   │   └── safety/                   # Gov-ID lookalike filter & file cleanup (Issue #10)
 │   ├── components/
 │   │   ├── marketing/                # Landing page sections (Abhinav + Harshita)
 │   │   ├── card/                     # Dual-script ID card + QR + Social share renderer (Harshita)
@@ -50,7 +61,8 @@ PRAMAAN/
 │   └── types/
 │       └── pramaan.ts                # Shared TypeScript interfaces & language codes (Vicky)
 ├── scripts/
-│   └── day1-smoke.ts                 # Section 12 Day-1 Sarvam API smoke test
+│   └── day1-smoke.ts                 # Section 12 Day-1 Sarvam API smoke test (npm run smoke:day1)
+├── tests/                            # Vitest unit test suites
 ├── render.yaml                       # Render Web Service + PostgreSQL blueprint
 └── .env.example                      # Required env vars (no secrets committed)
 ```

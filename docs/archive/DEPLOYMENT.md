@@ -23,6 +23,7 @@ Configure these in `.env.local` locally and in the **Render Dashboard** for prod
   - Start command: `npm run start`
   - Health check path: `/api/health`
 - **PostgreSQL:** Managed Render Postgres instance linked via `DATABASE_URL`.
+- **Database Migrations:** Run `npm run db:migrate` (executes `src/lib/db/schema.sql` inside a transaction). For local non-SSL Postgres, set `PGSSLMODE=disable` if needed.
 
 ---
 
