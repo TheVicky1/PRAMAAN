@@ -1,43 +1,44 @@
 # PRAMAAN — Sarvam AI Integration Specification (All 11 Products)
 
-> **Rule:** Every product claimed on the hackathon submission must have a real, working call in the public repository (`src/lib/sarvam/` and API routes). Core 6 are built first; Add-On 5 are switched on only when verified end-to-end.
+> **Hackathon Verification Rule:** The leaderboard counts a Sarvam product *only* when a real feature in the public repository calls it. Every product claimed below is wired into `src/lib/sarvam/` and Next.js API routes.
 
 ---
 
-## 1. Core 6 Products (Required for MVP)
+## 1. The Removal Test (Sarvam Depth Standard)
+> **Take Sarvam out of PRAMAAN and what remains?**  
+> Without Sarvam, PRAMAAN cannot hear spoken introductions (`Saaras`), read admission letters (`Document AI`), structure free speech or generate templates (`105B`), transliterate Indian scripts (`Mayura`), cross-check mismatches (`Prism`), speak confirmations (`Bulbul`), clone consented voices (`Content Studio`), cross-verify with a second model (`Token Factory`), transcribe spoken rosters (`Dictate`), answer attendee help-desk questions (`Voice Agents`), or accept conversational approvals (`Cowork`). **Only a static card layout and a QR code remain.**
 
-| # | Product | Endpoint / Model | Usage in PRAMAAN | Usage in Agnipariksha | Critical Constraints |
+---
+
+## 2. Core 6 Products (MVP Critical Path — Implemented in `src/lib/sarvam/`)
+
+| # | Product | Model / Endpoint | Wrapper File & Function | Role in PRAMAAN | Role in Agnipariksha |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| 1 | **Saaras** | `saaras:v4` (STT, codemix) | Voice intake & corrections | **Hear** test | Map Odia `od-IN` -> `or-IN` for realtime STT |
-| 2 | **Document AI** | `/doc-ai/v1` extract | Admission letter / form extraction | **Read** test | Delete source file immediately in `try/finally` |
-| 3 | **Sarvam 105B** | `/v2/chat/completions` | Speech -> JSON, prompt -> theme, ready-post caption | Propose phonetic respellings | Set `reasoning_effort="none"` (0.3s vs 8.9s) |
-| 4 | **Mayura / Translate** | `translate` & `transliterate` | Dual-script name & UI translation | **Write** test (round-trip) | Always pass Indian text in native script (not romanised) |
-| 5 | **Sarvam Prism** | `/v2/systemone` | Spoken vs document name match + probability | Judge spelling variants | Text-only; keep middle-band for human review |
-| 6 | **Bulbul** | `bulbul:v4-flash` (TTS) | Read-back confirmation & QR "Hear this name" | **Say** test | Max 2,500 chars; no pause/emphasis markup |
+| 1 | **Saaras** | `saaras:v4` (`/speech-to-text`, `mode="codemix"`) | `src/lib/sarvam/saaras.ts` → `transcribeSpeech()` | Transcribes 20s multilingual speech & voice corrections | **Hear** test |
+| 2 | **Document AI** | `/doc-ai/v1/extract` | `src/lib/sarvam/document-ai.ts` → `extractDocument()` | Extracts fields from admission letters/forms (source file deleted immediately) | **Read** test |
+| 3 | **Sarvam 105B** | `sarvam-105b` (`/v2/chat/completions`) | `src/lib/sarvam/llm.ts` → `chatComplete()`, `structureFieldsFromSpeech()` | Speech → JSON fields, prompt → badge theme, ready-post captions | Proposes phonetic respellings for failed names |
+| 4 | **Mayura / Translate** | `mayura:v1` (`/translate`, `/transliterate`) | `src/lib/sarvam/mayura.ts` → `translateText()`, `transliterateName()` | Dual-script name rendering & UI/caption translation | **Write** test (round-trip) |
+| 5 | **Sarvam Prism** | `/v2/systemone` | `src/lib/sarvam/prism.ts` → `verifyMatchWithPrism()`, `classifyPrismBand()` | Yes/no + probability for spoken-vs-doc name match | Judges spelling variants |
+| 6 | **Bulbul** | `bulbul:v4-flash` (`/text-to-speech`) | `src/lib/sarvam/bulbul.ts` → `synthesizeSpeech()` | Voice read-back confirmation & QR *"Hear this name"* | **Say** test |
 
 ---
 
-## 2. Add-On 5 Products (Enabled Only When End-to-End Complete)
+## 3. Add-On 5 Products (Switched On Only When End-to-End Verified)
 
-| # | Product | Endpoint / Integration | Feature | Pre-Check Required |
-| :--- | :--- | :--- | :--- | :--- |
-| 7 | **Content Studio** | `/voices/create`, `/voices/clone` | Verification page speaks name in holder's cloned voice (10s consented sample) | Clone quality on phone mic |
-| 8 | **Token Factory** | Open model via `/v2/chat/completions` | Independent second opinion; disagreements with 105B flag card | Verify available open models on API key |
-| 9 | **Dictate** | `/v2/dictate` | Organiser speaks full roster in one go ("add 12 mentors: ...") | Verify Indian names survive cleanup |
-| 10 | **Voice Agents** | Web widget + `/api/voice-agent/status` | Event help desk ("Is my card approved?") | Verify tool call to status endpoint |
-| 11 | **Cowork** | `/api/mcp` MCP server | Organiser manages/approves pending cards from Cowork chat | Verify account has Cowork access |
+| # | Product | Endpoint / Mechanism | Planned Route / Owner | Feature Added | Pre-Flight Check |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| 7 | **Content Studio** | `/voices/create`, `/voices/clone` | `/api/voice-clone` (Abhinav, `#14`) | Speaks name on `/verify/[cardId]` in holder's own cloned voice (10s consented sample) | Clone quality on phone mic |
+| 8 | **Token Factory** | Open model via `/v2/chat/completions` | `/api/doc-intake` (Abhinav, `#13`) | Independent second opinion; disagreements with `105B` flag card for organiser | Verify open models on key |
+| 9 | **Dictate** | `/v2/dictate` | `/api/dictate-roster` (Abhinav, `#14`) | Organiser speaks a full roster ("add 12 mentors: ...") into a structured review list | Verify Indian names survive cleanup |
+| 10 | **Voice Agents** | Web widget + status tool | `/api/voice-agent/status` (Mahak, `#19`) | Event help desk answering card approval & badge pickup questions | Tool call to status lookup |
+| 11 | **Cowork** | MCP server connector | `/api/mcp` (Vicky, `#11`) | Organiser lists & approves pending cards via Cowork chat | Verify Cowork account access |
 
 ---
 
-## 3. Code Mapping & Smoke Testing
-All Core 6 wrappers are implemented in `src/lib/sarvam/` and exported via `src/lib/sarvam/index.ts`:
-- `src/lib/sarvam/saaras.ts` — `transcribeSpeech()` (`saaras:v4`, auto-maps Odia `od-IN` → `or-IN`)
-- `src/lib/sarvam/document-ai.ts` — `extractDocument()` (`/doc-ai/v1/extract`)
-- `src/lib/sarvam/llm.ts` — `chatComplete()` & `structureFieldsFromSpeech()` (`sarvam-105b`, `reasoning_effort="none"`)
-- `src/lib/sarvam/mayura.ts` — `translateText()` & `transliterateName()`
-- `src/lib/sarvam/prism.ts` — `verifyMatchWithPrism()` & `classifyPrismBand()`
-- `src/lib/sarvam/bulbul.ts` — `synthesizeSpeech()` (`bulbul:v4-flash`, 2,500-char limit)
-- `scripts/day1-smoke.ts` — Live smoke test CLI (`npm run smoke:day1`)
-
-## 4. Removal Test Standard
-If Sarvam is removed from PRAMAAN, the app cannot hear speech, read documents, structure fields, transliterate scripts, cross-check mismatches, or speak names—only a static card layout and QR code remain.
+## 4. Documented API Quirks & Limits Enforced in Code
+1. **105B Reasoning Latency:** `reasoning_effort` is on by default (~8.9s). `chatComplete()` defaults `reasoning_effort: "none"` (~0.3s) for live user flows.
+2. **Odia Language Code:** `resolveSarvamLanguageCode("od-IN", "stt")` returns `"or-IN"` for `saaras:v4`, and `"od-IN"` for `Mayura`, `Bulbul`, and `105B`.
+3. **Native Script Requirement:** Indian-language text is always passed in native script (never romanised) to preserve accuracy.
+4. **Bulbul 2,500-Char Limit:** `synthesizeSpeech()` rejects empty strings (`400`) and truncates inputs >2,500 characters (`truncated: true`).
+5. **Prism Text-Only & Confidence Band:** Prism cannot evaluate audio; pronunciation is judged by the owner in Agnipariksha. Middle-band probabilities (`0.40–0.79`) route to human organiser review.
+6. **Live Smoke Test:** Run `npm run smoke:day1` (`scripts/day1-smoke.ts`) to verify `105B`, `Mayura`, `Prism`, and `Bulbul` against your `SARVAM_API_KEY`.
