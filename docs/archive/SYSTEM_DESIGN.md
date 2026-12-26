@@ -1,89 +1,110 @@
 # PRAMAAN — System Design & End-to-End Flows
 
-> Deep-dive technical sequence flows, failure fallbacks, and latency targets for **PRAMAAN** and **Agnipariksha**.
+> Detailed sequence diagrams, decision matrices, confidence bands, and failure fallback strategies across **PRAMAAN** and **Agnipariksha**.
 
 ---
 
-## 1. End-to-End Voice Intake & Read-Back Flow (`/participate/[eventId]`)
+## 1. Decision Authority Matrix (Where Each Decision Is Made)
+
+| Decision | Owner | Rationale |
+| :--- | :--- | :--- |
+| Is a required field missing or invalid UUID? | **Deterministic Rules in Code (`zod` + `isValidUuid`)** | Must be exact, fast, and 100% repeatable. |
+| Is an event prompt requesting a government ID? | **Deterministic Guard (`gov-id-guard.ts`)** | Scans normalized + compact alphanumeric text; never relies on LLM refusal alone. |
+| Turning free-form speech into structured fields | **Sarvam 105B (`reasoning_effort="none"`)** | Natural language understanding in codemix Indian speech. |
+| Does spoken name match document name? | **Sarvam Prism (`/v2/systemone`) + Human Band** | Automated match when `>= 0.80`; middle-band (`0.40–0.79`) routed to human organiser. |
+| Do two models agree on extracted fields? | **Sarvam 105B vs. Token Factory** | Independent second opinion; any disagreement flags the card for organiser review. |
+| Is the name spelled and spoken right? | **The Name's Owner (by ear & eye)** | Only the owner knows their true spelling and pronunciation. |
+
+---
+
+## 2. End-to-End Voice Intake & Correction Flow (`/participate/[eventId]`)
 
 ```text
-Participant (Mobile, No Login)
+Participant (Mobile Browser, Zero Login)
    │
-   │  1. Speaks ~20s in native language (e.g., Hindi, Tamil, Odia)
+   │  1. Selects language (10 options) & records ~20s intro (max 5 MB)
    ▼
-POST /api/voice-intake (max 5 MB, IP/event rate-limited)
+POST /api/voice-intake (size-guarded + rate-limited)
    │
-   ├─► Saaras v4 (STT, codemix) [Odia mapped to or-IN]
-   │      └─► Raw transcript
+   ├─► 1. Saaras v4 (`transcribeSpeech`)
+   │      └─► Maps od-IN -> or-IN; mode="codemix" -> Raw transcript
    │
-   ├─► Sarvam 105B (/v2/chat/completions, reasoning_effort="none")
-   │      └─► Structured JSON fields + missing_fields[] + follow_up_question
+   ├─► 2. Sarvam 105B (`structureFieldsFromSpeech`, reasoning_effort="none")
+   │      └─► Extracts fullNameEn, fields{}, missingFields[], followUpQuestion
    │
-   ├─► Mayura (Transliterate / Translate) [native script only]
-   │      └─► full_name_native + translated read-back text
+   ├─► 3. Mayura (`transliterateName` + `translateText`)
+   │      └─► Generates native-script name + translated read-back & social caption
    │
-   ├─► pronunciation_fixes lookup (PostgreSQL)
-   │      └─► Applies owner-accepted respelling for TTS if known tricky name
+   ├─► 4. PostgreSQL `pronunciation_fixes` Lookup
+   │      └─► Substitutes owner-accepted phonetic respelling for TTS if present
    │
-   └─► Bulbul v4-flash (TTS, <= 2,500 chars)
-          └─► Short confirmation audio returned to participant
+   └─► 5. Bulbul v4-flash (`synthesizeSpeech`, <= 2,500 chars)
+          └─► Returns readBackAudioBase64 + cardDraft to participant
 ```
 
 ### Voice Correction Loop (`POST /api/voice-correct`)
-1. Participant hears read-back and taps **Speak a Correction** (e.g., *"My surname is Patel, not Patil"*).
-2. `Saaras v4` transcribes correction -> `105B` (`reasoning_effort="none"`) patches only the changed field(s) -> `Mayura` updates native script -> `Bulbul` reads back the updated field.
+1. Participant listens to the read-back and taps **Speak a Correction** (e.g., *"My college is NIT Surathkal, not Surat"*).
+2. `Saaras v4` transcribes the correction → `105B` patches only the corrected field(s) → `Mayura` updates native-script rendering → `Bulbul` synthesizes a short updated confirmation.
 
 ---
 
-## 2. Document Intake + Prism + Token Factory Flow (`POST /api/doc-intake`)
+## 3. Document Intake + Prism + Token Factory Flow (`POST /api/doc-intake`)
 
 ```text
-Uploaded Letter / Form (max 5 MB)
+Uploaded Admission Letter / Form (max 5 MB, rate-limited)
    │
    ▼
 try {
-   Document AI (/doc-ai/v1) ──► Extracted fields (name, ID, college, course)
+   Document AI (`extractDocument` -> /doc-ai/v1/extract)
 } finally {
-   fs.unlinkSync(tempFilePath) // GUARANTEED immediate deletion (zero retention)
+   // GUARANTEED immediate deletion of temporary file (zero document retention)
 }
    │
-   ├─► Sarvam Prism (/v2/systemone)
-   │      ├─► Compares spoken name vs document name (yes/no + probability)
-   │      └─► Middle-band confidence (e.g. 0.40–0.75) => flags for Organiser
+   ├─► Sarvam Prism (`verifyMatchWithPrism` -> /v2/systemone)
+   │      ├─► yes & prob >= 0.80  -> verdict: "auto_match"
+   │      ├─► prob 0.40 .. 0.79   -> verdict: "needs_review" (flagged for organiser)
+   │      └─► no or prob < 0.40   -> verdict: "mismatch" (flagged for organiser)
    │
    └─► Token Factory (2nd open model via /v2/chat/completions)
-          └─► Independent extraction; any field disagreement => flags for Organiser
+          └─► Independently extracts fields; any mismatch with 105B adds flag_reason
+   │
+   ▼
+INSERT INTO cards (status = 'pending' | 'flagged', prism_confidence, flag_reasons)
 ```
 
 ---
 
-## 3. Agnipariksha 4-Step Evaluation & Gap Number Flow
+## 4. Agnipariksha 4-Step Evaluation & Gap Number Flow
 
-1. **Collection (`/agnipariksha/submit`):** Volunteer records ~12 items with English spelling, native-script spelling, and explicit `consent_publish_name` / `consent_publish_audio` flags.
+1. **Consent-First Collection (`/agnipariksha/submit`):** Volunteers submit ~12 items (`own_name`, `surname`, `parent_name`, `hometown`, `college`, `address`) with English spelling, native-script spelling, and voice recording. Granular booleans (`consent_publish_name`, `consent_publish_audio`) default to `false`.
 2. **Batch Runner (`POST /api/agnipariksha/run`):**
-   - **Hear:** `Saaras v4` transcript vs `expected_en`
-   - **Read:** `Document AI` extraction vs document ground truth
-   - **Write:** `Mayura` English -> native -> English round-trip vs `expected_native`
-   - **Say:** `Bulbul v4-flash` audio -> `auto_passed` via round-trip TTS->STT check
+   - **Hear (`Saaras`):** Spoken audio → transcript vs. `expected_en`.
+   - **Read (`Document AI`):** Document image → extracted text vs. ground truth.
+   - **Write (`Mayura`):** English → native script → English round-trip vs. `expected_native`.
+   - **Say (`Bulbul`):** Synthesizes name → runs automated round-trip TTS→STT check (`auto_passed`).
 3. **Owner Judgment (`/agnipariksha/judge`):**
-   - Name owner listens to Bulbul output and taps **"That is my name"** (`owner_passed = true`) or **"Needs fix"** (`owner_passed = false`).
-   - **Gap Number:** `% of owner-rejected "Say" items where auto_passed == true`.
-4. **Fix Loop:** `105B` proposes phonetic respellings -> owner confirms -> saved in `pronunciation_fixes` for PRAMAAN's live read-back.
+   - Owner listens to Bulbul audio and taps **"That is my name"** (`owner_passed = true`) or **"Needs fix"** (`owner_passed = false`).
+   - **Gap Number Formula:**
+     $$\text{Gap Number} = \frac{\text{count}(\text{step}=\text{'say'} \land \text{auto\_passed}=\text{true} \land \text{owner\_passed}=\text{false})}{\text{count}(\text{step}=\text{'say'} \land \text{owner\_passed}=\text{false})} \times 100\%$$
+4. **Closed-Loop Respelling Fix:** `105B` proposes phonetic respellings for failed names; once the owner confirms by ear, the fix is saved to `pronunciation_fixes` and immediately used by PRAMAAN's live TTS.
 
 ---
 
-## 4. Public QR Verification Flow (`/verify/[cardId]`)
-- QR code encodes **only** `https://<domain>/verify/<random-uuid>`.
-- Server queries Render PostgreSQL (`cards` joined with `events` & `organisers`).
-- Returns `VALID` / `REVOKED` / `EXPIRED`, issuer name, timestamp, dual-script name, and **"Hear this name"** audio (Content Studio clone if consented, else Bulbul TTS with `pronunciation_fixes`).
+## 5. Public QR Verification Flow (`/verify/[cardId]`)
+- QR codes encode **only** `https://<domain>/verify/<random-uuid>`.
+- `GET /api/verify/[cardId]` joins `cards`, `events`, and `organisers` on the server.
+- Returns `VALID` (green), `REVOKED` (red), or `EXPIRED` (amber), issuer name & timestamp, dual-script name, and **"Hear this name"** audio (cloned voice if consented, else Bulbul TTS with `pronunciation_fixes`).
 
 ---
 
-## 5. Failure Fallbacks
-| Failure Mode | Fallback Strategy |
+## 6. Failure & Degradation Fallback Matrix
+
+| Failure Scenario | Fallback / Mitigation |
 | :--- | :--- |
-| `105B` free-speech extraction misses fields | Return `missing_fields[]` and prompt participant one field at a time |
-| `Prism` middle-band confidence | Never auto-reject; route to Organiser Review Queue as `flagged` |
-| `Odia` STT endpoint mismatch | Auto-map `od-IN` -> `or-IN` inside `src/lib/sarvam/saaras.ts` |
-| `Bulbul` > 2,500 chars | Truncate read-back template to core fields (Name, Role, College) |
-| Add-on 5 product unavailable | Feature-flag off; Core 6 flow remains 100% functional |
+| `105B` misses fields in free speech | Returns `missingFields[]` + localized `followUpQuestion` (switches to 1-field-at-a-time prompt) |
+| `105B` returns malformed JSON | `structureFieldsFromSpeech` catches `SyntaxError` and returns safe empty structure |
+| `105B` theme prompt fails or key missing | `POST /api/events` falls back to `DEFAULT_THEME` (`#1d4ed8` / `#f59e0b` / `modern`) |
+| `Prism` middle-band confidence (`0.40–0.79`) | Never auto-rejects; flags card for human organiser review |
+| `Bulbul` input exceeds 2,500 chars | Truncates cleanly at 2,500 chars and sets `truncated: true` |
+| `429` Rate Limit or `5xx` from Sarvam | `sarvamFetchJson` retries with exponential backoff (250ms, 500ms) + 20s timeout |
+| Add-On 5 product blocked/unavailable | Feature-flagged off; Core 6 flow remains 100% operational |

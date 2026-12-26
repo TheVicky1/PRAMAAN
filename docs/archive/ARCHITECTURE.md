@@ -1,44 +1,81 @@
 # PRAMAAN — System Architecture & API Contracts
 
-> **Stack:** Next.js (App Router) + TypeScript + Tailwind CSS  
-> **Database & Hosting:** Render PostgreSQL + Render Web Service  
-> **Key Principle:** Every teammate builds against shared TypeScript contracts (`src/types/pramaan.ts`) and clean API boundaries so all 4 streams run in parallel with zero blocking.
+> **Stack:** Next.js 15 (App Router) · React 19 · TypeScript 5 (Strict) · Tailwind CSS v4 · Vitest  
+> **Hosting & Database:** Render Web Service + Render PostgreSQL (`pg`)  
+> **Architectural Goal:** Clean modular boundaries and typed contracts (`src/types/pramaan.ts`) so all 4 team members develop in parallel with zero blocking.
 
 ---
 
-## 1. Repository & Folder Structure
+## 1. High-Level Layered Architecture
+
+```text
++-----------------------------------------------------------------------------+
+|                      CLIENT LAYER (Next.js App Router)                      |
+|  - Marketing Wrapper (/)            - Organiser Studio (/app/organiser)     |
+|  - Public Event (/event/[eventId])  - Participant Flow (/participate/[id])  |
+|  - QR Verify (/verify/[cardId])     - Agnipariksha (/agnipariksha/*)        |
++-----------------------------------------------------------------------------+
+                                       │
+                   REST / JSON + HttpOnly HMAC Session Cookie
+                                       │
++-----------------------------------------------------------------------------+
+|                    API & DOMAIN LAYER (src/app/api & src/lib)               |
+|  - Auth & Session (scrypt + HMAC-SHA256)   - Gov-ID Guard & Rate Limiter    |
+|  - Sarvam Core 6 SDK (src/lib/sarvam/)     - Add-On 5 & Cowork MCP (/mcp)   |
++-----------------------------------------------------------------------------+
+                                       │
+                          pg.Pool (SSL auto-configured)
+                                       │
++-----------------------------------------------------------------------------+
+|                     PERSISTENCE LAYER (Render PostgreSQL)                   |
+|  - organisers, events, cards, pronunciation_fixes                           |
+|  - agnipariksha_volunteers, agnipariksha_items, agnipariksha_results        |
++-----------------------------------------------------------------------------+
+```
+
+---
+
+## 2. Repository & Folder Structure
 
 ```text
 PRAMAAN/
-├── .github/                  # CI/CD workflows, PR checks, Security scans, Templates
+├── .github/
+│   ├── workflows/                    # ci.yml (CI Gate, Node.js CI), pr-checks.yml, security.yml
+│   ├── ISSUE_TEMPLATE/               # bug_report.yml, feature_request.yml, config.yml
+│   ├── PULL_REQUEST_TEMPLATE.md      # Standard PR proof & checklist
+│   ├── dependabot.yml                # Automated GitHub Actions updates
+│   └── trufflehog-exclude.txt        # Documented placeholder exclusions
 ├── docs/
-│   ├── archive/              # Master context: PRD, ARCHITECTURE, DESIGN, CHECKLIST, RULESET_ISSUE
-│   ├── Vicky/                # Vicky's issue docs (issue-<N>.md)
-│   ├── Abhinav/              # Abhinav's issue docs (issue-<N>.md)
-│   ├── Harshita/             # Harshita's issue docs (issue-<N>.md)
-│   └── Mahak/                # Mahak's issue docs (issue-<N>.md)
+│   ├── archive/                      # Master specs (PRD, ARCHITECTURE, SYSTEM_DESIGN, DATA_MODEL, etc.)
+│   ├── Vicky/                        # Vicky's per-issue logs (issue-8.md, issue-9.md, issue-10.md, ...)
+│   ├── Abhinav/                      # Abhinav's per-issue logs (issue-<N>.md)
+│   ├── Harshita/                     # Harshita's per-issue logs (issue-<N>.md)
+│   └── Mahak/                        # Mahak's per-issue logs (issue-<N>.md)
 ├── src/
 │   ├── app/
 │   │   ├── page.tsx                  # Wrapper / Marketing Landing Page (Abhinav + Harshita)
+│   │   ├── layout.tsx & globals.css  # Root App Router layout & Tailwind v4 styles
 │   │   ├── app/organiser/            # Organiser Dashboard & Review Queue (Harshita)
-│   │   ├── event/[eventId]/          # Public Event Landing Page for social share links (Harshita)
+│   │   ├── event/[eventId]/          # Public Event Landing Page for social shares (Harshita)
 │   │   ├── participate/[eventId]/    # No-login Participant Voice/Doc Flow (Harshita)
 │   │   ├── verify/[cardId]/          # Public QR Verification + Hear Name (Harshita)
 │   │   ├── agnipariksha/             # Scoreboard, Submit, Judge Pages (Mahak)
 │   │   └── api/
-│   │       ├── health/               # Health check for Render
-│   │       ├── auth/                 # Organiser auth/session (Vicky)
-│   │       ├── events/               # Event CRUD + Prompt-to-Template + Gov-ID guard (Vicky)
-│   │       ├── cards/                # Card CRUD, Approve/Revoke, Verify lookup (Vicky)
-│   │       ├── voice-intake/         # Saaras -> 105B -> Mayura -> Bulbul pipeline (Abhinav)
-│   │       ├── voice-correct/        # Voice correction loop (Abhinav)
-│   │       ├── doc-intake/           # Document AI -> Delete file -> Prism -> Token Factory (Abhinav)
-│   │       ├── dictate-roster/       # Dictate bulk roster endpoint (Abhinav)
-│   │       ├── voice-clone/          # Content Studio voice clone (Abhinav)
-│   │       ├── agnipariksha/         # Volunteer submit, 4-step runner, judge, stats (Mahak)
-│   │       ├── voice-agent/          # Voice Agent status lookup tool (Mahak)
-│   │       └── mcp/                  # Cowork MCP server connector (Vicky)
+│   │       ├── health/               # GET /api/health (Vicky — Issue #8)
+│   │       ├── auth/                 # POST register, login, logout; GET me (Vicky — Issue #10)
+│   │       ├── events/               # GET/POST events; GET events/[eventId] (Vicky — Issue #10)
+│   │       ├── cards/                # GET cards; PATCH cards/[cardId] (Vicky — Issue #10)
+│   │       ├── verify/[cardId]/      # GET public server-side verification (Vicky — Issue #10)
+│   │       ├── voice-intake/         # Saaras -> 105B -> Mayura -> Bulbul (Abhinav — Issue #12)
+│   │       ├── voice-correct/        # Voice correction loop (Abhinav — Issue #12)
+│   │       ├── doc-intake/           # Doc AI -> Delete -> Prism -> Token Factory (Abhinav — #13)
+│   │       ├── dictate-roster/       # Dictate bulk roster endpoint (Abhinav — Issue #14)
+│   │       ├── voice-clone/          # Content Studio voice clone (Abhinav — Issue #14)
+│   │       ├── agnipariksha/         # submit, run, judge, stats (Mahak — #18, #22, #23)
+│   │       ├── voice-agent/          # Voice Agent status lookup tool (Mahak — Issue #19)
+│   │       └── mcp/                  # Cowork MCP server connector (Vicky — Issue #11)
 │   ├── lib/
+│   │   ├── auth/session.ts           # scrypt password hashing + HMAC-SHA256 cookies (Vicky)
 │   │   ├── db/
 │   │   │   ├── pool.ts               # Render Postgres singleton pool & checkDatabaseHealth()
 │   │   │   ├── schema.sql            # Idempotent 7-table PostgreSQL DDL
@@ -46,48 +83,51 @@ PRAMAAN/
 │   │   ├── sarvam/
 │   │   │   ├── client.ts             # Shared HTTP client, timeouts, retries, SarvamApiError
 │   │   │   ├── saaras.ts             # saaras:v4 STT (Odia od-IN -> or-IN)
-│   │   │   ├── document-ai.ts        # /doc-ai/v1 extract
+│   │   │   ├── document-ai.ts        # /doc-ai/v1/extract
 │   │   │   ├── llm.ts                # sarvam-105b (reasoning_effort="none")
 │   │   │   ├── mayura.ts             # translate & transliterate
 │   │   │   ├── prism.ts              # /v2/systemone + classifyPrismBand()
-│   │   │   ├── bulbul.ts             # bulbul:v4-flash TTS (<= 2500 chars)
+│   │   │   ├── bulbul.ts             # bulbul:v4-flash TTS (<= 2,500 chars)
 │   │   │   └── index.ts              # Unified barrel exports
-│   │   └── safety/                   # Gov-ID lookalike filter & file cleanup (Issue #10)
+│   │   └── safety/
+│   │       └── gov-id-guard.ts       # Gov-ID lookalike blocker & UUID validator
 │   ├── components/
 │   │   ├── marketing/                # Landing page sections (Abhinav + Harshita)
-│   │   ├── card/                     # Dual-script ID card + QR + Social share renderer (Harshita)
-│   │   ├── voice/                    # Mic recorder, audio player, Voice Agent widget (Harshita / Mahak)
+│   │   ├── card/                     # Dual-script ID card + QR + Social share (Harshita)
+│   │   ├── voice/                    # Mic recorder, audio player, Voice Agent (Harshita/Mahak)
 │   │   └── agnipariksha/             # Consent form, Judge UI, Scoreboard charts (Mahak)
 │   └── types/
 │       └── pramaan.ts                # Shared TypeScript interfaces & language codes (Vicky)
 ├── scripts/
 │   └── day1-smoke.ts                 # Section 12 Day-1 Sarvam API smoke test (npm run smoke:day1)
-├── tests/                            # Vitest unit test suites
+├── tests/                            # Vitest unit & integration test suites
 ├── render.yaml                       # Render Web Service + PostgreSQL blueprint
 └── .env.example                      # Required env vars (no secrets committed)
 ```
 
 ---
 
-## 2. Database Schema (Render PostgreSQL)
+## 3. Shared Language Map (10 Indian Languages)
+All Indian-language text is sent in **native script** (Sarvam docs note romanised text degrades quality).
 
-1. **`organisers`**: `id`, `email`, `name`, `password_hash`, `created_at`
-2. **`events`**: `id`, `organiser_id`, `name`, `prompt`, `theme_config` (jsonb: colors, badge_style, fields), `logo_url`, `hashtag`, `social_handles`, `created_at`
-3. **`cards`**: `id` (random UUID for QR), `event_id`, `status` (`pending` | `flagged` | `valid` | `expired` | `revoked`), `language_code`, `full_name_en`, `full_name_native`, `fields` (jsonb), `voice_clip_url` (nullable, consent-only), `cloned_voice_id` (nullable), `prism_confidence` (float), `flag_reasons` (jsonb), `approved_by`, `approved_at`, `created_at`
-4. **`agnipariksha_volunteers`**: `id`, `display_name`, `native_language`, `consent_publish_name` (bool), `consent_publish_audio` (bool), `created_at`
-5. **`agnipariksha_items`**: `id`, `volunteer_id`, `item_type` (`own_name` | `surname` | `parent_name` | `hometown` | `college` | `address`), `expected_en`, `expected_native`, `audio_url`, `doc_image_url`
-6. **`agnipariksha_results`**: `id`, `item_id`, `step` (`hear` | `read` | `write` | `say`), `model_output`, `auto_passed` (bool), `owner_passed` (bool), `suggested_respelling`, `respelling_accepted` (bool), `created_at`
-7. **`pronunciation_fixes`**: `id`, `original_name`, `language_code`, `accepted_respelling`, `source_result_id` (nullable FK -> `agnipariksha_results.id`), `created_at` (used by `/api/voice-intake` and `/verify/[cardId]` for Bulbul TTS)
+| Language | Standard Code | Realtime STT (`saaras:v4`) | Script |
+| :--- | :--- | :--- | :--- |
+| Hindi | `hi-IN` | `hi-IN` | Devanagari |
+| Tamil | `ta-IN` | `ta-IN` | Tamil |
+| Telugu | `te-IN` | `te-IN` | Telugu |
+| Kannada | `kn-IN` | `kn-IN` | Kannada |
+| Malayalam | `ml-IN` | `ml-IN` | Malayalam |
+| Bengali | `bn-IN` | `bn-IN` | Bengali |
+| Marathi | `mr-IN` | `mr-IN` | Devanagari |
+| Gujarati | `gu-IN` | `gu-IN` | Gujarati |
+| Punjabi | `pa-IN` | `pa-IN` | Gurmukhi |
+| **Odia** | **`od-IN`** | **`or-IN`** | Odia |
+
+> Enforced automatically by `resolveSarvamLanguageCode(code, endpoint)` in `src/types/pramaan.ts`.
 
 ---
 
-## 3. Shared Language Map (10 Languages)
-All Indian-language text must be sent in **native script** (never romanised).
-- `hi-IN` (Hindi), `ta-IN` (Tamil), `te-IN` (Telugu), `kn-IN` (Kannada), `ml-IN` (Malayalam), `bn-IN` (Bengali), `mr-IN` (Marathi), `gu-IN` (Gujarati), `pa-IN` (Punjabi)
-- **Odia quirk:** Use `od-IN` for Chat/Translate/TTS, and `or-IN` for `saaras:v4` realtime STT!
-
----
-
-## 4. Non-Blocking Parallel Work Strategy
-- **Mock-first contracts:** Frontend components (`Harshita`, `Abhinav`, `Mahak`) can develop against typed mock responses matching `src/types/pramaan.ts` immediately while backend routes are built in parallel.
-- **No shared file contention:** Each teammate owns distinct route directories and component folders. Shared files (`src/types/pramaan.ts`, `package.json`) are updated via small, fast PRs.
+## 4. Non-Blocking Parallel Collaboration Strategy
+- **Contract-First Development:** All API payloads and UI props import from `src/types/pramaan.ts`. Frontend streams (`Harshita`, `Abhinav`, `Mahak`) can develop with typed mocks until live routes land.
+- **Zero File Contention:** Each contributor owns isolated route folders and component directories (`components/marketing/`, `components/card/`, `components/agnipariksha/`, `lib/sarvam/`, `app/api/*`).
+- **Graceful Degradation:** `/api/health` returns `200 degraded` when `DATABASE_URL` is unset, and `POST /api/events` falls back to `DEFAULT_THEME` when `SARVAM_API_KEY` is unset—allowing local UI work without cloud credentials.

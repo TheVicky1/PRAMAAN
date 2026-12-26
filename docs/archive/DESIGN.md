@@ -1,43 +1,60 @@
 # PRAMAAN — Design & UX Specification
 
-> **Goal:** A high-craft, hackathon-winning experience with two distinct visual layers:
-> 1. **Wrapper / Marketing Landing Page (`/`)** — Storytelling, live interactive preview, Sarvam 11-product showcase, and **"Enter PRAMAAN"** CTA.
-> 2. **PRAMAAN Platform (`/app/*`, `/participate/*`, `/verify/*`, `/agnipariksha/*`)** — Fast, mobile-first, print-ready ID cards and clean verification/scoreboard UI.
+> **Two Distinct Layers:**
+> 1. **Wrapper / Marketing Landing Page (`/`)** — High-craft storytelling, personal story, 6-step interactive walkthrough, 11-product Sarvam architecture, 10-language live card preview, and prominent **"Enter PRAMAAN →"** CTA.
+> 2. **PRAMAAN Platform (`/app/organiser`, `/event/[eventId]`, `/participate/[eventId]`, `/verify/[cardId]`, `/agnipariksha/*`)** — Mobile-first, zero-login participant intake, print-ready dual-script ID cards, and transparent public verification.
 
 ---
 
 ## 1. Wrapper / Marketing Landing Page (`/`)
-**Owners:** Abhinav (Majority: Hero, Story, Interactive Flow, Sarvam Engine, CTA) + Harshita (10-Language Showcase, Safety/Privacy, FAQ, Footer)
+**Owners:** Abhinav (`#20` — Hero, Story, Walkthrough, Sarvam Grid, CTA) + Harshita (`#15` — 10-Language Showcase, Safety/Privacy, FAQ, Footer)
 
-### Required Sections
-1. **Navbar:** PRAMAAN logo, quick links (`How it Works`, `Sarvam Engine`, `Agnipariksha`, `Safety`), and **"Enter PRAMAAN →"** button.
+### Section-by-Section Blueprint
+1. **Top Navigation Bar:**
+   - PRAMAAN monogram + wordmark.
+   - Anchor links: `How It Works`, `Sarvam Engine`, `10 Languages`, `Agnipariksha`, `Safety`.
+   - Primary CTA pill: **"Enter PRAMAAN →"** (`/app/organiser` or `/participate/demo`).
 2. **Hero Section:**
+   - Eyebrow badge: *Sarvam AI Year-End Hackathon · 10 Indian Languages · 11 Sarvam Products*.
    - Headline: *"ID cards and badges you create by talking — that get Indian names right."*
-   - Subheadline: Speak in your own language or snap a letter. Dual-script card + QR verification in under 2 minutes.
-   - Primary CTA: **"Enter PRAMAAN"** (routes to `/app/organiser` or `/participate/demo`).
-   - Secondary CTA: **"View Agnipariksha Scoreboard"** (`/agnipariksha`).
-3. **The Problem & Personal Story:** Why manual forms & misspelled Indian names fail at Indian colleges/events.
-4. **6-Step Interactive Walkthrough:** Visual breakdown of Setup → Speak/Upload → Read-Back → Organiser Check → Dual-Script Card + QR → Ready-to-Post Share Kit.
-5. **11 Sarvam Products Architecture Grid:** Visual map showing Core 6 + Add-On 5 (with "Removal Test" callout: without Sarvam, only a static card layout remains).
-6. **10-Language Dual-Script Showcase:** Interactive preview showing a sample card switching across Hindi, Tamil, Telugu, Kannada, Malayalam, Bengali, Marathi, Gujarati, Punjabi, and Odia scripts.
-7. **Safety & Privacy Guarantees:** No gov lookalikes, zero document retention, server-side QR, consent-first Agnipariksha.
-8. **Agnipariksha Teaser + FAQ + Footer:** Live stats preview + link to GitHub repo & demo.
+   - Subheadline: Speak for 20 seconds in your own language or snap an admission letter. Get a print-ready dual-script card, QR verification, and spoken name playback in under 2 minutes.
+   - Dual CTAs: **"Enter PRAMAAN"** (primary) + **"View Agnipariksha Scoreboard"** (`/agnipariksha`, secondary).
+3. **The Problem & Personal Story:**
+   - Visual comparison: *Old Way (Google Forms → Messy CSV → Misspelled English-only Card → Unverifiable Printout)* vs. *PRAMAAN Way (20s Voice → Dual-Script Card + Bulbul Read-Back + Server-Verified QR)*.
+   - Dedicated **Personal Story** callout card (filled by the team with a real, candid story of a misspelled name or badge queue).
+4. **6-Step Interactive Walkthrough:**
+   - `1. Setup` (1-line prompt + logo) → `2. Speak or Upload` (20s voice / photo) → `3. Read-Back` (Bulbul speaks, voice correction) → `4. Organiser Check` (Prism + Token Factory queue) → `5. Dual-Script Card + QR` → `6. Ready-to-Post Share Kit`.
+5. **11 Sarvam Products Architecture Grid:**
+   - Core 6 (`Saaras`, `Document AI`, `105B`, `Mayura`, `Prism`, `Bulbul`) + Add-On 5 (`Content Studio`, `Token Factory`, `Dictate`, `Voice Agents`, `Cowork`).
+   - Prominent **"Removal Test"** callout box explaining why Sarvam is the core engine, not a wrapper.
+6. **10-Language Dual-Script Interactive Showcase:**
+   - Live card previewer with language pills (`हिन्दी`, `தமிழ்`, `తెలుగు`, `ಕನ್ನಡ`, `മലയാളം`, `বাংলা`, `मराठी`, `ગુજરાતી`, `ਪੰਜਾਬੀ`, `ଓଡ଼ିଆ`) dynamically switching the card's native script and Noto Sans regional typography.
+7. **Safety & Privacy Guarantees:**
+   - 4 clear cards: *No Government Lookalikes*, *Zero Document Retention*, *Server-Authoritative QR*, and *Consent-First Voice & Agnipariksha*.
+8. **Agnipariksha Teaser, FAQ & Footer:**
+   - Live summary metrics teaser linking to `/agnipariksha`, concise FAQ accordion, and footer links to GitHub repo & demo.
 
 ---
 
-## 2. Core App Screens
-- **Organiser Dashboard (`/app/organiser`):**
-  - Event creator: 1-line prompt + logo upload + hashtag/handles → live card preview.
-  - Review Queue: filterable list (`Pending`, `Flagged`, `Approved`, `Revoked`) showing exact mismatch reason (e.g., *Prism confidence 0.54: spoken "Karthik" vs doc "Kartik"*).
-- **Participant Flow (`/participate/[eventId]`):**
-  - Zero login, mobile-first.
-  - Big mic button (20s timer) OR document photo upload.
-  - Read-back step: plays Bulbul audio + shows extracted fields + "Confirm" or "Speak Correction" button.
-- **Dual-Script Card & Social Kit:**
-  - Card renders: Event logo, holder's name in **English** + **Native Script** (proper Noto Sans regional font fallbacks), role/college/fields, and QR code.
-  - Downloadable PNG/PDF.
-  - Ready-to-post kit: pre-written caption (toggle English / native language), **privacy-safe share image** (ID number & QR omitted), and 1-click **LinkedIn**, **X**, and **WhatsApp** share buttons.
-- **Public QR Verification (`/verify/[cardId]`):**
-  - Status badge (`VALID` green / `REVOKED` red / `EXPIRED` amber), issuer name & timestamp, dual-script name, and **"Hear this name"** audio button.
-- **Agnipariksha (`/agnipariksha`):**
-  - Public scoreboard table (Hear / Read / Write / Say pass rates by language), Gap Number highlight, consented failed-name → accepted-fix showcase, plus `/agnipariksha/submit` and `/agnipariksha/judge`.
+## 2. Core Platform Screens
+
+### A. Organiser Studio (`/app/organiser`)
+- Auth-protected sign-in / register screen.
+- **Event Creator:** 1-line prompt input, logo URL/upload, hashtag, social handles, live generated `themeConfig` preview, and clear inline error banner if `GOV_ID_BLOCKED` triggers.
+- **Shareable Link Card:** Copies `/participate/[eventId]` and displays event QR.
+- **Review Queue:** Tabbed filter (`Flagged`, `Pending`, `Valid`, `Revoked`) showing `prismConfidence` badge, `flagReasons[]`, and 1-click **Approve** / **Revoke** buttons.
+
+### B. Participant Flow (`/participate/[eventId]` — Zero Login, Mobile-First)
+- **Step 1 — Language Selector:** Native-script pills for all 10 languages.
+- **Step 2 — Voice or Document Input:** Large hold/tap mic recorder (20s timer) OR admission letter photo/PDF uploader (max 5 MB).
+- **Step 3 — Read-Back & Voice Correction:** Auto-plays Bulbul audio, displays extracted English + native-script fields, and offers **"Looks Good"** or **"Speak a Correction"**.
+
+### C. Dual-Script ID Card, QR Verification (`/verify/[cardId]`) & Social Kit
+- **ID Card (`IdCard.tsx`):** Event logo, theme colors, holder name in **English + Native Script**, role/college fields, QR code (`/verify/[cardId]`), and PNG/PDF download.
+- **Public Verification (`/verify/[cardId]`):** Status pill (`VALID` green / `REVOKED` red / `EXPIRED` amber), issuer name & timestamp, dual-script name, and **"Hear this name"** button.
+- **Ready-to-Post Social Kit (`SocialShareKit.tsx`):** Privacy-safe share image (**ID number & QR omitted**), English/native caption toggle, and pre-filled **LinkedIn**, **X**, and **WhatsApp** share links pointing to `/event/[eventId]` (never `/verify/[cardId]`).
+
+### D. Agnipariksha (`/agnipariksha`, `/submit`, `/judge`)
+- **Submit (`/agnipariksha/submit`):** Consent-first form (~12 items per volunteer) with explicit opt-in checkboxes.
+- **Judge (`/agnipariksha/judge`):** Owner listens to Bulbul audio and taps **"That is my name"** or **"Needs fix"**, then confirms 105B's suggested respelling.
+- **Scoreboard (`/agnipariksha`):** Step-by-step & per-language pass rates, **Gap Number** highlight, consented failing-name → accepted-fix table, and **Export Sarvam Feedback Report**.
