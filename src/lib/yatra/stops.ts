@@ -1,6 +1,7 @@
 import type { LanguageCode } from "@/types/pramaan";
 
-export type StopId = "kolkata" | "chennai" | "bengaluru" | "hyderabad" | "mumbai" | "amritsar";
+export const STOP_IDS = ["kolkata", "chennai", "bengaluru", "hyderabad", "mumbai", "amritsar"] as const;
+export type StopId = (typeof STOP_IDS)[number];
 
 export interface YatraStop {
   id: StopId;
