@@ -1,7 +1,7 @@
 # Issue #13: Document intake with Prism cross-check and Token Factory second opinion
 
 - Issue: [#13](https://github.com/TheVicky1/PRAMAAN/issues/13)
-- PR: #TBD
+- PR: #43
 - Assignee: Abhinav Singh (`@OfficialAbhinavSingh`)
 - Status: built, unit tested, and run live on 26 Dec 2026 against the real Sarvam API and a local Postgres.
 - Depends on: PR #41 (`fix/sarvam-wrappers`). This branch is rebased on it and needs it merged first.
