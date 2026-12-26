@@ -57,6 +57,7 @@ function SampleBadge({ code }: { code: LanguageCode }) {
             <path d={SAMPLE_QR_PATH} />
           </svg>
         </div>
+        <p className="-mt-1 px-6 pb-3 text-ink-soft">Issued by Sangam Tech Fest</p>
       </div>
 
       {/* The back of the badge, seen only while it spins. */}

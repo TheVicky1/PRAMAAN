@@ -7,6 +7,7 @@ import { FaqFooter } from "@/components/marketing/FaqFooter";
 import { LanguageShowcase } from "@/components/marketing/LanguageShowcase";
 import { Hero } from "@/components/marketing/Hero";
 import { SafetySection } from "@/components/marketing/SafetySection";
+import { SarvamSection } from "@/components/marketing/SarvamSection";
 import { SharePost } from "@/components/marketing/SharePost";
 import { LANGUAGE_SAMPLES } from "@/components/marketing/language-samples";
 import { SUPPORTED_LANGUAGES } from "@/types/pramaan";
@@ -55,11 +56,11 @@ describe("Issue #15 marketing sections", () => {
   });
 
   it("gives every link in the main navigation a section to land on", () => {
-    const page = [Hero, LanguageShowcase, SharePost, SafetySection, FaqFooter]
+    const page = [Hero, LanguageShowcase, SarvamSection, SharePost, SafetySection, FaqFooter]
       .map((section) => renderToStaticMarkup(createElement(section)))
       .join("");
     const anchors = [...page.matchAll(/href="#([^"]+)"/g)].map(([, id]) => id);
-    expect(anchors).toHaveLength(4);
+    expect(anchors).toHaveLength(5);
     for (const id of anchors) expect(page).toContain(`id="${id}"`);
   });
 
