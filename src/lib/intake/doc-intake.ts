@@ -1,0 +1,306 @@
+// Document intake pipeline: Document AI text -> 105B fields -> Prism name
+// check and second model opinion -> card row. The upload only ever lives in
+// memory and is wiped in `finally`.
+
+import { dbQuery } from "@/lib/db/pool";
+import {
+  SarvamApiError,
+  chatComplete,
+  extractDocument,
+  transliterateName,
+  verifyMatchWithPrism,
+} from "@/lib/sarvam";
+import { secondOpinionComplete } from "@/lib/sarvam/token-factory";
+import type { DocIntakeResponse, LanguageCode } from "@/types/pramaan";
+import {
+  buildExtractionMessages,
+  cardFieldNames,
+  compareReadings,
+  decideStatus,
+  mergeFields,
+  parseDocReading,
+  prismFlagReason,
+  type DocReading,
+} from "./doc-fields";
+
+export const ALLOWED_DOC_TYPES = ["application/pdf", "image/png", "image/jpeg"] as const;
+
+export const SECOND_CHECK_FAILED_REASON =
+  "Second model check could not run, fields were read by one model only";
+
+export interface DocUpload {
+  /** Set to null once the pipeline has released the upload. */
+  bytes: Buffer | null;
+  mimeType: string;
+}
+
+export interface SpokenDraft {
+  fullNameEn: string;
+  fullNameNative: string;
+  fields: Record<string, string>;
+}
+
+export interface DocIntakeInput {
+  upload: DocUpload;
+  eventId: string;
+  languageCode: LanguageCode;
+  spokenDraft: SpokenDraft | null;
+}
+
+export interface DocIntakeDeps {
+  extractDocument: typeof extractDocument;
+  chatComplete: typeof chatComplete;
+  secondOpinionComplete: typeof secondOpinionComplete;
+  verifyMatchWithPrism: typeof verifyMatchWithPrism;
+  transliterateName: typeof transliterateName;
+  dbQuery: typeof dbQuery;
+}
+
+const defaultDeps: DocIntakeDeps = {
+  extractDocument: (p) => extractDocument(p),
+  chatComplete: (p) => chatComplete(p),
+  secondOpinionComplete: (p) => secondOpinionComplete(p),
+  verifyMatchWithPrism: (p) => verifyMatchWithPrism(p),
+  transliterateName: (p) => transliterateName(p),
+  dbQuery: (text, params) => dbQuery(text, params),
+};
+
+export class DocIntakeError extends Error {
+  readonly status: number;
+  readonly code: string;
+
+  constructor(message: string, status: number, code: string) {
+    super(message);
+    this.name = "DocIntakeError";
+    this.status = status;
+    this.code = code;
+  }
+}
+
+/** True when the first bytes match the declared type. */
+export function matchesDeclaredType(bytes: Buffer, mimeType: string): boolean {
+  const type = mimeType.split(";")[0]?.trim().toLowerCase();
+  if (type === "application/pdf") return bytes.subarray(0, 4).toString("latin1") === "%PDF";
+  if (type === "image/png") return bytes.subarray(0, 4).toString("hex") === "89504e47";
+  if (type === "image/jpeg") return bytes.subarray(0, 3).toString("hex") === "ffd8ff";
+  return false;
+}
+
+/** Overwrites the upload with zeros and drops the reference. Safe to call twice. */
+export function releaseUpload(upload: DocUpload): void {
+  if (upload.bytes) {
+    upload.bytes.fill(0);
+    upload.bytes = null;
+  }
+}
+
+function sarvamFailure(err: unknown, what: string, code: string): DocIntakeError {
+  const timedOut = err instanceof SarvamApiError && err.status === 504;
+  return new DocIntakeError(
+    timedOut ? `${what} timed out. Please try again.` : `${what} failed. Please try again.`,
+    timedOut ? 504 : 502,
+    code
+  );
+}
+
+async function loadEventFields(eventId: string, db: DocIntakeDeps["dbQuery"]): Promise<string[]> {
+  const result = await db<{ theme_config: { fields?: unknown } | null }>(
+    "SELECT theme_config FROM events WHERE id = $1",
+    [eventId]
+  );
+  if (result.rows.length === 0) {
+    throw new DocIntakeError("Event not found", 404, "EVENT_NOT_FOUND");
+  }
+  const fields = result.rows[0].theme_config?.fields;
+  return cardFieldNames(Array.isArray(fields) ? fields.map(String) : []);
+}
+
+export interface NewCard {
+  eventId: string;
+  languageCode: LanguageCode;
+  fullNameEn: string;
+  fullNameNative: string;
+  fields: Record<string, string>;
+  prismConfidence: number | null;
+  flagReasons: string[];
+}
+
+/**
+ * The only place this route writes a card. If the confirm flow proposed on
+ * #12 is accepted, this is the call to replace with issuing a draft token.
+ */
+export async function saveCard(
+  card: NewCard,
+  db: DocIntakeDeps["dbQuery"]
+): Promise<{ cardId: string; status: DocIntakeResponse["status"] }> {
+  const status = decideStatus(card.flagReasons);
+  const result = await db<{ id: string }>(
+    `INSERT INTO cards (event_id, status, language_code, full_name_en, full_name_native, fields, prism_confidence, flag_reasons)
+     VALUES ($1, $2, $3, $4, $5, $6::jsonb, $7, $8::jsonb)
+     RETURNING id`,
+    [
+      card.eventId,
+      status,
+      card.languageCode,
+      card.fullNameEn,
+      card.fullNameNative,
+      JSON.stringify(card.fields),
+      card.prismConfidence,
+      JSON.stringify(card.flagReasons),
+    ]
+  );
+  return { cardId: result.rows[0].id, status };
+}
+
+async function readDocument(
+  upload: DocUpload,
+  fieldNames: string[],
+  deps: DocIntakeDeps
+): Promise<string> {
+  if (!upload.bytes) {
+    throw new DocIntakeError("Upload is no longer available", 500, "UPLOAD_RELEASED");
+  }
+  try {
+    const extension = upload.mimeType === "application/pdf" ? "pdf" : upload.mimeType.split("/")[1];
+    const result = await deps.extractDocument({
+      fileBuffer: upload.bytes,
+      // A fixed name, so the holder's own file name is not sent on.
+      filename: `document.${extension}`,
+      mimeType: upload.mimeType,
+      prompt: `Extract the person's full name and: ${fieldNames.join(", ")}.`,
+    });
+    const fromFields = Object.entries(result.fields)
+      .map(([k, v]) => `${k}: ${v}`)
+      .join("\n");
+    return [result.extractedText, fromFields].filter(Boolean).join("\n").trim();
+  } catch (err) {
+    throw sarvamFailure(err, "Reading the document", "DOC_AI_FAILED");
+  } finally {
+    // Sarvam has its copy now (or the call failed). Ours is not needed again.
+    releaseUpload(upload);
+  }
+}
+
+export async function runDocIntake(
+  input: DocIntakeInput,
+  deps: DocIntakeDeps = defaultDeps
+): Promise<DocIntakeResponse> {
+  try {
+    const fieldNames = await loadEventFields(input.eventId, deps.dbQuery);
+
+    const documentText = await readDocument(input.upload, fieldNames, deps);
+    if (!documentText) {
+      throw new DocIntakeError(
+        "No text could be read from this document. Try a clearer scan or photo.",
+        422,
+        "DOCUMENT_UNREADABLE"
+      );
+    }
+
+    const messages = buildExtractionMessages(documentText, fieldNames);
+    let first: DocReading | null;
+    try {
+      first = parseDocReading(
+        await deps.chatComplete({ messages, temperature: 0, maxTokens: 1024 }),
+        fieldNames
+      );
+    } catch (err) {
+      throw sarvamFailure(err, "Structuring the document", "STRUCTURE_FAILED");
+    }
+    if (!first) {
+      throw new DocIntakeError(
+        "The document fields could not be read. Please try again.",
+        502,
+        "STRUCTURE_FAILED"
+      );
+    }
+
+    const spoken = input.spokenDraft;
+    const spokenName = spoken?.fullNameEn.trim() ?? "";
+    const documentName = first.fullNameEn;
+    // The holder's own spelling wins. A differing document only adds a flag.
+    const fullNameEn = spokenName || documentName;
+    if (!fullNameEn) {
+      throw new DocIntakeError(
+        "No name could be found in this document.",
+        422,
+        "NAME_NOT_FOUND"
+      );
+    }
+
+    const comparesNames = Boolean(spokenName && documentName);
+    const [prism, second] = await Promise.allSettled([
+      comparesNames
+        ? deps.verifyMatchWithPrism({ spokenName, documentName })
+        : Promise.resolve(null),
+      deps.secondOpinionComplete({ messages }),
+    ]);
+
+    const flagReasons: string[] = [];
+    let prismConfidence: number | null = null;
+    if (prism.status === "rejected") {
+      flagReasons.push(
+        `Name check could not run: spoken "${spokenName}" and document "${documentName}" were not compared`
+      );
+    } else if (prism.value) {
+      prismConfidence = prism.value.probability;
+      const reason = prismFlagReason(prism.value, spokenName, documentName);
+      if (reason) flagReasons.push(reason);
+    } else if (spokenName) {
+      flagReasons.push(`No name found in the document to compare with spoken "${spokenName}"`);
+    }
+
+    const merged = mergeFields(first.fields, spoken?.fields ?? {}, fieldNames);
+
+    const secondReading =
+      second.status === "fulfilled" ? parseDocReading(second.value, fieldNames) : null;
+    const secondReasons = secondReading
+      ? compareReadings(first, secondReading, fieldNames)
+      : [SECOND_CHECK_FAILED_REASON];
+
+    flagReasons.push(...secondReasons, ...merged.reasons);
+
+    // The spoken native name belongs to the spoken English name we kept.
+    let fullNameNative = spokenName ? (spoken?.fullNameNative.trim() ?? "") : "";
+    if (!fullNameNative) {
+      try {
+        fullNameNative = await deps.transliterateName({
+          input: fullNameEn,
+          sourceLanguageCode: "en-IN",
+          targetLanguageCode: input.languageCode,
+        });
+      } catch {
+        fullNameNative = "";
+      }
+      if (!fullNameNative) {
+        fullNameNative = fullNameEn;
+        flagReasons.push("Native script name could not be generated, English name is shown instead");
+      }
+    }
+
+    const saved = await saveCard(
+      {
+        eventId: input.eventId,
+        languageCode: input.languageCode,
+        fullNameEn,
+        fullNameNative,
+        fields: merged.fields,
+        prismConfidence,
+        flagReasons,
+      },
+      deps.dbQuery
+    );
+
+    return {
+      cardId: saved.cardId,
+      status: saved.status,
+      extractedFields: first.fields,
+      fullNameEn,
+      fullNameNative,
+      prismConfidence,
+      flagReasons,
+    };
+  } finally {
+    releaseUpload(input.upload);
+  }
+}
