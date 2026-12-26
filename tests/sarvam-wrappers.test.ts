@@ -74,7 +74,7 @@ describe("Sarvam SDK wrappers", () => {
   it("reads page text through a Document AI parse job", async () => {
     const fetchMock = vi
       .spyOn(globalThis, "fetch")
-      .mockResolvedValueOnce(json({ job_id: "job-1", status: "pending" }, 201))
+      .mockResolvedValueOnce(json({ job_id: "job-1aaa", status: "pending" }, 201))
       .mockResolvedValueOnce(json({ status: "processing" }))
       .mockResolvedValueOnce(json({ status: "completed" }))
       .mockResolvedValueOnce(
@@ -104,17 +104,18 @@ describe("Sarvam SDK wrappers", () => {
     expect(JSON.stringify(result.raw)).not.toContain("signed-link");
     const urls = fetchMock.mock.calls.map((c) => String(c[0]));
     expect(urls[0]).toMatch(/\/doc-ai\/v1\/job\/parse$/);
-    expect(urls[1]).toMatch(/\/doc-ai\/v1\/job\/job-1\/status$/);
-    expect(urls[3]).toMatch(/\/doc-ai\/v1\/job\/job-1\/results$/);
+    expect(urls[1]).toMatch(/\/doc-ai\/v1\/job\/job-1aaa\/status$/);
+    expect(urls[3]).toMatch(/\/doc-ai\/v1\/job\/job-1aaa\/results$/);
     const form = fetchMock.mock.calls[0][1]?.body as FormData;
     expect(form.get("language")).toBe("en-IN");
     expect(form.get("language_code")).toBeNull();
+    expect(form.get("output_format")).toBe("md");
   });
 
   it("pulls named fields through a Document AI extract job", async () => {
     const fetchMock = vi
       .spyOn(globalThis, "fetch")
-      .mockResolvedValueOnce(json({ job_id: "job-2", status: "pending" }, 201))
+      .mockResolvedValueOnce(json({ job_id: "job-2aaa", status: "pending" }, 201))
       .mockResolvedValueOnce(json({ status: "completed" }))
       .mockResolvedValueOnce(
         json({ status: "completed", result: { name: "Priya Nair", roll_no: 1024, college: null } })
@@ -135,19 +136,102 @@ describe("Sarvam SDK wrappers", () => {
 
   it("fails when a Document AI job fails or runs past the deadline", async () => {
     vi.spyOn(globalThis, "fetch")
-      .mockResolvedValueOnce(json({ job_id: "job-3", status: "pending" }, 201))
+      .mockResolvedValueOnce(json({ job_id: "job-3aaa", status: "pending" }, 201))
       .mockResolvedValueOnce(json({ status: "failed" }));
     await expect(extractDocument(docParams)).rejects.toMatchObject({ status: 502 });
 
     vi.restoreAllMocks();
     vi.spyOn(globalThis, "fetch").mockImplementation(async (url) =>
       String(url).endsWith("/parse")
-        ? json({ job_id: "job-4", status: "pending" }, 201)
+        ? json({ job_id: "job-4aaa", status: "pending" }, 201)
         : json({ status: "processing" })
     );
     await expect(extractDocument({ ...docParams, deadlineMs: 20 })).rejects.toMatchObject({
       status: 504,
     });
+  });
+
+  it("keeps polling through a failed status check and stops on an unknown status", async () => {
+    vi.spyOn(globalThis, "fetch")
+      .mockResolvedValueOnce(json({ job_id: "job-5aaa", status: "pending" }, 201))
+      .mockResolvedValueOnce(new Response("busy", { status: 503 }))
+      .mockResolvedValueOnce(json({ status: "completed" }))
+      .mockResolvedValueOnce(json({ status: "completed", documents: [{ pages: [{ blocks: [{ text: "ok" }] }] }] }));
+    await expect(extractDocument(docParams)).resolves.toMatchObject({ extractedText: "ok" });
+
+    vi.restoreAllMocks();
+    const fetchMock = vi
+      .spyOn(globalThis, "fetch")
+      .mockResolvedValueOnce(json({ job_id: "job-6aaa", status: "pending" }, 201))
+      .mockResolvedValueOnce(json({ status: "expired" }));
+    await expect(extractDocument(docParams)).rejects.toMatchObject({ status: 502 });
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+
+    vi.restoreAllMocks();
+    vi.spyOn(globalThis, "fetch")
+      .mockResolvedValueOnce(json({ job_id: "job-7aaa", status: "pending" }, 201))
+      .mockResolvedValueOnce(json({ status: "rejected" }));
+    await expect(extractDocument(docParams)).rejects.toMatchObject({ status: 502 });
+  });
+
+  it("refuses a job id that is not an id, and bad timing values fall back to defaults", async () => {
+    const fetchMock = vi
+      .spyOn(globalThis, "fetch")
+      .mockResolvedValueOnce(json({ job_id: "../../v2/models?x=", status: "pending" }, 201));
+    await expect(extractDocument(docParams)).rejects.toMatchObject({ status: 502 });
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+
+    vi.restoreAllMocks();
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (url) =>
+      String(url).endsWith("/parse")
+        ? json({ job_id: "job-8aaa", status: "pending" }, 201)
+        : json({ status: "running" })
+    );
+    await expect(
+      extractDocument({ ...docParams, deadlineMs: 30, pollIntervalMs: Number.NaN })
+    ).rejects.toMatchObject({ status: 504 });
+  });
+
+  it("gives up at the deadline even when a status request hangs", async () => {
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (url, init) => {
+      if (String(url).endsWith("/parse")) return json({ job_id: "job-9aaa", status: "pending" }, 201);
+      return new Promise<Response>((_resolve, reject) => {
+        init?.signal?.addEventListener("abort", () => reject(new Error("aborted")));
+      });
+    });
+    const started = Date.now();
+    await expect(extractDocument({ ...docParams, deadlineMs: 150 })).rejects.toMatchObject({
+      status: 504,
+    });
+    expect(Date.now() - started).toBeLessThan(2_000);
+  });
+
+  it("does not retry a success response that is not JSON", async () => {
+    const fetchMock = vi
+      .spyOn(globalThis, "fetch")
+      .mockResolvedValue(new Response("<html>gateway</html>", { status: 200 }));
+    await expect(chatComplete({ messages: [{ role: "user", content: "ping" }] })).rejects.toMatchObject({
+      status: 502,
+    });
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it("wrappers survive an empty success body", async () => {
+    vi.spyOn(globalThis, "fetch").mockImplementation(async () => new Response(null, { status: 204 }));
+    await expect(chatComplete({ messages: [{ role: "user", content: "ping" }] })).resolves.toBe("");
+    await expect(
+      translateText({ input: "Welcome", sourceLanguageCode: "en-IN", targetLanguageCode: "hi-IN" })
+    ).resolves.toBe("Welcome");
+    await expect(
+      transliterateName({ input: "Amit", sourceLanguageCode: "en-IN", targetLanguageCode: "od-IN" })
+    ).resolves.toBe("Amit");
+    const heard = await transcribeSpeech({
+      audioBuffer: Buffer.from("x"),
+      filename: "a.wav",
+      mimeType: "audio/wav",
+      languageCode: "hi-IN",
+    });
+    expect(heard.transcript).toBe("");
   });
 
   it("does not retry starting a Document AI job", async () => {

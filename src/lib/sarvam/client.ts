@@ -92,6 +92,8 @@ export async function sarvamFetchJson<T>(
       try {
         return JSON.parse(bodyText) as T;
       } catch {
+        // Not retried: the request itself succeeded, so sending it again
+        // would repeat (and bill) the work.
         throw new SarvamApiError(
           `Sarvam API returned a non-JSON body on ${endpoint}`,
           502,

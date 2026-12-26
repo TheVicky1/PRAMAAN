@@ -43,9 +43,9 @@ function oneLine(value: string): string {
 /**
  * Asks Sarvam Prism (`/v2/systemone`) whether a spoken name and a document
  * name are the same person's name. Prism answers a `noul` question with one
- * number, the probability of "yes". That number is returned as it is; if
- * Prism gives none this throws, so a missing answer is never read as a match.
- * Prism gives no reason text, so `reason` is only set from `context`.
+ * number, the probability of "yes". That number is returned (limited to 0..1);
+ * if Prism gives none this throws, so a missing answer is never read as a
+ * match. Prism gives no reason text, so `reason` is not set.
  */
 export async function verifyMatchWithPrism(params: {
   spokenName: string;

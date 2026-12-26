@@ -47,8 +47,8 @@ export async function transcribeSpeech(
   });
 
   return {
-    transcript: (data.transcript ?? "").trim(),
-    languageCodeUsed: data.language_code ?? sttLang,
-    requestId: data.request_id,
+    transcript: (data?.transcript ?? "").trim(),
+    languageCodeUsed: data?.language_code ?? sttLang,
+    requestId: data?.request_id,
   };
 }

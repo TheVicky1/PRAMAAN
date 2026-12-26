@@ -51,7 +51,17 @@ interface JobResultsResponse {
 
 const JOB_BASE = "/doc-ai/v1/job";
 const DONE = new Set(["completed", "partially_completed"]);
-const FAILED = new Set(["failed", "rejected", "cancelled"]);
+// Anything that is neither done nor one of these is treated as a failure, so
+// an unexpected status ends the wait at once and is not polled to the deadline.
+const IN_PROGRESS = new Set(["pending", "running", "processing", "queued"]);
+const RETRYABLE = new Set([429, 500, 502, 503, 504]);
+const JOB_ID = /^[A-Za-z0-9-]{8,64}$/;
+
+function positive(value: number | undefined, fallback: number, floor = 1): number {
+  return typeof value === "number" && Number.isFinite(value) && value > 0
+    ? Math.max(floor, value)
+    : fallback;
+}
 
 function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
@@ -113,31 +123,53 @@ export async function extractDocument(
     { retries: 0, timeoutMs: 30_000 }
   );
   const jobId = started?.job_id;
-  if (!jobId) {
+  // The id goes into the next URLs, so it must look like an id.
+  if (typeof jobId !== "string" || !JOB_ID.test(jobId)) {
     throw new SarvamApiError("Document AI did not return a job id.", 502, startEndpoint);
   }
 
-  const deadline = Date.now() + (params.deadlineMs ?? 45_000);
-  const interval = params.pollIntervalMs ?? 1_000;
+  const statusEndpoint = `${JOB_BASE}/status`;
+  const deadline = Date.now() + positive(params.deadlineMs, 45_000);
+  const interval = positive(params.pollIntervalMs, 1_000);
+  // Each follow-up call gets only the time that is left, and is not retried
+  // by the client, so the whole wait stays inside the deadline.
+  const remaining = () => ({
+    retries: 0,
+    timeoutMs: Math.max(1, Math.min(20_000, deadline - Date.now())),
+  });
+  const timedOut = () => new SarvamApiError("Document AI job timed out.", 504, statusEndpoint);
+
   let status = String(started.status ?? "pending").toLowerCase();
   while (!DONE.has(status)) {
-    if (FAILED.has(status)) {
-      throw new SarvamApiError(`Document AI job ${status}.`, 502, `${JOB_BASE}/status`);
+    if (!IN_PROGRESS.has(status)) {
+      throw new SarvamApiError("Document AI job did not complete.", 502, statusEndpoint);
     }
     if (Date.now() >= deadline) {
-      throw new SarvamApiError("Document AI job timed out.", 504, `${JOB_BASE}/status`);
+      throw timedOut();
     }
-    await sleep(interval);
-    const polled = await sarvamFetchJson<JobStatusResponse>(
-      `${JOB_BASE}/${jobId}/status`,
-      { method: "GET" }
-    );
-    status = String(polled?.status ?? "pending").toLowerCase();
+    await sleep(Math.min(interval, Math.max(1, deadline - Date.now())));
+    try {
+      const polled = await sarvamFetchJson<JobStatusResponse>(
+        `${JOB_BASE}/${jobId}/status`,
+        { method: "GET" },
+        remaining()
+      );
+      status = String(polled?.status ?? "pending").toLowerCase();
+    } catch (error) {
+      // The job is already started and billed. One failed status check should
+      // not throw it away, so keep polling until the deadline.
+      const retryable = error instanceof SarvamApiError && RETRYABLE.has(error.status);
+      if (!retryable) throw error;
+    }
   }
 
+  if (Date.now() >= deadline) {
+    throw timedOut();
+  }
   const data = await sarvamFetchJson<JobResultsResponse>(
     `${JOB_BASE}/${jobId}/results`,
-    { method: "GET" }
+    { method: "GET" },
+    remaining()
   );
 
   const fields: Record<string, string> = {};
