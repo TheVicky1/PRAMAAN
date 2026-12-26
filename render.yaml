@@ -21,6 +21,14 @@ services:
         generateValue: true
       - key: AGNIPARIKSHA_RUN_KEY
         generateValue: true
+      - key: VOICE_AGENT_API_KEY
+        sync: false
+      - key: VOICE_AGENT_ORG_ID
+        sync: false
+      - key: VOICE_AGENT_WORKSPACE_ID
+        sync: false
+      - key: VOICE_AGENT_APP_ID
+        sync: false
       - key: NEXT_PUBLIC_APP_URL
         sync: false
 
