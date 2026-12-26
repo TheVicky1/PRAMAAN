@@ -1,8 +1,12 @@
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { Pool } from "pg";
 
 async function runMigrations(): Promise<void> {
+  if (existsSync(".env.local") && typeof process.loadEnvFile === "function") {
+    process.loadEnvFile(".env.local");
+  }
+
   const connectionString = process.env.DATABASE_URL;
   if (!connectionString) {
     throw new Error("DATABASE_URL environment variable is not configured.");

@@ -9,10 +9,10 @@
 - [x] Branch ruleset `PRAMAAN - Protect Main` active
 - [x] `docs/archive/*` master docs & `RULESET_ISSUE.md` merged to `main` (PR #7)
 - [x] All 16 GitHub Issues (#8–#23) created, labeled, and assigned across Vicky, Abhinav, Harshita, and Mahak
-- [ ] Next.js + TypeScript + Tailwind scaffold + `src/types/pramaan.ts` shared contracts
-- [ ] Render PostgreSQL provisioned + schema/migrations pushed + `render.yaml` configured
-- [ ] Unified Sarvam SDK wrapper (`lib/sarvam/`) implemented with `reasoning_effort="none"` on 105B and Odia `or-IN`/`od-IN` handling
-- [ ] Day-1 Smoke Tests (`scripts/day1-smoke.ts`):
+- [x] Next.js + TypeScript + Tailwind scaffold + `src/types/pramaan.ts` shared contracts (Issue #8, PR #26)
+- [x] Render PostgreSQL schema (`schema.sql`), migration runner, `render.yaml`, & `/api/health` configured (Issue #8, PR #26 — provision live Render DB & run `npm run db:migrate`)
+- [x] Unified Sarvam SDK wrapper (`lib/sarvam/`) implemented with `reasoning_effort="none"` on 105B and Odia `or-IN`/`od-IN` handling (Issue #9, PR #27)
+- [ ] Day-1 Smoke Tests (`npm run smoke:day1`):
   - [ ] 10 spoken intros in 3 languages (target: >=8/10)
   - [ ] 5 sample letters via Document AI (target: >=4/5)
   - [ ] 40 team/family names via Hear/Write/Say (measure rejection rate)

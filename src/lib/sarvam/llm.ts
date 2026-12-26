@@ -87,13 +87,28 @@ export async function structureFieldsFromSpeech(params: {
   }
 
   try {
-    const parsed = JSON.parse(jsonMatch[0]) as Partial<StructuredFieldsResult>;
+    const parsed = JSON.parse(jsonMatch[0]) as {
+      fullNameEn?: unknown;
+      fields?: Record<string, unknown>;
+      missingFields?: unknown;
+      followUpQuestion?: unknown;
+    };
+    const normalizedFields: Record<string, string> = {};
+    if (parsed.fields && typeof parsed.fields === "object") {
+      for (const [k, v] of Object.entries(parsed.fields)) {
+        if (v !== null && v !== undefined) {
+          normalizedFields[k] = String(v).trim();
+        }
+      }
+    }
     return {
       fullNameEn: typeof parsed.fullNameEn === "string" ? parsed.fullNameEn.trim() : "",
-      fields: parsed.fields && typeof parsed.fields === "object" ? parsed.fields : {},
-      missingFields: Array.isArray(parsed.missingFields) ? parsed.missingFields : [],
+      fields: normalizedFields,
+      missingFields: Array.isArray(parsed.missingFields)
+        ? parsed.missingFields.map((item) => String(item).trim()).filter(Boolean)
+        : [],
       followUpQuestion:
-        typeof parsed.followUpQuestion === "string" ? parsed.followUpQuestion : null,
+        typeof parsed.followUpQuestion === "string" ? parsed.followUpQuestion.trim() : null,
     };
   } catch {
     return {

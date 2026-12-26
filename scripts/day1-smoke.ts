@@ -9,6 +9,12 @@
  * - Bulbul (bulbul:v4-flash TTS)
  */
 
+import { existsSync } from "node:fs";
+
+if (existsSync(".env.local") && typeof process.loadEnvFile === "function") {
+  process.loadEnvFile(".env.local");
+}
+
 const BASE_URL = process.env.SARVAM_API_BASE_URL ?? "https://api.sarvam.ai";
 const API_KEY = process.env.SARVAM_API_KEY?.trim();
 

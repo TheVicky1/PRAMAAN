@@ -1,6 +1,7 @@
 # Issue #9: Unified Sarvam AI Core 6 SDK Wrapper (`lib/sarvam`) & Day-1 Smoke Test CLI
 
 - **Assignee:** Vicky Patel (`@TheVicky1`)
+- **PR:** #27
 - **Status:** Completed
 
 ## What Was Solved
