@@ -20,8 +20,8 @@
   - [ ] 40 team/family names via Hear/Write/Say (measure rejection rate)
 
 ## Phase 2: Wrapper / Marketing Landing Page (Dec 26–27)
-- [ ] Navbar + Hero section with **"Enter PRAMAAN →"** CTA (Abhinav, `#20`)
-- [ ] Problem, personal story slot, 6-step interactive walkthrough, 11-Sarvam-product grid + Removal Test callout (Abhinav, `#20`)
+- [x] Navbar + Hero section with **"Enter PRAMAAN →"** CTA (Abhinav, `#20`)
+- [x] Problem, personal story slot, 6-step interactive walkthrough, 11-Sarvam-product grid + Removal Test callout (Abhinav, `#20`)
 - [ ] 10-language dual-script interactive showcase (Harshita, `#15`)
 - [ ] Safety/privacy section, Agnipariksha teaser, FAQ, Footer + Platform App Shell `/app` (Harshita, `#15`)
 
