@@ -1,6 +1,8 @@
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
+import PlatformStartPage from "@/app/app/page";
+import { PLATFORM_LINKS } from "@/components/app/platform-links";
 import { FaqFooter } from "@/components/marketing/FaqFooter";
 import { LanguageShowcase } from "@/components/marketing/LanguageShowcase";
 import { SafetySection } from "@/components/marketing/SafetySection";
@@ -62,6 +64,14 @@ describe("Issue #15 marketing sections", () => {
       "/participate/demo",
     ]) {
       expect(footer).toContain(`href="${href}"`);
+    }
+  });
+
+  it("links the platform start page to every platform area", () => {
+    const html = renderToStaticMarkup(createElement(PlatformStartPage));
+    for (const { href, label } of PLATFORM_LINKS) {
+      expect(html).toContain(`href="${href}"`);
+      expect(html).toContain(label);
     }
   });
 });
