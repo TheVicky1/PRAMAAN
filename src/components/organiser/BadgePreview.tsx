@@ -28,20 +28,38 @@ function Weave({ color }: { color: string }) {
   );
 }
 
-/** A badge drawn from an event's theme with a made-up holder. */
-export function BadgePreview({ event, issuerName, sampleLanguage = "ta-IN" }: {
+/** One line per part, for the narrow top of an arch. The surname goes last. */
+const nameLines = (name: string) => {
+  const words = name.split(" ").filter(Boolean);
+  return words.length < 2 ? words : [words.slice(0, -1).join(" "), words[words.length - 1]];
+};
+
+export interface BadgeHolder {
+  languageCode: LanguageCode;
+  fullNameEn: string;
+  fullNameNative: string;
+  fields: Record<string, string>;
+}
+
+/** A badge drawn from an event's theme, with a made-up holder unless one is given. */
+export function BadgePreview({ event, issuerName, sampleLanguage = "ta-IN", holder }: {
   event: PreviewEvent;
   issuerName: string;
   /** Script for the made-up holder when the event has no fixed language. */
   sampleLanguage?: LanguageCode;
+  holder?: BadgeHolder;
 }) {
-  const { primaryColor, accentColor, badgeStyle, fields, hostName, language = sampleLanguage } = event.themeConfig;
+  const { primaryColor, accentColor, badgeStyle, fields, hostName } = event.themeConfig;
+  const language = holder?.languageCode ?? event.themeConfig.language ?? sampleLanguage;
   const onPrimary = readableText(primaryColor);
   const person = LANGUAGE_SAMPLES[language];
+  const nameNative = holder ? holder.fullNameNative : person.nameNative.join(" ");
+  const nameEn = holder ? holder.fullNameEn : person.nameEn.join(" ");
   const centred = badgeStyle === "classic" || badgeStyle === "arch";
-  const shown = fields.filter((field) => !isNameField(field));
+  const shown = fields.filter((field) => !isNameField(field) && (!holder || holder.fields[field]));
 
-  const sampleValue = (field: string) => {
+  const valueOf = (field: string) => {
+    if (holder) return holder.fields[field];
     if (/role|type|category/i.test(field)) return person.role;
     if (/city|town|place/i.test(field)) return person.city;
     return SAMPLE_VALUES.find(([pattern]) => pattern.test(field))?.[1] ?? "Sample";
@@ -62,9 +80,9 @@ export function BadgePreview({ event, issuerName, sampleLanguage = "ta-IN" }: {
     <div className="wrap-anywhere">
       <p lang={htmlLang(language)} className="font-native text-[2rem] font-bold leading-[1.35]">
         {/* An arch is narrow at the top, so the surname gets its own line. */}
-        {badgeStyle === "arch" ? person.nameNative.map((part) => <span key={part} className="block">{part}</span>) : person.nameNative.join(" ")}
+        {badgeStyle === "arch" ? nameLines(nameNative).map((part, index) => <span key={index} className="block">{part}</span>) : nameNative}
       </p>
-      <p className="text-xl font-medium">{person.nameEn.join(" ")}</p>
+      <p className="text-xl font-medium">{nameEn !== nameNative && nameEn}</p>
     </div>
   );
   const details = shown.length > 0 && (
@@ -72,7 +90,7 @@ export function BadgePreview({ event, issuerName, sampleLanguage = "ta-IN" }: {
       {shown.map((field) => (
         <div key={field} className="min-w-0 wrap-anywhere">
           <dt>{fieldLabel(field)}</dt>
-          <dd className="text-lg font-semibold">{sampleValue(field)}</dd>
+          <dd className="text-lg font-semibold">{valueOf(field)}</dd>
         </div>
       ))}
     </dl>
