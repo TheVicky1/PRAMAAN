@@ -3,6 +3,7 @@ import { CampusScene } from "./campus/CampusScene";
 
 const NAV_LINKS = [
   { label: "Languages", href: "#languages" },
+  { label: "Sarvam", href: "#sarvam" },
   { label: "Share", href: "#share" },
   { label: "Safety", href: "#safety" },
   { label: "Questions", href: "#faq" },

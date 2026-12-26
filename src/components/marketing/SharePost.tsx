@@ -70,6 +70,7 @@ function SourceCard() {
           <svg viewBox={`0 0 ${SAMPLE_QR_SIZE} ${SAMPLE_QR_SIZE}`} shapeRendering="crispEdges" className="mt-3 w-1/2 fill-ink">
             <path d={SAMPLE_QR_PATH} />
           </svg>
+          <p className="mt-2 text-sm leading-tight text-ink-soft">Issued by Sangam Tech Fest</p>
         </div>
       </div>
     </div>
@@ -88,6 +89,7 @@ function ShareImage() {
       <div className="bg-white px-5 pb-4 pt-2">
         <p lang="hi" className="whitespace-nowrap font-native text-[clamp(1.9rem,6.4svh,3.6rem)] font-bold leading-[1.4]">ऐश्वर्या मिश्रा</p>
         <p className="text-[clamp(1.1rem,2.8svh,1.6rem)] font-medium text-ink-soft">Aishwarya Mishra</p>
+        <p className="mt-1 text-ink-soft">Issued by Sangam Tech Fest</p>
       </div>
     </div>
   );

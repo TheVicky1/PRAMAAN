@@ -16,10 +16,36 @@ const LONGEST_CLIP_MS = 7000;
 const QUIET_STOP_MS = 1500;
 /** Past this a station counts as not answering, so nobody waits forever. */
 const STOP_TIMEOUT_MS = 40_000;
+/** The shared limit resets every minute, so a longer wait is another limit. */
+const LONGEST_QUEUE_S = 60;
+const MAX_QUEUES = 5;
 
 class StopError extends Error {}
 
-async function fetchStop(name: string, stopId: string): Promise<StopResult> {
+const wait = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
+
+/** Asks for one stop. When the line is busy it waits its turn and asks again. */
+async function fetchStop(
+  name: string,
+  stopId: string,
+  onQueue: (waiting: boolean) => void,
+  stillWanted: () => boolean
+): Promise<StopResult> {
+  for (let queued = 0; ; queued++) {
+    const answer = await askStop(name, stopId);
+    if (typeof answer !== "number") return answer;
+    if (answer > LONGEST_QUEUE_S || queued >= MAX_QUEUES || !stillWanted()) {
+      throw new StopError("Too many journeys right now. Please wait a few minutes and continue.");
+    }
+    onQueue(true);
+    await wait(answer * 1000);
+    onQueue(false);
+    if (!stillWanted()) throw new StopError("This journey was replaced.");
+  }
+}
+
+/** The stop, or how many seconds to wait before asking again. */
+async function askStop(name: string, stopId: string): Promise<StopResult | number> {
   let response: Response;
   try {
     response = await fetch("/api/yatra/stop", {
@@ -31,7 +57,7 @@ async function fetchStop(name: string, stopId: string): Promise<StopResult> {
   } catch {
     throw new StopError("This station could not be reached. Check your internet and continue.");
   }
-  if (response.status === 429) throw new StopError("Too many journeys right now. Please wait a few minutes and continue.");
+  if (response.status === 429) return Number(response.headers.get("Retry-After")) || Infinity;
   if (!response.ok) throw new StopError("This station did not answer. You can continue from here.");
   return (await response.json()) as StopResult;
 }
@@ -41,6 +67,7 @@ export function Yatra() {
   const [start, setStart] = useState<string | null>(null);
   const [results, setResults] = useState<StopResult[]>([]);
   const [travelling, setTravelling] = useState(false);
+  const [queued, setQueued] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const audio = useRef<HTMLAudioElement | null>(null);
   /** Goes up when a journey is replaced, so an old one stops by itself. */
@@ -88,12 +115,17 @@ export function Yatra() {
     const id = ++journey.current;
     const current = () => journey.current === id;
     setTravelling(true);
+    setQueued(false);
     setError(null);
     try {
       const visited = [...done];
       const load = () => {
         const next = STOPS[visited.length];
-        return next ? fetchStop(visited.at(-1)?.english ?? from, next.id) : null;
+        if (!next) return null;
+        const onQueue = (waiting: boolean) => {
+          if (current()) setQueued(waiting);
+        };
+        return fetchStop(visited.at(-1)?.english ?? from, next.id, onQueue, current);
       };
       let coming = load();
       while (coming) {
@@ -106,7 +138,7 @@ export function Yatra() {
         coming?.catch(() => {});
         await (result.audioBase64
           ? play(result.audioBase64)
-          : new Promise((resolve) => setTimeout(resolve, QUIET_STOP_MS)));
+          : wait(QUIET_STOP_MS));
         if (!current()) return;
       }
     } catch (failure) {
@@ -219,7 +251,11 @@ export function Yatra() {
               </div>
             )}
             {travelling && results.length < STOPS.length && (
-              <p className="mt-6 text-lg font-semibold" role="status">On the way to {STOPS[results.length].city}…</p>
+              <p className="mt-6 text-lg font-semibold" role="status">
+                {queued
+                  ? "Many names are travelling right now. Yours will go on in less than a minute…"
+                  : `On the way to ${STOPS[results.length].city}…`}
+              </p>
             )}
             {error && (
               <div role="alert" className="mt-6">

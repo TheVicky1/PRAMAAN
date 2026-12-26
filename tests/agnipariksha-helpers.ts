@@ -1,5 +1,6 @@
 import { vi } from "vitest";
 import * as poolModule from "@/lib/db/pool";
+import { createJudgeToken } from "@/lib/agnipariksha/judge-link";
 
 export type FetchFn = (url: string, init: RequestInit) => Promise<Response>;
 
@@ -24,4 +25,20 @@ export function mockDb(rows: unknown[]) {
     return { rows, rowCount: rows.length };
   }) as unknown as typeof poolModule.dbQuery);
   return { inserts, selects };
+}
+
+/** Every query answers with these rows. */
+export function mockQuery(rows: unknown[], rowCount = rows.length) {
+  return vi
+    .spyOn(poolModule, "dbQuery")
+    .mockResolvedValue({ rows, rowCount } as unknown as Awaited<ReturnType<typeof poolModule.dbQuery>>);
+}
+
+/** A request sent with this volunteer's private link. */
+export function judgeRequest(body: unknown, token = createJudgeToken(VOLUNTEER)): Request {
+  return new Request("http://localhost/api", {
+    method: "POST",
+    headers: { "x-judge-token": token },
+    body: JSON.stringify(body),
+  });
 }

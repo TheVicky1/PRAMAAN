@@ -9,6 +9,15 @@ export function cleanName(raw: string): string | null {
   return /^\p{Script=Latin}[\p{Script=Latin}\p{M} .'-]*$/u.test(name) ? name : null;
 }
 
+/**
+ * Sarvam's English spelling, made safe to send to the next stop. Only stray
+ * punctuation and digits are dropped. Anything else that is not a name in
+ * English letters gives null, so half a name never passes as a whole one.
+ */
+export function tidySpelling(raw: string): string | null {
+  return cleanName(raw.replace(/[^\p{L}\p{M} .'‘’`-]/gu, " ").replace(/^[^\p{L}]+/u, ""));
+}
+
 /** Different spellings in the order they appeared, starting with the owner's own. */
 export function distinctSpellings(start: string, spellings: string[]): string[] {
   const found = [start];

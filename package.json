@@ -15,9 +15,6 @@
     "verify:prod": "node --experimental-strip-types scripts/verify-prod.ts"
   },
   "dependencies": {
-    "@react-three/drei": "^10.7.9",
-    "@react-three/fiber": "^9.8.2",
-    "@react-three/rapier": "^2.2.0",
     "lucide-react": "^0.475.0",
     "next": "^15.3.0",
     "pg": "^8.13.1",

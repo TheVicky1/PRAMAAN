@@ -1,5 +1,6 @@
 import { synthesizeSpeech, transliterateName } from "@/lib/sarvam";
 import type { LanguageCode } from "@/types/pramaan";
+import { tidySpelling } from "./names";
 import type { StopId, StopResult, YatraStop } from "./stops";
 
 /** A local voice for each stop. */
@@ -52,21 +53,28 @@ async function speak(native: string, stop: YatraStop): Promise<string | null> {
   }
 }
 
+/** An answer we already have. It costs nothing, so it needs no limit. */
+export function rememberedStop(name: string, stop: YatraStop): StopResult | undefined {
+  return cache.get(`${stop.id}:${name}`);
+}
+
 /** Writes the name in the local script, says it, and writes it back in English. */
 export async function visitStop(name: string, stop: YatraStop): Promise<StopResult> {
-  const key = `${stop.id}:${name}`;
-  const cached = cache.get(key);
+  const cached = rememberedStop(name, stop);
   if (cached) return cached;
 
   const native = await convert(name, "en-IN", stop.languageCode);
-  const [english, audioBase64] = await Promise.all([
+  const [returned, audioBase64] = await Promise.all([
     convert(native, stop.languageCode, "en-IN"),
     speak(native, stop),
   ]);
+  // The next stop starts from this spelling, so it must pass the same check.
+  const english = tidySpelling(returned);
+  if (!english) throw new Error("unusable_spelling");
   const result = { native, english, audioBase64 };
   if (audioBase64) {
     if (cache.size >= MAX_CACHED) cache.delete(cache.keys().next().value!);
-    cache.set(key, result);
+    cache.set(`${stop.id}:${name}`, result);
   }
   return result;
 }
