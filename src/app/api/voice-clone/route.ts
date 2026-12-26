@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { contentLengthProblem } from "@/lib/intake/content-length";
 import {
   MAX_UPLOAD_BYTES,
   checkRateLimit,
@@ -20,7 +21,7 @@ import type { ApiErrorResponse } from "@/types/pramaan";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-// Formats listed for POST /voices/create. WebM is not on that list.
+// Formats listed for POST /voices/create. OGG and WebM are not on that list.
 const SAMPLE_TYPES = [
   "audio/wav",
   "audio/x-wav",
@@ -29,12 +30,16 @@ const SAMPLE_TYPES = [
   "audio/mp3",
   "audio/flac",
   "audio/x-flac",
-  "audio/ogg",
   "audio/opus",
   "audio/aac",
 ] as const;
 
-const RATE_LIMIT = 3;
+const UNSUPPORTED_SAMPLE_MESSAGE =
+  "Unsupported sample format. Accepted types: WAV, MP3, FLAC, OPUS, AAC. Browser WebM recordings must be converted to WAV first.";
+
+// Keyed on the caller's address only. The card id is chosen by the caller, so
+// it must not be part of the key.
+const RATE_LIMIT = 10;
 const RATE_WINDOW_MS = 10 * 60 * 1000;
 
 function fail(
@@ -75,9 +80,19 @@ export async function POST(request: Request): Promise<NextResponse> {
   if (!(request.headers.get("content-type") ?? "").includes("multipart/form-data")) {
     return fail(415, "Send multipart/form-data with sample, cardId and consent.");
   }
-  // One megabyte of slack for the multipart framing and the text fields.
-  if (Number(request.headers.get("content-length") ?? 0) > MAX_UPLOAD_BYTES + 1024 * 1024) {
+  const sizeProblem = contentLengthProblem(request, MAX_UPLOAD_BYTES);
+  if (sizeProblem === 411) {
+    return fail(411, "A Content-Length header is required.");
+  }
+  if (sizeProblem === 413) {
     return fail(413, "The sample is too large. The limit is 5 MB.");
+  }
+
+  const limit = checkRateLimit(`voice-clone:${clientIp(request)}`, RATE_LIMIT, RATE_WINDOW_MS);
+  if (!limit.ok) {
+    return fail(429, "Too many voice samples from this network. Try again later.", "RATE_LIMITED", {
+      "Retry-After": String(limit.retryAfterSeconds),
+    });
   }
 
   let form: FormData;
@@ -87,8 +102,8 @@ export async function POST(request: Request): Promise<NextResponse> {
     return fail(400, "Invalid form data");
   }
 
-  // Consent comes first. Nothing below looks at the sample, the database or
-  // Sarvam until the holder's consent is on the request.
+  // Consent is the first thing read from the form. Nothing below looks at the
+  // sample, the database or Sarvam until the holder's consent is on the request.
   if (!hasExplicitConsent(form.get("consent"))) {
     return fail(403, CONSENT_REQUIRED_MESSAGE, "CONSENT_REQUIRED");
   }
@@ -96,17 +111,6 @@ export async function POST(request: Request): Promise<NextResponse> {
   const cardId = form.get("cardId");
   if (typeof cardId !== "string" || !isValidUuid(cardId)) {
     return fail(400, "cardId must be a valid card id.");
-  }
-
-  const limit = checkRateLimit(
-    `voice-clone:${clientIp(request)}:${cardId}`,
-    RATE_LIMIT,
-    RATE_WINDOW_MS
-  );
-  if (!limit.ok) {
-    return fail(429, "Too many voice samples for this card. Try again later.", "RATE_LIMITED", {
-      "Retry-After": String(limit.retryAfterSeconds),
-    });
   }
 
   const sample = form.get("sample");
@@ -117,7 +121,7 @@ export async function POST(request: Request): Promise<NextResponse> {
     return fail(413, "The sample is too large. The limit is 5 MB.");
   }
   if (!hasAllowedType(sample, SAMPLE_TYPES)) {
-    return fail(415, "Unsupported sample format. Send WAV, MP3, FLAC, OPUS or AAC audio.");
+    return fail(415, UNSUPPORTED_SAMPLE_MESSAGE);
   }
 
   try {

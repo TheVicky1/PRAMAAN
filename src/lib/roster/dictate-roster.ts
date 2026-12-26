@@ -4,6 +4,7 @@ import { dictateClip } from "@/lib/sarvam/dictate";
 import { checkNameAgainstTranscript, isLatinScript } from "./name-preservation";
 
 export const MAX_ROSTER_ROWS = 100;
+export const MAX_VALUE_CHARS = 200;
 
 export interface RosterDraftRow {
   /** Latin-script name. Empty when the name was heard in a native script. */
@@ -69,30 +70,49 @@ export function parseModelRoster(raw: string): ModelRosterRow[] {
   return parsed.data.rows;
 }
 
-function cleanFields(fields: ModelRosterRow["fields"]): Record<string, string> {
+function capped(value: string): string {
+  return Array.from(value.trim()).slice(0, MAX_VALUE_CHARS).join("");
+}
+
+/**
+ * Keeps only keys that are in the event's field list (case ignored), under
+ * the event's own spelling of the key, and caps each value. The model's keys
+ * are never trusted.
+ */
+function cleanFields(
+  fields: ModelRosterRow["fields"],
+  eventFields: string[]
+): Record<string, string> {
+  const allowed = new Map(eventFields.map((field) => [field.trim().toLowerCase(), field.trim()]));
   const out: Record<string, string> = {};
   for (const [key, value] of Object.entries(fields ?? {})) {
-    if (value === null || value === undefined) continue;
-    const text = String(value).trim();
-    if (key.trim() && text) out[key.trim()] = text;
+    const eventKey = allowed.get(key.trim().toLowerCase());
+    if (!eventKey || value === null || value === undefined) continue;
+    const text = capped(String(value));
+    if (text) out[eventKey] = text;
   }
   return out;
 }
 
-/** Applies the name-preservation check to every model row. */
+/**
+ * Applies the name-preservation check to every model row. At most
+ * MAX_ROSTER_ROWS rows are returned.
+ */
 export function buildDraftRows(
   modelRows: ModelRosterRow[],
   transcript: string,
-  cleanedText: string
+  cleanedText: string,
+  eventFields: string[]
 ): RosterDraftRow[] {
   const rows: RosterDraftRow[] = [];
-  for (const modelRow of modelRows.slice(0, MAX_ROSTER_ROWS)) {
+  for (const modelRow of modelRows) {
+    if (rows.length >= MAX_ROSTER_ROWS) break;
     if (!modelRow.fullNameEn.trim()) continue;
     const check = checkNameAgainstTranscript(modelRow.fullNameEn, transcript, cleanedText);
     const row: RosterDraftRow = {
       fullNameEn: check.name,
-      role: (modelRow.role ?? "").trim(),
-      fields: cleanFields(modelRow.fields),
+      role: capped(modelRow.role ?? ""),
+      fields: cleanFields(modelRow.fields, eventFields),
       needsReview: check.needsReview,
       reviewReasons: [...check.reasons],
     };
@@ -110,14 +130,16 @@ export function buildDraftRows(
   return rows;
 }
 
-function systemPrompt(fieldHints: string[]): string {
+function systemPrompt(eventFields: string[]): string {
   return [
     "You turn an event organiser's dictated note into a roster.",
     'Return ONLY valid JSON: {"rows":[{"fullNameEn":string,"role":string,"fields":{}}]}.',
     "One row per person. Copy every name exactly as it is written in the note, letter for letter, in the same script.",
     "Never correct, translate, transliterate, shorten or expand a name.",
     'role is the role said for that person or group (for example "Mentor"), or "" when none was said.',
-    `fields holds other details said about the person as short strings. Preferred keys: ${fieldHints.join(", ") || "college"}.`,
+    eventFields.length > 0
+      ? `fields holds other details said about the person as short strings. Use only these keys: ${eventFields.join(", ")}.`
+      : "fields must be an empty object.",
     "Do not invent people or details that are not in the note.",
   ].join(" ");
 }
@@ -127,9 +149,10 @@ function systemPrompt(fieldHints: string[]): string {
  * the organiser to review. It does not write anything to the database.
  */
 export async function buildRosterDraft(
-  input: { audio: Blob; fileName?: string; languageCode: string; fieldHints?: string[] },
+  input: { audio: Blob; fileName?: string; languageCode: string; eventFields?: string[] },
   deps: RosterDeps = defaultDeps
 ): Promise<DictateRosterResponse> {
+  const eventFields = input.eventFields ?? [];
   const dictated = await deps.dictate({
     audio: input.audio,
     fileName: input.fileName,
@@ -139,7 +162,7 @@ export async function buildRosterDraft(
 
   const raw = await deps.chat({
     messages: [
-      { role: "system", content: systemPrompt(input.fieldHints ?? []) },
+      { role: "system", content: systemPrompt(eventFields) },
       { role: "user", content: dictated.text },
     ],
     temperature: 0,
@@ -147,7 +170,7 @@ export async function buildRosterDraft(
   });
 
   return {
-    rows: buildDraftRows(parseModelRoster(raw), dictated.transcript, dictated.text),
+    rows: buildDraftRows(parseModelRoster(raw), dictated.transcript, dictated.text, eventFields),
     transcript: dictated.transcript,
     cleanedText: dictated.text,
   };

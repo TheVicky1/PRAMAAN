@@ -29,6 +29,30 @@ describe("name-preservation check", () => {
     expect(checkNameAgainstTranscript("Harpreet Kaur Ahluwalia", RAW, CLEANED).needsReview).toBe(false);
   });
 
+  it("keeps mixed-case raw spelling when only the capitalisation was changed, and flags it", () => {
+    const raw = "Add mentor Savio DeSouza and judge McKenzie D'Costa";
+    const result = checkNameAgainstTranscript("Savio Desouza", raw, raw);
+    expect(result.name).toBe("Savio DeSouza");
+    expect(result.needsReview).toBe(true);
+    expect(result.reasons[0]).toContain("capitalisation");
+    expect(result.reasons[0]).toContain("Savio Desouza");
+
+    expect(checkNameAgainstTranscript("Savio DeSouza", raw, raw).needsReview).toBe(false);
+    expect(checkNameAgainstTranscript("Mckenzie D'costa", raw, raw)).toMatchObject({
+      name: "McKenzie D'Costa",
+      needsReview: true,
+    });
+  });
+
+  it("accepts the model's capitalisation when the raw transcript is lower case", () => {
+    const raw = "add mentor savio desouza";
+    expect(checkNameAgainstTranscript("Savio DeSouza", raw, raw)).toEqual({
+      name: "Savio DeSouza",
+      needsReview: false,
+      reasons: [],
+    });
+  });
+
   it("keeps raw Dnyaneshwar when the cleaned text wrote Gyaneshwar, and flags it", () => {
     const result = checkNameAgainstTranscript("Gyaneshwar Patil", RAW, CLEANED);
     expect(result.name).toBe("Dnyaneshwar Patil");
@@ -46,6 +70,15 @@ describe("name-preservation check", () => {
     const tamil = checkNameAgainstTranscript("Tenmoli Selvaraj", RAW, CLEANED);
     expect(tamil.name).toBe("Thenmozhi Selvaraj");
     expect(tamil.needsReview).toBe(true);
+  });
+
+  it("keeps apostrophes and hyphens when it puts the raw spelling back", () => {
+    const raw = "add mentor savio d'souza and judge anne-marie fernandes";
+    expect(checkNameAgainstTranscript("Savio D'Sousa", raw, raw)).toMatchObject({
+      name: "Savio D'Souza",
+      needsReview: true,
+    });
+    expect(checkNameAgainstTranscript("Anne-Mary Fernandes", raw, raw).name).toBe("Anne-Marie Fernandes");
   });
 
   it("flags a name that cannot be traced to the transcript at all", () => {
@@ -92,7 +125,8 @@ describe("roster draft building", () => {
         { fullNameEn: "   ", role: "Mentor", fields: {} },
       ],
       raw,
-      raw
+      raw,
+      ["college", "year", "empty"]
     );
     expect(rows).toHaveLength(2);
     expect(rows[0]).toMatchObject({
@@ -111,10 +145,33 @@ describe("roster draft building", () => {
     });
   });
 
+  it("limits fields to the event's list, caps role and values, and caps the roster at 100 rows", () => {
+    const raw = "add mentor kshitij deshpande";
+    const [row] = buildDraftRows(
+      [
+        {
+          fullNameEn: "Kshitij Deshpande",
+          role: "R".repeat(300),
+          fields: { COLLEGE: "x".repeat(300), "T-Shirt Size": "L", approved_by: "me", __proto__x: "1" },
+        },
+      ],
+      raw,
+      raw,
+      ["College", "t-shirt size"]
+    );
+    expect(row.fields).toEqual({ College: "x".repeat(200), "t-shirt size": "L" });
+    expect(row.role).toHaveLength(200);
+
+    expect(buildDraftRows([{ fullNameEn: "Kshitij Deshpande", fields: { college: "A" } }], raw, raw, [])[0].fields).toEqual({});
+
+    const many = Array.from({ length: 150 }, (_, i) => ({ fullNameEn: i < 30 ? " " : "Kshitij Deshpande" }));
+    expect(buildDraftRows(many, raw, raw, [])).toHaveLength(100);
+  });
+
   it("runs dictate then the model on the cleaned text and applies the check", async () => {
     const calls: string[] = [];
     const draft = await buildRosterDraft(
-      { audio: new Blob(["x"]), languageCode: "mr-IN", fieldHints: ["college"] },
+      { audio: new Blob(["x"]), languageCode: "mr-IN", eventFields: ["college"] },
       {
         dictate: async (params) => {
           calls.push(`dictate:${params.languageCode}`);

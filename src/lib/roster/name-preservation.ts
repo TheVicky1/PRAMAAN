@@ -51,14 +51,36 @@ export function similarity(a: string, b: string): number {
   return longest === 0 ? 0 : 1 - editDistance(x, y) / longest;
 }
 
-function containsSequence(haystack: string[], needle: string[]): boolean {
-  if (needle.length === 0) return false;
+/**
+ * The run of `haystack` tokens that equals `needle` when case is ignored, or
+ * null. A run with the same casing as `needle` wins over one that differs.
+ */
+function findSequence(haystack: string[], needle: string[]): string[] | null {
+  if (needle.length === 0) return null;
   const h = haystack.map(normaliseForCompare);
   const n = needle.map(normaliseForCompare);
+  let caseInsensitive: string[] | null = null;
   for (let i = 0; i + n.length <= h.length; i++) {
-    if (n.every((token, j) => h[i + j] === token)) return true;
+    if (!n.every((token, j) => h[i + j] === token)) continue;
+    const window = haystack.slice(i, i + n.length);
+    if (window.every((token, j) => token === needle[j])) return window;
+    caseInsensitive ??= window;
   }
-  return false;
+  return caseInsensitive;
+}
+
+function isLowerCase(token: string): boolean {
+  return token === token.toLowerCase();
+}
+
+/**
+ * Swaps the words of `name` for `words`, in order, and leaves what sits
+ * between them (spaces, apostrophes, hyphens) as it was: "D'costa" with
+ * ["D", "Costa"] gives "D'Costa".
+ */
+function replaceWords(name: string, words: string[]): string {
+  let index = 0;
+  return name.replace(/[\p{L}\p{M}]+/gu, (word) => words[index++] ?? word);
 }
 
 /** Best run of raw tokens for the name, or null when one token has no match. */
@@ -81,7 +103,7 @@ function closestRawWindow(nameTokens: string[], rawTokens: string[]): string[] |
 /** Keeps the raw letters. Only copies a leading capital the name already had. */
 function withCasingOf(rawToken: string, nameToken: string): string {
   const startsUpper = /^\p{Lu}/u.test(nameToken);
-  if (startsUpper && rawToken === rawToken.toLowerCase()) {
+  if (startsUpper && isLowerCase(rawToken)) {
     const [first, ...rest] = Array.from(rawToken);
     return first.toUpperCase() + rest.join("");
   }
@@ -90,7 +112,10 @@ function withCasingOf(rawToken: string, nameToken: string): string {
 
 /**
  * Checks one name from the model against the raw transcript.
- * - In the raw transcript: kept as is.
+ * - In the raw transcript: kept as is. If only the capitalisation differs and
+ *   the raw word has capitals of its own (raw "DeSouza", model "Desouza"), the
+ *   raw casing wins and the row is flagged. An all lower case raw word, as
+ *   speech recognition often writes, takes the model's capitalisation.
  * - Not in the raw transcript but close to a raw spelling: the raw spelling
  *   wins and the row is flagged. The reason says whether the cleaned text or
  *   the model made the change.
@@ -108,11 +133,28 @@ export function checkNameAgainstTranscript(
   if (nameTokens.length === 0) {
     return { name, needsReview: true, reasons: ["The name is empty."] };
   }
-  if (containsSequence(rawTokens, nameTokens)) {
-    return { name, needsReview: false, reasons: [] };
+  const rawMatch = findSequence(rawTokens, nameTokens);
+  if (rawMatch) {
+    const recased = rawMatch.some(
+      (rawToken, i) => rawToken !== nameTokens[i] && !isLowerCase(rawToken)
+    );
+    if (!recased) {
+      return { name, needsReview: false, reasons: [] };
+    }
+    const rawName = replaceWords(
+      name,
+      rawMatch.map((rawToken, i) => (isLowerCase(rawToken) ? nameTokens[i] : rawToken))
+    );
+    return {
+      name: rawName,
+      needsReview: true,
+      reasons: [
+        `The capitalisation of "${name}" differs from the raw transcript. Kept the raw "${rawName}".`,
+      ],
+    };
   }
 
-  const changedBy = containsSequence(tokenise(cleanedText), nameTokens)
+  const changedBy = findSequence(tokenise(cleanedText), nameTokens)
     ? "The cleaned text"
     : "The model";
   const rawWindow = closestRawWindow(nameTokens, rawTokens);
@@ -124,9 +166,10 @@ export function checkNameAgainstTranscript(
     };
   }
 
-  const rawName = rawWindow
-    .map((token, i) => withCasingOf(token, nameTokens[i]))
-    .join(" ");
+  const rawName = replaceWords(
+    name,
+    rawWindow.map((token, i) => withCasingOf(token, nameTokens[i]))
+  );
   return {
     name: rawName,
     needsReview: true,

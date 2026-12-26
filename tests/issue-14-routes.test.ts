@@ -4,6 +4,7 @@ import * as poolModule from "@/lib/db/pool";
 import { resetRateLimits } from "@/lib/intake/guards";
 import { POST as dictateRoster } from "@/app/api/dictate-roster/route";
 import { POST as voiceClone } from "@/app/api/voice-clone/route";
+import { cloneVoiceForCard, type CloneDeps } from "@/lib/voice/clone-voice";
 
 const EVENT_ID = "11111111-1111-4111-8111-111111111111";
 const CARD_ID = "22222222-2222-4222-8222-222222222222";
@@ -25,14 +26,17 @@ function wav(bytes = 2048, type = "audio/wav"): File {
   return new File([new Uint8Array(bytes)], "clip.wav", { type });
 }
 
-function post(path: string, parts: Record<string, string | File>, ip = "203.0.113.7"): Request {
+function post(
+  path: string,
+  parts: Record<string, string | File>,
+  ip = "203.0.113.7",
+  contentLength: string | null = "4096"
+): Request {
   const form = new FormData();
   for (const [key, value] of Object.entries(parts)) form.append(key, value);
-  return new Request(`http://localhost:3000${path}`, {
-    method: "POST",
-    body: form,
-    headers: { "x-forwarded-for": ip },
-  });
+  const headers: Record<string, string> = { "x-forwarded-for": ip };
+  if (contentLength !== null) headers["content-length"] = contentLength;
+  return new Request(`http://localhost:3000${path}`, { method: "POST", body: form, headers });
 }
 
 function urlsCalled(fetchMock: ReturnType<typeof vi.fn>): string[] {
@@ -101,6 +105,40 @@ describe("POST /api/dictate-roster", () => {
     dbMock.mockResolvedValueOnce(dbResult([{ organiser_id: OTHER_ORG_ID, theme_config: {} }]));
     expect((await dictateRoster(post("/api/dictate-roster", parts()))).status).toBe(403);
     expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("returns 411 without a numeric Content-Length and 413 when it declares too much", async () => {
+    signIn();
+    for (const length of [null, "abc", "-5", "12.5"]) {
+      const res = await dictateRoster(post("/api/dictate-roster", parts(), "203.0.113.7", length));
+      expect(res.status).toBe(411);
+    }
+    const big = await dictateRoster(
+      post("/api/dictate-roster", parts(), "203.0.113.7", String(7 * 1024 * 1024))
+    );
+    expect(big.status).toBe(413);
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(dbMock).not.toHaveBeenCalled();
+  });
+
+  it("keeps only the event's fields and caps long values from the model", async () => {
+    signIn();
+    ownEvent();
+    sarvamOk(
+      JSON.stringify({
+        rows: [
+          {
+            fullNameEn: "Thenmozhi Selvaraj",
+            role: "M".repeat(500),
+            fields: { College: "C".repeat(500), isAdmin: "true", status: "valid" },
+          },
+        ],
+      })
+    );
+    const body = await (await dictateRoster(post("/api/dictate-roster", parts()))).json();
+    expect(Object.keys(body.rows[0].fields)).toEqual(["college"]);
+    expect(body.rows[0].fields.college).toHaveLength(200);
+    expect(body.rows[0].role).toHaveLength(200);
   });
 
   it("rejects bad input: 415 not multipart, 400 fields, 400 no audio, 413 large, 415 type", async () => {
@@ -243,6 +281,32 @@ describe("POST /api/voice-clone", () => {
     expect(dbMock).not.toHaveBeenCalled();
   });
 
+  it("returns 411 without a numeric Content-Length and 413 when it declares too much", async () => {
+    for (const length of [null, "abc", "-5"]) {
+      const res = await voiceClone(post("/api/voice-clone", parts(), "203.0.113.7", length));
+      expect(res.status).toBe(411);
+    }
+    const big = await voiceClone(
+      post("/api/voice-clone", parts(), "203.0.113.7", String(7 * 1024 * 1024))
+    );
+    expect(big.status).toBe(413);
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(dbMock).not.toHaveBeenCalled();
+  });
+
+  it("refuses OGG and WebM samples and says what to send instead", async () => {
+    for (const type of ["audio/ogg", "audio/webm", "video/webm"]) {
+      const res = await voiceClone(post("/api/voice-clone", { ...parts(), sample: wav(2048, type) }));
+      expect(res.status).toBe(415);
+      const message = (await res.json()).error as string;
+      for (const word of ["WAV", "MP3", "FLAC", "OPUS", "AAC", "WebM"]) {
+        expect(message).toContain(word);
+      }
+      expect(message).toContain("converted to WAV");
+    }
+    expect(dbMock).not.toHaveBeenCalled();
+  });
+
   it("rejects bad input: 415 not multipart, 400 card id, 400 no sample, 413 large, 415 type", async () => {
     const json = new Request("http://localhost:3000/api/voice-clone", {
       method: "POST",
@@ -279,7 +343,7 @@ describe("POST /api/voice-clone", () => {
   it("creates the voice with the card's name and language and stores the id", async () => {
     dbMock
       .mockResolvedValueOnce(dbResult([card()]))
-      .mockResolvedValueOnce(dbResult([{ id: CARD_ID }]));
+      .mockResolvedValueOnce(dbResult([{ previous: null }]));
     fetchMock.mockResolvedValue(created());
 
     const res = await voiceClone(post("/api/voice-clone", parts()));
@@ -291,14 +355,16 @@ describe("POST /api/voice-clone", () => {
     expect(form.get("name")).toBe(`pramaan-card-${CARD_ID}`);
     expect(form.get("language")).toBe("mr-IN");
     const [sql, params] = dbMock.mock.calls[1];
-    expect(String(sql)).toContain("UPDATE cards SET cloned_voice_id");
+    expect(String(sql)).toContain("SET cloned_voice_id = $1");
+    expect(String(sql)).toContain("FOR UPDATE");
+    expect(String(sql)).toContain("RETURNING old.previous");
     expect(params).toEqual(["svc-new", CARD_ID]);
   });
 
   it("deletes the card's older voice after a new one is stored", async () => {
     dbMock
-      .mockResolvedValueOnce(dbResult([card({ cloned_voice_id: "svc-old" })]))
-      .mockResolvedValueOnce(dbResult([{ id: CARD_ID }]));
+      .mockResolvedValueOnce(dbResult([card()]))
+      .mockResolvedValueOnce(dbResult([{ previous: "svc-old" }]));
     fetchMock.mockResolvedValueOnce(created()).mockResolvedValueOnce(jsonResponse({ status: "success" }));
 
     expect((await voiceClone(post("/api/voice-clone", parts()))).status).toBe(201);
@@ -372,16 +438,64 @@ describe("POST /api/voice-clone", () => {
     expect(urlsCalled(fetchMock)[1]).toBe("DELETE https://api.sarvam.ai/voices/delete/svc-new");
   });
 
-  it("rate limits per IP and card with 429 and Retry-After", async () => {
+  it("rate limits per IP whatever card id is sent, before the form is read", async () => {
     dbMock.mockResolvedValue(dbResult([]));
-    for (let i = 0; i < 3; i++) {
-      expect((await voiceClone(post("/api/voice-clone", parts()))).status).toBe(404);
+    for (let i = 0; i < 10; i++) {
+      const cardId = `22222222-2222-4222-8222-${String(i).padStart(12, "0")}`;
+      const res = await voiceClone(post("/api/voice-clone", { ...parts(), cardId }));
+      expect(res.status).toBe(404);
     }
-    const limited = await voiceClone(post("/api/voice-clone", parts()));
+    const limited = await voiceClone(
+      post("/api/voice-clone", { ...parts(), cardId: "22222222-2222-4222-8222-999999999999" })
+    );
     expect(limited.status).toBe(429);
     expect(Number(limited.headers.get("Retry-After"))).toBeGreaterThan(0);
 
+    // The limit comes before the form, so even a request without consent gets 429.
+    expect((await voiceClone(post("/api/voice-clone", parts(null)))).status).toBe(429);
+
     const otherIp = await voiceClone(post("/api/voice-clone", parts(), "198.51.100.9"));
     expect(otherIp.status).toBe(404);
+  });
+});
+
+describe("cloneVoiceForCard", () => {
+  it("deletes the losing voice when two requests for one card overlap", async () => {
+    let stored: string | null = null;
+    let nextVoice = 0;
+    const deleted: string[] = [];
+    const releases: Array<() => void> = [];
+
+    const deps: CloneDeps = {
+      query: (async (sql: string, params: unknown[] = []) => {
+        if (sql.trim().startsWith("SELECT")) {
+          return dbResult([
+            { id: CARD_ID, status: "valid", language_code: "mr-IN", cloned_voice_id: stored },
+          ]);
+        }
+        const previous = stored;
+        stored = params[0] as string;
+        return dbResult([{ id: CARD_ID, previous }]);
+      }) as CloneDeps["query"],
+      create: async () => {
+        const voiceId = `svc-${++nextVoice}`;
+        await new Promise<void>((resolve) => releases.push(resolve));
+        return { voiceId, referenceText: null };
+      },
+      remove: async (voiceId) => {
+        deleted.push(voiceId);
+      },
+    };
+
+    const input = { cardId: CARD_ID, sample: new Blob(["x"]) };
+    const first = cloneVoiceForCard(input, deps);
+    const second = cloneVoiceForCard(input, deps);
+    // Both requests have read the card (no voice yet) and are waiting on Sarvam.
+    await vi.waitFor(() => expect(releases).toHaveLength(2));
+    releases.forEach((release) => release());
+    await Promise.all([first, second]);
+
+    expect(stored).toBe("svc-2");
+    expect(deleted).toEqual(["svc-1"]);
   });
 });

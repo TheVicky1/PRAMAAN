@@ -39,8 +39,16 @@ interface CardVoiceRow {
   id: string;
   status: CardStatus;
   language_code: string;
-  cloned_voice_id: string | null;
 }
+
+// Sets the new voice id and returns the id it replaced, in one statement. The
+// row lock makes overlapping requests for one card run one after the other,
+// so each one sees the voice the previous one stored and can delete it.
+const SWAP_VOICE_SQL = `UPDATE cards c SET cloned_voice_id = $1
+   FROM (SELECT id, cloned_voice_id AS previous FROM cards
+         WHERE id = $2 AND status <> 'revoked' FOR UPDATE) old
+   WHERE c.id = old.id
+   RETURNING old.previous`;
 
 export function voiceNameForCard(cardId: string): string {
   return `pramaan-card-${cardId}`;
@@ -56,7 +64,7 @@ export async function cloneVoiceForCard(
   deps: CloneDeps = defaultDeps
 ): Promise<{ cardId: string }> {
   const found = await deps.query<CardVoiceRow>(
-    `SELECT id, status, language_code, cloned_voice_id FROM cards WHERE id = $1`,
+    `SELECT id, status, language_code FROM cards WHERE id = $1`,
     [input.cardId]
   );
   const card = found.rows[0];
@@ -75,12 +83,14 @@ export async function cloneVoiceForCard(
   });
 
   let saved = false;
+  let previousVoiceId: string | null = null;
   try {
-    const updated = await deps.query(
-      `UPDATE cards SET cloned_voice_id = $1 WHERE id = $2 AND status <> 'revoked' RETURNING id`,
-      [voice.voiceId, card.id]
-    );
+    const updated = await deps.query<{ previous: string | null }>(SWAP_VOICE_SQL, [
+      voice.voiceId,
+      card.id,
+    ]);
     saved = (updated.rowCount ?? 0) > 0;
+    previousVoiceId = updated.rows[0]?.previous ?? null;
   } catch {
     saved = false;
   }
@@ -94,9 +104,12 @@ export async function cloneVoiceForCard(
     throw new VoiceCloneError("SAVE_FAILED", "The voice could not be saved on the card. Try again.");
   }
 
-  if (card.cloned_voice_id && card.cloned_voice_id !== voice.voiceId) {
-    // The card had an older voice. Free its slot; a failure here is not fatal.
-    await deps.remove(card.cloned_voice_id).catch(() => undefined);
+  if (previousVoiceId && previousVoiceId !== voice.voiceId) {
+    // The card had another voice, from an earlier or an overlapping request.
+    // Free its slot. A failure here is logged and is not fatal.
+    await deps.remove(previousVoiceId).catch(() => {
+      console.error("voice-clone: old voice left at Sarvam", previousVoiceId);
+    });
   }
 
   return { cardId: card.id };

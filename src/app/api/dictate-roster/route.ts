@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { getAuthenticatedOrganiser } from "@/lib/auth/session";
 import { dbQuery } from "@/lib/db/pool";
+import { contentLengthProblem } from "@/lib/intake/content-length";
 import {
   MAX_UPLOAD_BYTES,
   checkRateLimit,
@@ -81,7 +82,11 @@ export async function POST(request: Request): Promise<NextResponse> {
   if (!(request.headers.get("content-type") ?? "").includes("multipart/form-data")) {
     return fail(415, "Send multipart/form-data with audio, eventId and languageCode.");
   }
-  if (Number(request.headers.get("content-length") ?? 0) > MAX_UPLOAD_BYTES + 1024 * 1024) {
+  const sizeProblem = contentLengthProblem(request, MAX_UPLOAD_BYTES);
+  if (sizeProblem === 411) {
+    return fail(411, "A Content-Length header is required.");
+  }
+  if (sizeProblem === 413) {
     return fail(413, "The recording is too large. The limit is 5 MB.");
   }
 
@@ -125,15 +130,15 @@ export async function POST(request: Request): Promise<NextResponse> {
     }
 
     const themeFields = row.theme_config?.fields;
-    const fieldHints = Array.isArray(themeFields)
-      ? themeFields.map((field) => String(field).trim()).filter(Boolean).slice(0, 6)
+    const eventFields = Array.isArray(themeFields)
+      ? themeFields.map((field) => String(field).trim()).filter(Boolean)
       : [];
 
     const draft = await buildRosterDraft({
       audio,
       fileName: audio.name,
       languageCode: input.data.languageCode,
-      fieldHints,
+      eventFields,
     });
     return NextResponse.json(draft);
   } catch (err) {
