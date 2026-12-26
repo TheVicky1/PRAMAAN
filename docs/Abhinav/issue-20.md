@@ -1,7 +1,7 @@
 # Issue #20: Wrapper / Marketing Landing Page (/)
 
 - **Assignee:** Abhinav (`@OfficialAbhinavSingh`)
-- **PR:** #TBD
+- **PR:** #39
 - **Status:** Completed, except the two items under "Still open"
 
 ## What Was Solved
