@@ -76,7 +76,13 @@ npm ci
 # 3. Configure local environment variables (never commit .env.local)
 cp .env.example .env.local
 
-# 4. Start the local development server
+# 4. Apply PostgreSQL schema (when DATABASE_URL is configured)
+npm run db:migrate
+
+# 5. Run Day-1 Sarvam API smoke test (when SARVAM_API_KEY is configured)
+npm run smoke:day1
+
+# 6. Start the local development server
 npm run dev
 ```
 
@@ -209,16 +215,25 @@ PRAMAAN/
 ├── .github/                      # CI/CD workflows, PR checks, Security scans, Templates
 ├── docs/
 │   ├── archive/                  # Master specs (PRD, ARCHITECTURE, SYSTEM_DESIGN, DATA_MODEL, etc.)
-│   ├── Vicky/                    # Vicky's per-issue logs (issue-<N>.md)
+│   ├── Vicky/                    # Vicky's per-issue logs (issue-8.md, issue-9.md, ...)
 │   ├── Abhinav/                  # Abhinav's per-issue logs (issue-<N>.md)
 │   ├── Harshita/                 # Harshita's per-issue logs (issue-<N>.md)
 │   └── Mahak/                    # Mahak's per-issue logs (issue-<N>.md)
 ├── src/
-│   ├── app/                      # Next.js App Router pages & API route handlers
-│   ├── components/               # Marketing, Card, Voice, and Agnipariksha UI components
-│   ├── lib/                      # Render Postgres client, Sarvam wrappers, safety guardrails
-│   └── types/                    # Shared TypeScript contracts (src/types/pramaan.ts)
-├── scripts/                      # Day-1 Sarvam API smoke test CLI (day1-smoke.ts)
+│   ├── app/
+│   │   ├── api/health/           # Render health check endpoint (GET /api/health)
+│   │   ├── layout.tsx            # Root layout & metadata
+│   │   └── page.tsx              # Landing page entry
+│   ├── lib/
+│   │   ├── db/                   # Render Postgres pool, schema.sql, and migrate.ts
+│   │   └── sarvam/               # Unified Core 6 Sarvam SDK wrappers + client
+│   └── types/
+│       └── pramaan.ts            # Shared TypeScript contracts & 10-language map
+├── scripts/
+│   └── day1-smoke.ts             # Day-1 Sarvam API smoke test CLI (npm run smoke:day1)
+├── tests/                        # Vitest unit test suites (contracts, health, sarvam)
+├── next.config.ts                # Next.js config (pg externalized, tracing root pinned)
+├── vitest.config.ts              # Vitest test configuration
 ├── render.yaml                   # Render Web Service & PostgreSQL blueprint
 └── .env.example                  # Documented environment variables (no secrets)
 ```
