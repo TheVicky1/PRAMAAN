@@ -109,6 +109,21 @@ describe("other spellings", () => {
     expect(spokenName("Sravani Reddy", "श्रावणी रेड्डी", [fix])).toBe("श्रा वणी रेड्डी");
   });
 
+  it("never offers a spelling that is too long to save", () => {
+    const long = { ...name, expectedNative: "क".repeat(190) };
+    expect(parseRespellings(JSON.stringify(["क".repeat(201)]), long, [])).toEqual([]);
+    expect(parseRespellings(JSON.stringify(["क".repeat(200)]), long, [])).toHaveLength(1);
+  });
+
+  it("says yes again when the same choice is sent twice, but not for another one", async () => {
+    const query = mockQuery([], 0);
+    query.mockResolvedValueOnce({ rows: [], rowCount: 0 } as never);
+    query.mockResolvedValueOnce({ rows: [{}], rowCount: 1 } as never);
+    expect(await acceptRespelling(VOLUNTEER, RESULT, "श्रा वणी")).toBe(true);
+    expect(query.mock.calls[1][1]).toEqual([RESULT, VOLUNTEER, "श्रा वणी"]);
+    expect(await acceptRespelling(VOLUNTEER, RESULT, "श्रवणी")).toBe(false);
+  });
+
   it("spends nothing on a name that was not rejected", async () => {
     mockQuery([]);
     const fetchMock = mockSarvam("[]");

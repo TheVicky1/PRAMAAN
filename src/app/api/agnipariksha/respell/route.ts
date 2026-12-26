@@ -1,14 +1,14 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { judgeError, parseBody, withJudge } from "@/lib/agnipariksha/judge-http";
-import { loadRejectedName, suggestRespellings } from "@/lib/agnipariksha/respell";
+import { MAX_RESPELLING_CHARS, loadRejectedName, suggestRespellings } from "@/lib/agnipariksha/respell";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
 
 const RespellSchema = z.object({
   resultId: z.string().uuid(),
-  tried: z.array(z.string().max(200)).max(15).default([]),
+  tried: z.array(z.string().max(MAX_RESPELLING_CHARS)).max(15).default([]),
 });
 
 /** Other ways to spell a rejected name, each with a clip to listen to. */

@@ -1,13 +1,13 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { judgeError, parseBody, withJudge } from "@/lib/agnipariksha/judge-http";
-import { acceptRespelling, isOurOffer } from "@/lib/agnipariksha/respell";
+import { acceptRespelling, isOurOffer, MAX_RESPELLING_CHARS } from "@/lib/agnipariksha/respell";
 
 export const dynamic = "force-dynamic";
 
 const AcceptSchema = z.object({
   resultId: z.string().uuid(),
-  respelling: z.string().min(1).max(200),
+  respelling: z.string().min(1).max(MAX_RESPELLING_CHARS),
   offer: z.string().max(100),
 });
 

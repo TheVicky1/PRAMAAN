@@ -6,6 +6,8 @@ import { LANGUAGE_BY_CODE, type LanguageCode } from "@/types/pramaan";
 import { spokenSentence } from "./runner";
 
 export const MAX_SUGGESTIONS = 3;
+/** Longest spelling we offer. The routes refuse anything longer. */
+export const MAX_RESPELLING_CHARS = 200;
 
 /**
  * One question per kind of change. Asked for "other spellings" in general, 105B
@@ -63,7 +65,7 @@ export function parseRespellings(raw: string, name: RejectedName, tried: string[
     const text = value.normalize("NFC").trim().replace(/\s+/g, " ");
     // Compared as written, not with sameName: a space or hyphen changes the sound.
     const seen = [name.expectedNative.normalize("NFC").trim(), ...tried, ...kept].includes(text);
-    if (seen || !letters.test(text)) continue;
+    if (seen || text.length > MAX_RESPELLING_CHARS || !letters.test(text)) continue;
     // A vowel sign with no letter before it is a broken split ("कार-थ-िक").
     if (/(^|[\s.-])\p{M}/u.test(text)) continue;
     // Much shorter means a dropped surname, much longer means extra words.
@@ -210,5 +212,14 @@ export async function acceptRespelling(
      SELECT expected_en, native_language, $3, id FROM fixed`,
     [resultId, volunteerId, respelling]
   );
-  return saved.rowCount === 1;
+  if (saved.rowCount === 1) return true;
+  // The first reply may have been lost. Choosing the same spelling again is fine.
+  const same = await dbQuery(
+    `SELECT 1 FROM agnipariksha_results r
+     JOIN agnipariksha_items i ON i.id = r.item_id
+     WHERE r.id = $1 AND i.volunteer_id = $2 AND r.step = 'say'
+       AND r.respelling_accepted AND r.suggested_respelling = $3`,
+    [resultId, volunteerId, respelling]
+  );
+  return same.rowCount === 1;
 }
