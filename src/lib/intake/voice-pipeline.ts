@@ -17,6 +17,7 @@ import {
   type VoiceCorrectResponse,
   type VoiceIntakeResponse,
 } from "@/types/pramaan";
+import { afterVoiceCorrection, newDraft, signDraft, type DraftPayload } from "./draft-token";
 
 export type CardDraft = VoiceIntakeResponse["cardDraft"];
 
@@ -428,25 +429,21 @@ export function sanitiseDraft(draft: CardDraft, requiredFields: string[]): CardD
 
 // ---------- response assembly ----------
 
-// The only place a draft leaves the server. When the signed `draftToken` is
-// agreed, compute it here from the draft (and its flag reasons) and return it
-// next to the draft. Both routes go through this function.
-function sealDraft(draft: CardDraft): { draft: CardDraft } {
-  return { draft };
-}
+// The only place a draft leaves the server. It goes out with its signed copy,
+// which is what `/api/cards/confirm` saves.
 
 export function assembleIntakeResponse(
-  parts: Omit<VoiceIntakeResponse, "cardDraft"> & { draft: CardDraft }
+  parts: Omit<VoiceIntakeResponse, "cardDraft" | "draftToken"> & { signed: DraftPayload }
 ): VoiceIntakeResponse {
-  const { draft, ...rest } = parts;
-  return { cardDraft: sealDraft(draft).draft, ...rest };
+  const { signed, ...rest } = parts;
+  return { cardDraft: signed.draft, draftToken: signDraft(signed), ...rest };
 }
 
 export function assembleCorrectResponse(
-  parts: Omit<VoiceCorrectResponse, "updatedDraft"> & { draft: CardDraft }
+  parts: Omit<VoiceCorrectResponse, "updatedDraft" | "draftToken"> & { draft: CardDraft; signed: DraftPayload | null }
 ): VoiceCorrectResponse {
-  const { draft, ...rest } = parts;
-  return { updatedDraft: sealDraft(draft).draft, ...rest };
+  const { draft, signed, ...rest } = parts;
+  return { updatedDraft: draft, draftToken: signed && signDraft(afterVoiceCorrection(signed, draft)), ...rest };
 }
 
 // ---------- steps that call Sarvam or the database ----------
@@ -640,7 +637,7 @@ export async function runVoiceIntake(
   ]);
 
   return assembleIntakeResponse({
-    draft,
+    signed: newDraft({ eventId: input.eventId, source: "voice", draft }),
     transcript,
     missingFields,
     followUpQuestion,
@@ -652,7 +649,7 @@ export async function runVoiceIntake(
 }
 
 export async function runVoiceCorrect(
-  input: { audio: AudioInput; eventId: string; languageCode: LanguageCode; draft: CardDraft },
+  input: { audio: AudioInput; eventId: string; languageCode: LanguageCode; draft: CardDraft; signed?: DraftPayload | null },
   deps: VoiceDeps = defaultVoiceDeps
 ): Promise<VoiceCorrectResponse> {
   const { languageCode } = input;
@@ -700,6 +697,7 @@ export async function runVoiceCorrect(
     );
     return assembleCorrectResponse({
       draft,
+      signed: input.signed ?? null,
       transcript,
       readBackText: text,
       readBackAudioBase64: await speak(text, languageCode, deps),
@@ -721,6 +719,7 @@ export async function runVoiceCorrect(
   const readBack = await buildReadBack(updated, null, deps);
   return assembleCorrectResponse({
     draft: updated,
+    signed: input.signed ?? null,
     transcript,
     readBackText: readBack.text,
     readBackAudioBase64: readBack.audioBase64,
