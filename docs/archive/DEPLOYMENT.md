@@ -19,6 +19,7 @@ Configure these in `.env.local` for local development (never commit `.env.local`
 | `YATRA_TTS_MODEL` | No | *(empty)* | Voice model for `/yatra`. Empty uses the default Bulbul model |
 | `VOICE_AGENT_API_KEY`, `VOICE_AGENT_ORG_ID`, `VOICE_AGENT_WORKSPACE_ID`, `VOICE_AGENT_APP_ID` | For the voice help desk | *(from the Sarvam dashboard)* | Without all four, the help desk shows text answers only |
 | `NEXT_PUBLIC_APP_URL` | Yes | `https://pramaan.onrender.com` | Canonical public URL embedded in QR codes |
+| `DEMO_EVENT_ID` | For the demo link | *(event id from its share link)* | Event opened by `/participate/demo` |
 | `PGSSLMODE` | Optional | `disable` (local non-SSL only) | Disables SSL when connecting to local non-SSL Postgres |
 | `SARVAM_API_BASE_URL` | Optional | `https://api.sarvam.ai` | Override base URL for testing/staging |
 
