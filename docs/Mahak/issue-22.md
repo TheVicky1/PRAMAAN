@@ -46,4 +46,17 @@ Known limits:
 - `npm run lint`, `npm run typecheck`, `npm run build`: pass. `npm test`: 64 passed, 19 of them new.
 - End to end on a local Postgres 16 with the production build and a local stand-in for the Sarvam API that rejects undocumented request shapes. With Odia speech switched off, the first run saved the other results and reported `sarvam_503`; the second run filled in only the missing ones; the third did nothing.
 - The migration was applied over the previous schema, then a second time.
-- **Not done yet:** a live call to each Sarvam model from this runner.
+- Live run against the real Sarvam API on 27 Dec, with 13 made-up names in all 10 languages. Every call worked:
+
+| Test | Names | Passed the automatic check |
+| :--- | :--- | :--- |
+| Hear | 13 | 12 |
+| Read | 6 (Hindi, Tamil, Odia) | 6 |
+| Write | 13 | 8 |
+| Say | 13 | 11 |
+
+These numbers only show that the runner works. They are not benchmark results: the "recordings" were Bulbul clips, the letters were clean images and not phone photos, and no name owner checked anything.
+
+What the live run showed:
+- Write gave a different name for two items: Subhashree Panda came back as ସୁଭାଷ୍ରୀ ପାଣ୍ଡେ, and Tiruchirappalli as திருச்சிற்றம்பலம்.
+- Saaras writes many names in English letters. For Telugu it wrote "Shravani" for "Sravani", so Say failed the automatic check on a spelling difference alone.
