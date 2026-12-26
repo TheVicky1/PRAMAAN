@@ -11,6 +11,7 @@
 
 [![CI](https://github.com/TheVicky1/PRAMAAN/actions/workflows/ci.yml/badge.svg)](https://github.com/TheVicky1/PRAMAAN/actions/workflows/ci.yml)
 [![Security](https://github.com/TheVicky1/PRAMAAN/actions/workflows/security.yml/badge.svg)](https://github.com/TheVicky1/PRAMAAN/actions/workflows/security.yml)
+[![License: MIT](https://img.shields.io/badge/License-MIT-d4af37.svg?style=for-the-badge)](LICENSE)
 [![Open Issues](https://img.shields.io/github/issues/TheVicky1/PRAMAAN?style=for-the-badge&color=7057ff)](https://github.com/TheVicky1/PRAMAAN/issues)
 [![Next.js](https://img.shields.io/badge/Next.js-App_Router-050505.svg?style=for-the-badge&logo=next.js&logoColor=white)](https://nextjs.org/)
 [![TypeScript](https://img.shields.io/badge/TypeScript-5-050505.svg?style=for-the-badge&logo=typescript&logoColor=3178C6)](https://www.typescriptlang.org/)
@@ -296,6 +297,15 @@ All canonical specifications, architecture diagrams, checklists, and contributor
 | **Mahak Agarwal** | [`@mahakagarwal7`](https://github.com/mahakagarwal7) | Agnipariksha Name Trial Suite, Public Scoreboard, Voice Agents & 10-Language QA | `#18`, `#19`, `#22`, `#23` |
 
 > **Contributing:** Every teammate follows **[RULESET_ISSUE.md](docs/archive/RULESET_ISSUE.md)**—branch from `main`, use Conventional Commit PR titles, keep CI green, and log each completed issue in `docs/<Name>/issue-<N>.md`.
+
+---
+
+<div align="center">
+  <h2>Security & License</h2>
+</div>
+
+- **Security Policy:** See [SECURITY.md](SECURITY.md) for responsible disclosure and [SECURITY_PRIVACY.md](docs/archive/SECURITY_PRIVACY.md) for architecture controls.
+- **License:** PRAMAAN is open-source software licensed under the [MIT License](LICENSE).
 
 ---
 
