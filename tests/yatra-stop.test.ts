@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { POST } from "@/app/api/yatra/stop/route";
 import { resetRateLimits } from "@/lib/intake/guards";
 import { clearYatraCache } from "@/lib/yatra/engine";
-import { cleanName, distinctSpellings } from "@/lib/yatra/names";
+import { cleanName, distinctSpellings, tidySpelling } from "@/lib/yatra/names";
 import { STOPS } from "@/lib/yatra/stops";
 
 const visit = (body: unknown) =>
@@ -103,6 +103,65 @@ describe("POST /api/yatra/stop", () => {
     const response = await visit({ name: "Jyotsna Deshmukh", stopId: "kolkata" });
     expect(response.status).toBe(429);
     expect(Number(response.headers.get("Retry-After"))).toBeGreaterThan(0);
+  });
+});
+
+describe("the limit everyone shares", () => {
+  const letters = "abcdefghijklmnopqrstuvwxyz";
+  const from = (address: string, name: string) =>
+    POST(
+      new Request("http://test/api/yatra/stop", {
+        method: "POST",
+        headers: { "x-forwarded-for": address },
+        body: JSON.stringify({ name, stopId: "kolkata" }),
+      })
+    );
+
+  it("lets 15 new stops through each minute, whoever asks", async () => {
+    vi.useFakeTimers();
+    try {
+      vi.stubGlobal("fetch", async (url: string, init: RequestInit) => {
+        sent.push({ path: new URL(url).pathname, body: {} });
+        return url.endsWith("/text-to-speech")
+          ? Response.json({ audios: ["UklGRg=="] })
+          : Response.json({ transliterated_text: `${JSON.parse(String(init.body)).input}a` });
+      });
+      for (let i = 0; i < 15; i++) expect((await from(`10.0.0.${i}`, `Ram ${letters[i]}`)).status).toBe(200);
+
+      const calls = sent.length;
+      const refused = await from("10.0.1.1", "Ram z");
+      expect(refused.status).toBe(429);
+      expect(Number(refused.headers.get("Retry-After"))).toBeLessThanOrEqual(60);
+      expect(sent).toHaveLength(calls);
+      // Already in memory, so it is free and still answers.
+      expect((await from("10.0.1.1", "Ram a")).status).toBe(200);
+
+      vi.advanceTimersByTime(60_000);
+      expect((await from("10.0.1.1", "Ram z")).status).toBe(200);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+});
+
+describe("Sarvam's English spelling", () => {
+  const comesBackAs = (english: string) => sarvam({ "Asha Rao": "আশা রাও", "আশা রাও": english });
+
+  it("is cleaned, so the next stop accepts it", async () => {
+    comesBackAs("Asha, Rao 2");
+    const response = await visit({ name: "Asha Rao", stopId: "kolkata" });
+    const { english } = await response.json();
+    expect(english).toBe("Asha Rao");
+    expect(cleanName(english)).toBe(english);
+  });
+
+  it.each(["Asha রাও", "12", "x".repeat(61)])("counts as a failed stop when it is %j", async (english) => {
+    comesBackAs(english);
+    expect((await visit({ name: "Asha Rao", stopId: "kolkata" })).status).toBe(502);
+  });
+
+  it("keeps the marks that belong in a name", () => {
+    expect(tidySpelling("'Mary D’Souza-Rao.")).toBe("Mary D'Souza-Rao.");
   });
 });
 
