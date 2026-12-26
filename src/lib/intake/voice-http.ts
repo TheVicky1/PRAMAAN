@@ -48,8 +48,9 @@ export type ParsedVoiceForm =
   | { ok: true; audio: AudioInput; eventId: string; languageCode: LanguageCode; form: FormData };
 
 /**
- * Runs every check that does not need Sarvam or the database: body size,
- * form shape, language, audio type and the per IP and event rate limit.
+ * Runs every check that does not need Sarvam or the database. Declared size
+ * and the per route and IP rate limit come first, before the body is read.
+ * Then form shape, language, and audio size and type.
  */
 export async function parseVoiceForm(
   request: Request,
@@ -59,8 +60,22 @@ export async function parseVoiceForm(
   const fail = (response: NextResponse<ApiErrorResponse>): ParsedVoiceForm => ({ ok: false, response });
   const tooLarge = () => fail(apiError(413, "Audio is larger than 5 MB.", "AUDIO_TOO_LARGE"));
 
-  const declared = Number(request.headers.get("content-length") ?? "0");
-  if (declared > MAX_UPLOAD_BYTES + BODY_SLACK_BYTES) return tooLarge();
+  // The size check below needs a declared length, so the body is not read without one.
+  const declared = request.headers.get("content-length")?.trim() ?? "";
+  if (!/^\d+$/.test(declared)) {
+    return fail(apiError(411, "Content-Length is required.", "LENGTH_REQUIRED"));
+  }
+  if (Number(declared) > MAX_UPLOAD_BYTES + BODY_SLACK_BYTES) return tooLarge();
+
+  // Keyed on route and address only. The event id is chosen by the client.
+  const limit = checkRateLimit(`${route}:${clientIp(request)}`, limitPerMinute, 60_000);
+  if (!limit.ok) {
+    return fail(
+      apiError(429, "Too many requests. Please wait and try again.", "RATE_LIMITED", {
+        "Retry-After": String(limit.retryAfterSeconds),
+      })
+    );
+  }
 
   let form: FormData;
   try {
@@ -92,15 +107,6 @@ export async function parseVoiceForm(
   }
 
   const { eventId, languageCode } = fields.data;
-  const limit = checkRateLimit(`${route}:${clientIp(request)}:${eventId}`, limitPerMinute, 60_000);
-  if (!limit.ok) {
-    return fail(
-      apiError(429, "Too many requests. Please wait and try again.", "RATE_LIMITED", {
-        "Retry-After": String(limit.retryAfterSeconds),
-      })
-    );
-  }
-
   const name = file instanceof File && file.name ? file.name : "audio";
   return {
     ok: true,
@@ -115,6 +121,10 @@ export async function parseVoiceForm(
 export function voiceErrorResponse(route: string, err: unknown): NextResponse<ApiErrorResponse> {
   if (err instanceof IntakeError) {
     return apiError(err.status, err.message, err.code);
+  }
+  if (err instanceof SarvamApiError && err.endpoint === "config") {
+    console.error(`[${route}] Sarvam API key is missing`);
+    return apiError(500, "The server is not configured for speech services.", "SERVER_NOT_CONFIGURED");
   }
   if (err instanceof SarvamApiError) {
     console.error(`[${route}] Sarvam call failed`, err.status, err.endpoint);

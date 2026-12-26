@@ -61,6 +61,8 @@ export interface AudioInput {
 /** Bulbul accepts 2,500 characters. Stay a little under it. */
 export const READ_BACK_MAX_CHARS = 2400;
 const MAX_FIELD_VALUE_CHARS = 200;
+/** Mayura translate takes 1,000 characters. Each piece stays well under it. */
+const TRANSLATE_PIECE_MAX_CHARS = 900;
 const MAX_CAPTION_BODY_CHARS = 240;
 
 // One v4-flash persona per language. Ids come from the Sarvam docs. Kannada
@@ -139,29 +141,41 @@ export interface ReadBackParts {
   tail: string;
 }
 
-/** English read-back. The name is never part of this text. */
-export function readBackTemplateEn(fields: Record<string, string>): ReadBackParts {
-  const details = Object.entries(fields)
-    .map(([key, value]) => `${key}: ${value}.`)
-    .join(" ");
+/**
+ * English read-back. The name is never part of this text. The tail is a list
+ * of short sentences (one per field, then the closing line) so that each one
+ * fits a single translate call.
+ */
+export function readBackTemplateEn(fields: Record<string, string>): { lead: string; tail: string[] } {
+  const details = Object.entries(fields).map(([key, value]) =>
+    `${key}: ${value}.`.slice(0, TRANSLATE_PIECE_MAX_CHARS)
+  );
   return {
     lead: "Please listen and check your card. Name:",
-    tail: `${details} If anything is wrong, say the correction.`.trim(),
+    tail: [...details, "If anything is wrong, say the correction."],
   };
 }
 
-/** Puts the name between the two translated parts, untouched. */
+/**
+ * Puts the name between the translated parts, untouched. If the text is too
+ * long for TTS, the tail is shortened. The name and the follow-up stay whole.
+ */
 export function composeReadBack(
   parts: ReadBackParts,
   name: string,
   extra: string | null = null,
   maxChars: number = READ_BACK_MAX_CHARS
 ): string {
-  const text = [parts.lead, `${name}.`, parts.tail, extra ?? ""]
-    .map((part) => part.trim())
-    .filter(Boolean)
-    .join(" ");
-  return text.length > maxChars ? text.slice(0, maxChars) : text;
+  const join = (tail: string) =>
+    [parts.lead, `${name}.`, tail, extra ?? ""]
+      .map((part) => part.trim())
+      .filter(Boolean)
+      .join(" ");
+  const tail = parts.tail.trim();
+  const full = join(tail);
+  if (full.length <= maxChars) return full;
+  const shortened = join(tail.slice(0, Math.max(0, tail.length - (full.length - maxChars))));
+  return shortened.slice(0, maxChars);
 }
 
 export interface PronunciationFixRow {
@@ -279,12 +293,35 @@ export function parseFieldUpdates(raw: string, allowedFields: string[]): FieldUp
   return updates;
 }
 
+/** The name changes only when the update is a different name, not a respaced copy. */
 export function applyFieldUpdates(draft: CardDraft, updates: FieldUpdates): CardDraft {
+  const newName = clean(updates.fullNameEn);
+  const nameChanged = newName !== "" && newName !== clean(draft.fullNameEn);
   return {
     ...draft,
-    fullNameEn: updates.fullNameEn ?? draft.fullNameEn,
+    fullNameEn: nameChanged ? newName : draft.fullNameEn,
     fields: { ...draft.fields, ...updates.fields },
   };
+}
+
+/** Fields of the event that are not the name, in the event's own spelling. */
+export function eventFieldNames(requiredFields: string[]): string[] {
+  return [...new Set(requiredFields.filter((field) => !isNameField(field)))];
+}
+
+/**
+ * The draft comes back from the client, so it is not trusted. Keep only the
+ * event's own fields, under the event's spelling, with bounded values.
+ */
+export function sanitiseDraft(draft: CardDraft, requiredFields: string[]): CardDraft {
+  const canonical = new Map(eventFieldNames(requiredFields).map((f) => [f.trim().toLowerCase(), f]));
+  const fields: Record<string, string> = {};
+  for (const [key, raw] of Object.entries(draft.fields)) {
+    const target = canonical.get(key.trim().toLowerCase());
+    const value = clean(raw).slice(0, MAX_FIELD_VALUE_CHARS);
+    if (target && value) fields[target] = value;
+  }
+  return { ...draft, fields };
 }
 
 // ---------- response assembly ----------
@@ -395,10 +432,10 @@ export async function buildReadBack(
   const template = readBackTemplateEn(draft.fields);
   const [lead, tail, fixes] = await Promise.all([
     toNative(template.lead, lang, deps),
-    toNative(template.tail, lang, deps),
+    Promise.all(template.tail.map((piece) => toNative(piece, lang, deps))),
     lookupFixes(draft, deps),
   ]);
-  const parts = { lead, tail };
+  const parts = { lead, tail: tail.join(" ") };
   const shownName = draft.fullNameNative || draft.fullNameEn;
   const text = composeReadBack(parts, shownName, extra);
   // The respelling goes to TTS only. The card and the shown text keep the real name.
@@ -479,13 +516,13 @@ export async function runVoiceCorrect(
   input: { audio: AudioInput; eventId: string; languageCode: LanguageCode; draft: CardDraft },
   deps: VoiceDeps = defaultVoiceDeps
 ): Promise<VoiceCorrectResponse> {
-  const { draft, languageCode } = input;
+  const { languageCode } = input;
   const event = await loadEvent(input.eventId, deps);
+  // Only event field names reach the system prompt. Client text stays in the user message.
+  const allowed = eventFieldNames(event.requiredFields);
+  const draft = sanitiseDraft(input.draft, event.requiredFields);
   const transcript = await transcribe(input.audio, languageCode, deps);
 
-  const allowed = [
-    ...new Set([...event.requiredFields.filter((f) => !isNameField(f)), ...Object.keys(draft.fields)]),
-  ];
   const raw = await deps.chatComplete({
     messages: [
       {

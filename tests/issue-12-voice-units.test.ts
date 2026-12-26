@@ -23,6 +23,7 @@ import {
   normaliseStructured,
   parseFieldUpdates,
   readBackTemplateEn,
+  sanitiseDraft,
   speakerFor,
   spokenName,
   withTags,
@@ -89,14 +90,40 @@ describe("field-update parsing and whitelisting", () => {
     expect(updated).toEqual({ ...draft, fields: { college: "IIT Delhi", role: "Judge" } });
     expect(draft.fields.role).toBe("Mentor");
   });
+
+  it("keeps the current name when the update is the same name", () => {
+    const spaced = { ...draft, fullNameEn: "Aarav  Sharma" };
+    expect(applyFieldUpdates(spaced, { fullNameEn: "Aarav Sharma", fields: {} }).fullNameEn).toBe("Aarav  Sharma");
+    expect(applyFieldUpdates(draft, { fullNameEn: "Arav Sharma", fields: {} }).fullNameEn).toBe("Arav Sharma");
+  });
+
+  it("filters a client draft down to the event's fields", () => {
+    const out = sanitiseDraft(
+      { ...draft, fields: { College: "IIT Delhi", status: "valid", name: "Other", role: "r".repeat(300) } },
+      ["name", "college", "role"]
+    );
+    expect(out.fields).toEqual({ college: "IIT Delhi", role: "r".repeat(200) });
+    expect(out.fullNameEn).toBe(draft.fullNameEn);
+  });
 });
 
 describe("read-back builder", () => {
   it("keeps the name out of the translatable template", () => {
     const template = readBackTemplateEn(draft.fields);
     expect(template.lead).toBe("Please listen and check your card. Name:");
-    expect(template.tail).toBe("college: IIT Delhi. role: Mentor. If anything is wrong, say the correction.");
-    expect(`${template.lead}${template.tail}`).not.toContain("Aarav");
+    expect(template.tail).toEqual([
+      "college: IIT Delhi.",
+      "role: Mentor.",
+      "If anything is wrong, say the correction.",
+    ]);
+    expect(`${template.lead}${template.tail.join("")}`).not.toContain("Aarav");
+  });
+
+  it("splits the tail into pieces that each fit one translate call", () => {
+    const fields = Object.fromEntries(["a", "b", "c", "d", "e"].map((k) => [k, "v".repeat(200)]));
+    const template = readBackTemplateEn({ ...fields, ["k".repeat(1200)]: "long key" });
+    expect(template.tail).toHaveLength(7);
+    for (const piece of template.tail) expect(piece.length).toBeLessThanOrEqual(900);
   });
 
   it("inserts the name between the parts and appends a follow-up", () => {
@@ -105,9 +132,12 @@ describe("read-back builder", () => {
   });
 
   it("never returns more than the TTS limit", () => {
-    const text = composeReadBack({ lead: "Name:", tail: "x".repeat(4000) }, "Aarav");
+    const text = composeReadBack({ lead: "Name:", tail: "x".repeat(4000) }, "Aarav", "Your role?");
     expect(text.length).toBe(READ_BACK_MAX_CHARS);
     expect(READ_BACK_MAX_CHARS).toBeLessThan(2500);
+    // The tail is what gets shortened. The name and the follow-up stay whole.
+    expect(text.startsWith("Name: Aarav. xxx")).toBe(true);
+    expect(text.endsWith("x Your role?")).toBe(true);
   });
 });
 
