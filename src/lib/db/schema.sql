@@ -82,8 +82,18 @@ CREATE TABLE IF NOT EXISTS pronunciation_fixes (
   created_at timestamptz NOT NULL DEFAULT now()
 );
 
+-- Added after the first release: CREATE TABLE IF NOT EXISTS skips new columns.
+-- Clips live in Postgres because the project has no file storage.
+ALTER TABLE agnipariksha_items ADD COLUMN IF NOT EXISTS audio_data bytea;
+ALTER TABLE agnipariksha_items ADD COLUMN IF NOT EXISTS audio_mime text;
+ALTER TABLE agnipariksha_results ADD COLUMN IF NOT EXISTS audio_data bytea;
+ALTER TABLE agnipariksha_results ADD COLUMN IF NOT EXISTS audio_mime text;
+ALTER TABLE agnipariksha_results ADD COLUMN IF NOT EXISTS round_trip_output text;
+
 CREATE INDEX IF NOT EXISTS idx_cards_event_status ON cards (event_id, status);
 CREATE INDEX IF NOT EXISTS idx_events_organiser ON events (organiser_id);
 CREATE INDEX IF NOT EXISTS idx_agnipariksha_items_volunteer ON agnipariksha_items (volunteer_id);
-CREATE INDEX IF NOT EXISTS idx_agnipariksha_results_item_step ON agnipariksha_results (item_id, step);
+-- One result per item and step, so a rerun can never count an item twice.
+CREATE UNIQUE INDEX IF NOT EXISTS uq_agnipariksha_results_item_step ON agnipariksha_results (item_id, step);
+DROP INDEX IF EXISTS idx_agnipariksha_results_item_step;
 CREATE INDEX IF NOT EXISTS idx_pronunciation_fixes_lookup ON pronunciation_fixes (lower(original_name), language_code);
