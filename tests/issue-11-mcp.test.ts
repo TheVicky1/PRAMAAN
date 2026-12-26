@@ -216,5 +216,15 @@ describe("Cowork MCP Server (/api/mcp)", () => {
     const badRes = await postMcp(badMethodReq);
     const badBody = await badRes.json();
     expect(badBody.error.code).toBe(-32601);
+
+    const nullReq = new Request("http://localhost:3000/api/mcp", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: "null",
+    });
+    const nullRes = await postMcp(nullReq);
+    expect(nullRes.status).toBe(400);
+    const nullBody = await nullRes.json();
+    expect(nullBody.error.code).toBe(-32600);
   });
 });

@@ -41,9 +41,8 @@ function verifyMcpApiKey(request: Request): boolean {
   }
 
   const authHeader = request.headers.get("authorization");
-  const bearer = authHeader?.startsWith("Bearer ")
-    ? authHeader.slice(7).trim()
-    : null;
+  const bearerMatch = authHeader?.match(/^Bearer\s+(.+)$/i);
+  const bearer = bearerMatch ? bearerMatch[1].trim() : null;
   const provided = bearer ?? request.headers.get("x-mcp-key")?.trim() ?? "";
 
   const a = Buffer.from(provided, "utf8");
@@ -66,6 +65,10 @@ export async function POST(request: Request): Promise<NextResponse> {
     payload = (await request.json()) as JsonRpcRequest;
   } catch {
     return jsonRpcError(null, -32700, "Parse error: invalid JSON", 400);
+  }
+
+  if (!payload || typeof payload !== "object" || Array.isArray(payload)) {
+    return jsonRpcError(null, -32600, "Invalid JSON-RPC 2.0 request", 400);
   }
 
   const rpcId = payload.id ?? null;
