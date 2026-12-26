@@ -5,8 +5,91 @@
   --foreground: #f4f4f5;
 }
 
+/* Brand tokens. Colours match the engravings in public/art. */
+@theme inline {
+  --color-signal: #ffc72c;
+  --color-signal-deep: #f2b200;
+  --color-ink: #1b1642;
+  --color-ink-soft: #55506f;
+  --color-mist: #f1f3f8;
+  --color-line: #d9deea;
+  --color-cobalt: #2f44e0;
+  --color-paper: #fff8e9;
+  --color-cream: #fff4d9;
+  --color-geru: #b93a20;
+  --color-rani: #f28fb0;
+  --color-peacock: #0b6f67;
+  --color-night: #161a52;
+  --color-night-ground: #0f1240;
+
+  --font-display: var(--font-yatra), Georgia, serif;
+  --font-brand: var(--font-anek-latin), system-ui, sans-serif;
+  /* One stack covers all ten languages: each face only claims its own script. */
+  --font-native:
+    var(--font-noto-devanagari), var(--font-noto-tamil),
+    var(--font-noto-telugu), var(--font-noto-kannada),
+    var(--font-noto-malayalam), var(--font-noto-bengali),
+    var(--font-noto-gujarati), var(--font-noto-gurmukhi),
+    var(--font-noto-odia), var(--font-anek-latin), "Noto Sans", sans-serif;
+
+  --animate-badge-spin: badge-spin 1100ms cubic-bezier(0.2, 0.9, 0.25, 1);
+
+  @keyframes badge-spin {
+    0% { transform: rotateY(-360deg) rotateZ(2deg); }
+    70% { transform: rotateY(12deg) rotateZ(-1deg); }
+    100% { transform: rotateY(0deg) rotateZ(0deg); }
+  }
+}
+
 body {
   background: var(--background);
   color: var(--foreground);
-  font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  font-family: var(--font-anek-latin), system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+}
+
+/* An edge drawn by hand: uneven corners on an ink outline. */
+.hand-drawn {
+  border: 2.5px solid var(--color-ink);
+  border-radius: 28px 10px 24px 12px / 12px 26px 10px 28px;
+}
+
+/* How far the pen has got across the hero drawing. */
+@property --drawn {
+  syntax: "<percentage>";
+  inherits: false;
+  initial-value: 130%;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  html {
+    scroll-behavior: smooth;
+  }
+
+  /* The hero is sketched in once, from the queue across to the badges. */
+  .sketch-draw {
+    mask-image: linear-gradient(100deg, #000 calc(var(--drawn) - 30%), transparent var(--drawn));
+    animation: sketch-draw 1900ms cubic-bezier(0.45, 0, 0.3, 1);
+  }
+
+  @keyframes sketch-draw {
+    from { --drawn: 0%; }
+    to { --drawn: 130%; }
+  }
+
+  /* FAQ panels ease open where the browser supports it, and snap open elsewhere. */
+  .faq-item {
+    interpolate-size: allow-keywords;
+  }
+
+  .faq-item::details-content {
+    block-size: 0;
+    overflow: clip;
+    transition:
+      block-size 220ms ease,
+      content-visibility 220ms allow-discrete;
+  }
+
+  .faq-item[open]::details-content {
+    block-size: auto;
+  }
 }
