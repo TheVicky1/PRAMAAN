@@ -49,11 +49,19 @@ export function LetterCheck({ token, done }: { token: string; done: boolean }) {
 
   async function pick(file: File | undefined) {
     if (!file) return;
+    // Set before shrinking, so a second photo cannot start a second paid check.
+    setState("sending");
+    setError(null);
+    setUnclear(null);
+    let photo: Blob;
     try {
-      await send(await shrink(file), false);
+      photo = await shrink(file);
     } catch {
       setError("This photo could not be opened. Please take a new one.");
+      setState("idle");
+      return;
     }
+    await send(photo, false);
   }
 
   return (
