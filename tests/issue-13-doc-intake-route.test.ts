@@ -665,7 +665,7 @@ describe("POST /api/doc-intake decisions", () => {
     ]);
   });
 
-  it("flags the card when the document name slot had to be split", async () => {
+  it("reads a bilingual name line without a flag", async () => {
     mockDb();
     const reading = JSON.stringify({
       fullNameEn: "கார்த்திக் ராவ் / Kartik Rao",
@@ -676,13 +676,28 @@ describe("POST /api/doc-intake decisions", () => {
     mockTransliteration("Karthik Rao", "கார்திக் ராவ்");
     const body = await (await POST(buildRequest())).json();
     expect(body).toMatchObject({
-      status: "flagged",
+      status: "pending",
       fullNameEn: "Kartik Rao",
       fullNameNative: "கார்த்திக் ராவ்",
+      flagReasons: [],
     });
-    expect(body.flagReasons).toEqual([
-      'Document name was read as "கார்த்திக் ராவ் / Kartik Rao" and had to be split or trimmed, please check the name',
-    ]);
+  });
+
+  it("flags the card when the document name slot had to be taken apart", async () => {
+    mockDb();
+    const reading = JSON.stringify({
+      fullNameEn: "Kartik (கார்த்திக்) Rao",
+      fields: { college: "IIT Madras", role: "Mentor" },
+    });
+    mockSecondModel(reading);
+    vi.mocked(sarvam.chatComplete).mockResolvedValue(reading);
+    mockTransliteration("Karthik Rao", "கார்திக் ராவ்");
+    const body = await (await POST(buildRequest())).json();
+    expect(body.status).toBe("flagged");
+    expect(body.fullNameEn).toBe("Kartik Rao");
+    expect(body.flagReasons).toContain(
+      'Document name was read as "Kartik (கார்த்திக்) Rao" and had to be split or trimmed, please check the name'
+    );
   });
 
   it("flags the Prism middle band and keeps the holder's spelling", async () => {

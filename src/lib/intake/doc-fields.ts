@@ -119,7 +119,7 @@ export function isEntirelyInScript(value: string, languageCode: LanguageCode): b
 export interface NameSlot {
   latin: string;
   native: string;
-  /** True when the slot text was split by script or had a part removed. */
+  /** True when a part was removed or the slot held more than one spelling per script. */
   changed: boolean;
 }
 
@@ -217,7 +217,12 @@ export function splitNameSlot(raw: string): NameSlot {
 
   const latin = pickRuns(runs, true);
   const native = pickRuns(runs, false);
-  if (latin.text || latin.cut || native.cut) changed = true;
+  // A bilingual line with exactly one spelling in each script ("नाम / Name")
+  // is the normal way a letter prints a name, so it is not worth a flag. The
+  // two spellings are still checked against each other before the native one
+  // is used. Anything else that had to be taken apart is flagged.
+  const cleanPair = runs.length === 2 && runs[0].latin !== runs[1].latin;
+  if (latin.cut || native.cut || (latin.text && !cleanPair)) changed = true;
   // One native name and nothing else: keep the text exactly as it was read.
   const nativeText = !latin.text && !native.cut && !changed ? slot : native.text;
   return { latin: latin.text, native: nativeText, changed };

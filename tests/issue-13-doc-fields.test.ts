@@ -164,7 +164,7 @@ describe("splitNameSlot", () => {
       expect(splitNameSlot(slot)).toEqual({
         latin: "Ananya Tripathi",
         native: "अनन्या त्रिपाठी",
-        changed: true,
+        changed: false,
       });
     }
   });
@@ -211,14 +211,17 @@ describe("splitNameSlot", () => {
     expect(splitNameSlot("अनन्या त्रिपाठी")).toEqual({ latin: "", native: "अनन्या त्रिपाठी", changed: false });
   });
 
-  it("adds a note to the reading whenever a slot was split or trimmed", () => {
-    const split = parseDocReading(
+  it("adds a note when a slot was trimmed or held more than one spelling per script", () => {
+    const pair = parseDocReading(
       JSON.stringify({ fullNameEn: "अनन्या त्रिपाठी - Ananya Tripathi" }),
       []
     );
-    expect(split).toMatchObject({ fullNameEn: "Ananya Tripathi", fullNameNative: "अनन्या त्रिपाठी" });
+    expect(pair).toMatchObject({ fullNameEn: "Ananya Tripathi", fullNameNative: "अनन्या त्रिपाठी" });
+    expect(pair?.nameNotes ?? []).toEqual([]);
+    const split = parseDocReading(JSON.stringify({ fullNameEn: "Mohammed (मोहम्मद) Rafi" }), []);
+    expect(split).toMatchObject({ fullNameEn: "Mohammed Rafi", fullNameNative: "मोहम्मद" });
     expect(split?.nameNotes).toEqual([
-      'Document name was read as "अनन्या त्रिपाठी - Ananya Tripathi" and had to be split or trimmed, please check the name',
+      'Document name was read as "Mohammed (मोहम्मद) Rafi" and had to be split or trimmed, please check the name',
     ]);
     const relation = parseDocReading(
       JSON.stringify({ fullNameEn: "", fullNameNative: "अनन्या त्रिपाठी (D/o Ramesh Tripathi)" }),

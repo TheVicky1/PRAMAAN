@@ -73,7 +73,7 @@ Models do not always put the right spelling in the right slot. They copy a bilin
 - Of two names in the same script separated by `/` or `,`, the first is taken.
 - "N/A", "NA", "none", "null", "-" and "unknown" count as no name.
 
-Whenever a slot had to be split or trimmed, the card is flagged with what was read, so the organiser checks the name.
+A bilingual line with exactly one spelling in each script ("नाम / Name") is the normal way a letter prints a name, so it is read without a flag; the two spellings are still checked against each other (see the next section). When anything else had to be taken apart or trimmed (a relation removed, a second name in the same script, a native spelling in the middle of an English name), the card is flagged with what was read, so the organiser checks the name.
 
 All names, from the client and from the models, go through one cleaner. It removes control characters, line breaks and invisible format characters (bidi controls, BOM, soft hyphen). It keeps ZWJ and ZWNJ, because they are part of the spelling in Malayalam (chillu letters), Bengali and other scripts.
 
@@ -195,7 +195,7 @@ Every error the route can return:
 
 - `npm run lint`: passed, no errors
 - `npm run typecheck`: passed
-- `npm test`: 8 files, 131 tests passed (78 for this issue: 29 in `issue-13-doc-fields`, 49 in `issue-13-doc-intake-route`; plus 8 shared guard tests)
+- `npm test`: 8 files, 132 tests passed (79 for this issue: 29 in `issue-13-doc-fields`, 50 in `issue-13-doc-intake-route`; plus 8 shared guard tests)
 - `npm run build`: passed, `/api/doc-intake` listed as a dynamic route
 
 In the unit tests `@/lib/sarvam` is module-mocked, the Token Factory wrapper runs against a mocked `fetch`, and `dbQuery` is a spy.
@@ -272,7 +272,7 @@ Both fixes have tests that failed first.
 - The Render Postgres. The run used a local Postgres with the same schema.
 - Everything in section 7. No Sarvam call was made for those changes.
 
-## 7. Review fixes, 27 Dec 2026 (unit tested, not run live)
+## 7. Review fixes, 27 Dec 2026
 
 - Rate limit key uses the proxy-added `x-forwarded-for` entry; the shared guards file and its test were replaced with the team copy.
 - Printed native name is used only when it is in the card's script and ties to the English name.
@@ -282,6 +282,17 @@ Both fixes have tests that failed first.
 - Name slots are sorted by walking the text by script; a split or trim is flagged.
 - The spelling floor also checks length, keeps digits, and treats exactly 0.5 as too low.
 - A `spokenDraft` whose English name has no Latin letter is refused.
+
+These were unit tested first, then four requests were run live on 27 Dec 2026 against the real Sarvam API and the local Postgres (same sample letters as before, no spoken draft, about 20 Sarvam calls):
+
+| Letter | Sent as | Result |
+|---|---|---|
+| Hindi | `hi-IN` | 201 `pending`, `Ananya Tripathi` / `अनन्या त्रिपाठी`, no flags, 4.3 s |
+| Odia | `od-IN` | 201 `pending`, `Subhashree Panda` / `ସୁଭଶ୍ରୀ ପଣ୍ଡା` (the printed spelling), no flags, 4.5 s |
+| Tamil | `ta-IN` | 201 `flagged`, `Tamilselvan Murugesan` / `தமிழ்செல்வன் முருகேசன்`, reason: name slot had to be split |
+| Hindi | `ta-IN` | 201 `flagged`, native name `அனன்யா திரிபாதி` by transliteration, reason: printed name is not in Tamil script |
+
+So the tie between the printed native name and the English name holds for the Hindi and Odia samples, and the wrong-script case is caught. The Tamil row showed that a plain bilingual line was being flagged every time, which is too noisy, so a clean pair is no longer flagged (see "Reading the name slots"). That last change is unit tested and was not run live again.
 
 ## 8. Open points
 
