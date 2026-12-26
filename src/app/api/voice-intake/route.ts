@@ -9,10 +9,11 @@ const ROUTE = "voice-intake";
 const LIMIT_PER_MINUTE = 20;
 
 export async function POST(request: Request): Promise<NextResponse> {
-  const parsed = await parseVoiceForm(request, ROUTE, LIMIT_PER_MINUTE);
-  if (!parsed.ok) return parsed.response;
 
   try {
+    const parsed = await parseVoiceForm(request, ROUTE, LIMIT_PER_MINUTE);
+    if (!parsed.ok) return parsed.response;
+
     const body = await runVoiceIntake({
       audio: parsed.audio,
       eventId: parsed.eventId,

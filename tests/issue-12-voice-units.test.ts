@@ -18,9 +18,12 @@ import {
   captionBody,
   chunkSentences,
   composeReadBack,
+  cutGraphemes,
   fallbackCaptionBody,
   isNameField,
   nameLookupKeys,
+  nameSimilarity,
+  namesLooselyMatch,
   normaliseStructured,
   parseFieldUpdates,
   pickNativeName,
@@ -132,6 +135,22 @@ describe("read-back builder", () => {
     expect(text).toBe("नाम: आरव शर्मा. कॉलेज: आईआईटी। आपकी भूमिका?");
   });
 
+  it("puts the English spelling right after the native name", () => {
+    const parts = { lead: "नाम:", english: "अंग्रेज़ी में: Aarav Sharma.", tail: "कॉलेज: आईआईटी।" };
+    expect(composeReadBack(parts, "आरव शर्मा")).toBe("नाम: आरव शर्मा. अंग्रेज़ी में: Aarav Sharma. कॉलेज: आईआईटी।");
+    const long = composeReadBack({ ...parts, tail: "x".repeat(4000) }, "आरव शर्मा", "भूमिका?");
+    expect(long.length).toBeLessThanOrEqual(READ_BACK_MAX_CHARS);
+    expect(long).toContain("आरव शर्मा. अंग्रेज़ी में: Aarav Sharma. xxx");
+    expect(long.endsWith(" भूमिका?")).toBe(true);
+  });
+
+  it("cuts an oversized follow-up instead of the names", () => {
+    const parts = { lead: "Name:", english: "In English: Aarav Sharma.", tail: "college: IIT." };
+    const text = composeReadBack(parts, "आरव शर्मा", "क".repeat(5000));
+    expect(text.length).toBeLessThanOrEqual(READ_BACK_MAX_CHARS);
+    expect(text.startsWith("Name: आरव शर्मा. In English: Aarav Sharma. ककक")).toBe(true);
+  });
+
   it("never returns more than the TTS limit", () => {
     const text = composeReadBack({ lead: "Name:", tail: "x".repeat(4000) }, "Aarav", "Your role?");
     expect(text.length).toBe(READ_BACK_MAX_CHARS);
@@ -142,26 +161,92 @@ describe("read-back builder", () => {
   });
 });
 
+describe("cutGraphemes", () => {
+  it("never cuts inside a combining sequence or a surrogate pair", () => {
+    expect(cutGraphemes("abc", 5)).toBe("abc");
+    expect(cutGraphemes("aनि", 2)).toBe("a");
+    expect(cutGraphemes("aनिb", 3)).toBe("aनि");
+    expect(cutGraphemes("a😀b", 2)).toBe("a");
+    expect(cutGraphemes("शर्मा".repeat(100), 200).length).toBeLessThanOrEqual(200);
+    expect(cutGraphemes("abc", 0)).toBe("");
+  });
+
+  it("is used for field values", () => {
+    const value = "ab" + "😀".repeat(150);
+    const out = normaliseStructured({ fullNameEn: "A", fields: { college: value } }, ["college"]);
+    expect(out.fields.college.length).toBeLessThanOrEqual(200);
+    expect(out.fields.college.endsWith("😀")).toBe(true);
+  });
+});
+
+describe("namesLooselyMatch", () => {
+  it("accepts spelling variants of the same name", () => {
+    expect(nameSimilarity("Subhashree Panda", "Shubhashree Panda")).toBeGreaterThan(0.9);
+    expect(namesLooselyMatch("Subhashree Panda", "Shubhashree Panda")).toBe(true);
+    expect(namesLooselyMatch("Abhinav Singh", "abhinav sinh")).toBe(true);
+    expect(namesLooselyMatch("Karthik Subramanian", "Kartik Subramaniyan")).toBe(true);
+  });
+
+  it("rejects a different person, also one who shares a surname", () => {
+    expect(nameSimilarity("Aarav Sharma", "Suresh Sharma")).toBeLessThan(0.6);
+    expect(namesLooselyMatch("Aarav Sharma", "Suresh Sharma")).toBe(false);
+    expect(namesLooselyMatch("Meera Krishnamurthy", "Geeta Krishnamurthy")).toBe(false);
+    expect(namesLooselyMatch("Aarav Sharma", "Mo Naam")).toBe(false);
+    expect(namesLooselyMatch("Aarav Sharma", "")).toBe(false);
+    expect(namesLooselyMatch("", "")).toBe(false);
+  });
+});
+
 describe("pickNativeName", () => {
   const transcript = "ନମସ୍କାର, ମୋ ନାମ ଶୁଭଶ୍ରୀ ପଣ୍ଡା। ମୁଁ ଉତ୍କଳ ବିଶ୍ୱବିଦ୍ୟାଳୟରେ ପଢ଼େ।";
+  const pick = (candidate: string, text = transcript) => pickNativeName(candidate, text, "Shubhashree Panda", "od-IN");
 
   it("accepts a name copied letter for letter from the transcript", () => {
-    expect(pickNativeName("ଶୁଭଶ୍ରୀ ପଣ୍ଡା", transcript, "Shubhashree Panda")).toBe("ଶୁଭଶ୍ରୀ ପଣ୍ଡା");
-    expect(pickNativeName(' "ଶୁଭଶ୍ରୀ ପଣ୍ଡା।" ', transcript, "Shubhashree Panda")).toBe("ଶୁଭଶ୍ରୀ ପଣ୍ଡା");
+    expect(pick("ଶୁଭଶ୍ରୀ ପଣ୍ଡା")).toBe("ଶୁଭଶ୍ରୀ ପଣ୍ଡା");
+    expect(pick(' "ଶୁଭଶ୍ରୀ ପଣ୍ଡା।" ')).toBe("ଶୁଭଶ୍ରୀ ପଣ୍ଡା");
   });
 
   it("rejects anything the model changed, even by one letter", () => {
-    expect(pickNativeName("ଶୁଭଶ୍ରୀ ପାଣ୍ଡେ", transcript, "Shubhashree Panda")).toBeNull();
-    expect(pickNativeName("ସୁଭଶ୍ରୀ ପଣ୍ଡା", transcript, "Shubhashree Panda")).toBeNull();
+    expect(pick("ଶୁଭଶ୍ରୀ ପାଣ୍ଡେ")).toBeNull();
+    expect(pick("ସୁଭଶ୍ରୀ ପଣ୍ଡା")).toBeNull();
+  });
+
+  it("rejects a copy that stops or starts in the middle of a word", () => {
+    expect(pick("ଶୁଭଶ୍ରୀ ପଣ୍ଡ")).toBeNull();
+    expect(pick("ଭଶ୍ରୀ ପଣ୍ଡା")).toBeNull();
+    expect(pick("ଶୁଭଶ୍ରୀ ପଣ")).toBeNull();
   });
 
   it("rejects Latin text, empty answers, NONE and a partial name", () => {
     const tamil = "என் பெயர் Karthik Subramanian.";
-    expect(pickNativeName("Karthik Subramanian", tamil, "Karthik Subramanian")).toBeNull();
-    expect(pickNativeName("NONE", transcript, "Shubhashree Panda")).toBeNull();
-    expect(pickNativeName("", transcript, "Shubhashree Panda")).toBeNull();
-    expect(pickNativeName("ପଣ୍ଡା", transcript, "Shubhashree Panda")).toBeNull();
-    expect(pickNativeName("ମୋ ନାମ ଶୁଭଶ୍ରୀ ପଣ୍ଡା", transcript, "Shubhashree Panda")).toBeNull();
+    expect(pickNativeName("Karthik Subramanian", tamil, "Karthik Subramanian", "ta-IN")).toBeNull();
+    expect(pick("NONE")).toBeNull();
+    expect(pick("")).toBeNull();
+    expect(pick("ପଣ୍ଡା")).toBeNull();
+    expect(pick("ମୋ ନାମ ଶୁଭଶ୍ରୀ ପଣ୍ଡା")).toBeNull();
+  });
+
+  it("rejects digits and text in another script than the request language", () => {
+    expect(pick("ଶୁଭଶ୍ରୀ ୧୨", "ମୋ ନାମ ଶୁଭଶ୍ରୀ ୧୨ ଅଟେ")).toBeNull();
+    const hindi = "मेरा नाम आरव शर्मा है";
+    expect(pickNativeName("आरव शर्मा", hindi, "Aarav Sharma", "od-IN")).toBeNull();
+    expect(pickNativeName("आरव शर्मा", hindi, "Aarav Sharma", "hi-IN")).toBe("आरव शर्मा");
+    expect(pickNativeName("आरव शर्मा", hindi, "Aarav Sharma", "mr-IN")).toBe("आरव शर्मा");
+  });
+
+  it("compares in NFC and ignores extra spaces, for nukta letters too", () => {
+    const precomposed = "\u095E\u093E\u0924\u093F\u092E\u093E \u0959\u093E\u0928";
+    const decomposed = "\u092B\u093C\u093E\u0924\u093F\u092E\u093E \u0916\u093C\u093E\u0928";
+    const expected = precomposed.normalize("NFC");
+    expect(pickNativeName(precomposed, `मेरा नाम ${decomposed} है`, "Fatima Khan", "hi-IN")).toBe(expected);
+    expect(pickNativeName(decomposed, `मेरा नाम ${precomposed} है`, "Fatima Khan", "hi-IN")).toBe(expected);
+    const spaced = "मेरा नाम \u092B\u093C\u093E\u0924\u093F\u092E\u093E \u00A0 \u0916\u093C\u093E\u0928 है";
+    expect(pickNativeName(precomposed, spaced, "Fatima Khan", "hi-IN")).toBe(expected);
+  });
+
+  it("keeps a zero-width joiner that is part of the name", () => {
+    const name = "ര\u0D3E\u0D1C\u0D7B ന\u0D3E\u0D2F\u0D30\u0D4D\u200D";
+    expect(pickNativeName(name, `എന്റെ പേര് ${name} ആണ്`, "Rajan Nair", "ml-IN")).toBe(name.normalize("NFC"));
   });
 });
 

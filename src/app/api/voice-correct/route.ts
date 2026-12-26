@@ -19,24 +19,24 @@ const CardDraftSchema = z.object({
 });
 
 export async function POST(request: Request): Promise<NextResponse> {
-  const parsed = await parseVoiceForm(request, ROUTE, LIMIT_PER_MINUTE);
-  if (!parsed.ok) return parsed.response;
-
-  let draftJson: unknown;
   try {
-    draftJson = JSON.parse(String(parsed.form.get("cardDraft") ?? ""));
-  } catch {
-    return apiError(400, "cardDraft must be a JSON string.", "BAD_CARD_DRAFT");
-  }
-  const draft = CardDraftSchema.safeParse(draftJson);
-  if (!draft.success) {
-    return apiError(400, "cardDraft does not match the draft shape.", "BAD_CARD_DRAFT");
-  }
-  if (draft.data.languageCode !== parsed.languageCode) {
-    return apiError(400, "languageCode must match cardDraft.languageCode.", "LANGUAGE_MISMATCH");
-  }
+    const parsed = await parseVoiceForm(request, ROUTE, LIMIT_PER_MINUTE);
+    if (!parsed.ok) return parsed.response;
 
-  try {
+    let draftJson: unknown;
+    try {
+      draftJson = JSON.parse(String(parsed.form.get("cardDraft") ?? ""));
+    } catch {
+      return apiError(400, "cardDraft must be a JSON string.", "BAD_CARD_DRAFT");
+    }
+    const draft = CardDraftSchema.safeParse(draftJson);
+    if (!draft.success) {
+      return apiError(400, "cardDraft does not match the draft shape.", "BAD_CARD_DRAFT");
+    }
+    if (draft.data.languageCode !== parsed.languageCode) {
+      return apiError(400, "languageCode must match cardDraft.languageCode.", "LANGUAGE_MISMATCH");
+    }
+
     const body = await runVoiceCorrect({
       audio: parsed.audio,
       eventId: parsed.eventId,

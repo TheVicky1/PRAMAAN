@@ -64,6 +64,10 @@ const MAX_FIELD_VALUE_CHARS = 200;
 /** Mayura translate takes 1,000 characters. Each piece stays well under it. */
 const TRANSLATE_PIECE_MAX_CHARS = 900;
 const MAX_CAPTION_BODY_CHARS = 240;
+const MAX_FOLLOW_UP_CHARS = 300;
+/** How alike two romanised names must be to count as the same name. */
+const NAME_MATCH_MIN = 0.6;
+const NAME_WORD_MATCH_MIN = 0.7;
 
 // ---------- pure helpers ----------
 
@@ -73,6 +77,31 @@ export function isNameField(field: string): boolean {
 
 function clean(value: unknown): string {
   return typeof value === "string" ? value.replace(/\s+/g, " ").trim() : "";
+}
+
+/** `clean` plus NFC, so the same letters compare equal however they were typed. */
+function norm(value: unknown): string {
+  return clean(value).normalize("NFC");
+}
+
+const graphemes = new Intl.Segmenter(undefined, { granularity: "grapheme" });
+
+/**
+ * Shortens text to at most `maxChars` UTF-16 units without cutting through a
+ * letter and its marks, or through a surrogate pair.
+ */
+export function cutGraphemes(text: string, maxChars: number): string {
+  if (text.length <= maxChars) return text;
+  let out = "";
+  for (const { segment } of graphemes.segment(text)) {
+    if (out.length + segment.length > maxChars) break;
+    out += segment;
+  }
+  return out;
+}
+
+function hasLatinLetter(text: string): boolean {
+  return /\p{Script=Latin}/u.test(text);
 }
 
 /**
@@ -91,7 +120,7 @@ export function normaliseStructured(
   let fullNameEn = clean(result.fullNameEn);
   const fields: Record<string, string> = {};
   for (const [key, raw] of Object.entries(result.fields ?? {})) {
-    const value = clean(raw).slice(0, MAX_FIELD_VALUE_CHARS);
+    const value = cutGraphemes(clean(raw), MAX_FIELD_VALUE_CHARS);
     if (!value) continue;
     if (isNameField(key)) {
       if (!fullNameEn) fullNameEn = value;
@@ -112,6 +141,8 @@ export function normaliseStructured(
 export interface ReadBackParts {
   lead: string;
   tail: string;
+  /** Translated "in English it is written" plus the English name. Optional. */
+  english?: string;
 }
 
 /**
@@ -121,7 +152,7 @@ export interface ReadBackParts {
  */
 export function readBackTemplateEn(fields: Record<string, string>): { lead: string; tail: string[] } {
   const details = Object.entries(fields).map(([key, value]) =>
-    `${key}: ${value}.`.slice(0, TRANSLATE_PIECE_MAX_CHARS)
+    cutGraphemes(`${key}: ${value}.`, TRANSLATE_PIECE_MAX_CHARS)
   );
   return {
     lead: "Please listen and check your card. Name:",
@@ -144,8 +175,10 @@ export function chunkSentences(sentences: string[], maxChars: number = TRANSLATE
 }
 
 /**
- * Puts the name between the translated parts, untouched. If the text is too
- * long for TTS, the tail is shortened. The name and the follow-up stay whole.
+ * Puts the name between the translated parts, untouched. Order: lead, name,
+ * English spelling, fields, follow-up. If the text is too long for TTS, the
+ * field part is shortened first, then the follow-up. The lead and both names
+ * always stay whole.
  */
 export function composeReadBack(
   parts: ReadBackParts,
@@ -153,16 +186,16 @@ export function composeReadBack(
   extra: string | null = null,
   maxChars: number = READ_BACK_MAX_CHARS
 ): string {
-  const join = (tail: string) =>
-    [parts.lead, `${name}.`, tail, extra ?? ""]
-      .map((part) => part.trim())
+  const join = (pieces: string[]) =>
+    pieces
+      .map((piece) => piece.trim())
       .filter(Boolean)
       .join(" ");
-  const tail = parts.tail.trim();
-  const full = join(tail);
-  if (full.length <= maxChars) return full;
-  const shortened = join(tail.slice(0, Math.max(0, tail.length - (full.length - maxChars))));
-  return shortened.slice(0, maxChars);
+  const head = join([parts.lead, `${name}.`, parts.english ?? ""]);
+  const followUp = cutGraphemes((extra ?? "").trim(), Math.max(0, maxChars - head.length - 1));
+  const room = maxChars - head.length - (followUp ? followUp.length + 1 : 0) - 1;
+  const tail = cutGraphemes(parts.tail.trim(), Math.max(0, room));
+  return cutGraphemes(join([head, tail, followUp]), maxChars);
 }
 
 export interface PronunciationFixRow {
@@ -215,17 +248,86 @@ export function spokenName(
     .join(" ");
 }
 
+// Unicode script of each language's own writing. A copied name must be
+// entirely in the script of the request's language.
+const SCRIPT_BY_LANGUAGE: Record<LanguageCode, string> = {
+  "hi-IN": "Devanagari",
+  "mr-IN": "Devanagari",
+  "ta-IN": "Tamil",
+  "te-IN": "Telugu",
+  "kn-IN": "Kannada",
+  "ml-IN": "Malayalam",
+  "bn-IN": "Bengali",
+  "gu-IN": "Gujarati",
+  "pa-IN": "Gurmukhi",
+  "od-IN": "Oriya",
+};
+
+function escapeRegExp(text: string): string {
+  return text.replace(/[.*+?^${}()|[\]\\-]/g, "\\$&");
+}
+
 /**
  * Checks a name the model says it copied from the transcript. It is used only
- * if it is in the transcript letter for letter, is not in Latin letters, and
- * has as many words as the English name. Otherwise null.
+ * if all of these hold, otherwise null:
+ * - only letters and marks of the language's own script, spaces, dots,
+ *   hyphens and zero-width joiners (no digits, no other script);
+ * - it is in the transcript letter for letter (compared in NFC, with runs of
+ *   spaces collapsed) and is not cut out of the middle of a longer word;
+ * - it has as many words as the English name.
+ * Whether it is the holder's own name is checked separately, see
+ * `namesLooselyMatch`.
  */
-export function pickNativeName(candidate: string, transcript: string, fullNameEn: string): string | null {
-  const name = clean(candidate).replace(/^["'`\s]+|["'`\s.,।॥]+$/g, "");
-  if (!name || /\p{Script=Latin}/u.test(name) || !/\p{L}/u.test(name)) return null;
-  if (!transcript.includes(name)) return null;
+export function pickNativeName(
+  candidate: string,
+  transcript: string,
+  fullNameEn: string,
+  languageCode: LanguageCode
+): string | null {
+  const name = norm(norm(candidate).replace(/^["'`\s]+|["'`\s.,।॥]+$/g, ""));
+  if (!name) return null;
+  const script = SCRIPT_BY_LANGUAGE[languageCode];
+  const allowed = new RegExp(`^[\\p{Script=${script}}\\p{M}\\u200c\\u200d .\\-]+$`, "u");
+  if (!allowed.test(name) || /\p{N}/u.test(name)) return null;
+  if (!new RegExp(`\\p{Script=${script}}`, "u").test(name.replace(/\p{M}/gu, ""))) return null;
+  const bounded = new RegExp(`(?<![\\p{L}\\p{M}])${escapeRegExp(name)}(?![\\p{L}\\p{M}])`, "u");
+  if (!bounded.test(norm(transcript))) return null;
   if (name.split(" ").length !== clean(fullNameEn).split(" ").length) return null;
   return name;
+}
+
+function letters(text: string): string {
+  return text.toLowerCase().replace(/[^a-z]/g, "");
+}
+
+/** 1 minus the edit distance over the longer length, on lowercase a to z only. */
+export function nameSimilarity(a: string, b: string): number {
+  const x = letters(a);
+  const y = letters(b);
+  if (!x || !y) return 0;
+  let row = Array.from({ length: y.length + 1 }, (_, j) => j);
+  for (let i = 1; i <= x.length; i++) {
+    const next = [i];
+    for (let j = 1; j <= y.length; j++) {
+      next[j] = Math.min(row[j] + 1, next[j - 1] + 1, row[j - 1] + (x[i - 1] === y[j - 1] ? 0 : 1));
+    }
+    row = next;
+  }
+  return 1 - row[y.length] / Math.max(x.length, y.length);
+}
+
+/**
+ * True when two romanised names are plausibly the same name with spelling
+ * differences. The whole name must be close, and when both have the same
+ * number of words each word must be fairly close too, so a relative with the
+ * same surname does not pass.
+ */
+export function namesLooselyMatch(a: string, b: string): boolean {
+  if (nameSimilarity(a, b) < NAME_MATCH_MIN) return false;
+  const wordsA = clean(a).split(" ");
+  const wordsB = clean(b).split(" ");
+  if (wordsA.length !== wordsB.length) return true;
+  return wordsA.every((word, i) => nameSimilarity(word, wordsB[i]) >= NAME_WORD_MATCH_MIN);
 }
 
 export interface EventInfo {
@@ -280,7 +382,7 @@ export function parseFieldUpdates(raw: string, allowedFields: string[]): FieldUp
 
   const updates: FieldUpdates = { fields: {} };
   for (const [key, rawValue] of Object.entries(inner)) {
-    const value = clean(rawValue).slice(0, MAX_FIELD_VALUE_CHARS);
+    const value = cutGraphemes(clean(rawValue), MAX_FIELD_VALUE_CHARS);
     if (!value) continue;
     if (isNameField(key)) {
       updates.fullNameEn = value;
@@ -318,7 +420,7 @@ export function sanitiseDraft(draft: CardDraft, requiredFields: string[]): CardD
   const fields: Record<string, string> = {};
   for (const [key, raw] of Object.entries(draft.fields)) {
     const target = canonical.get(key.trim().toLowerCase());
-    const value = clean(raw).slice(0, MAX_FIELD_VALUE_CHARS);
+    const value = cutGraphemes(clean(raw), MAX_FIELD_VALUE_CHARS);
     if (target && value) fields[target] = value;
   }
   return { ...draft, fields };
@@ -410,7 +512,7 @@ async function speak(text: string, languageCode: LanguageCode, deps: VoiceDeps):
   if (!text) return null;
   try {
     const result = await deps.synthesizeSpeech({
-      text: text.slice(0, READ_BACK_MAX_CHARS),
+      text: cutGraphemes(text, READ_BACK_MAX_CHARS),
       languageCode,
     });
     return result.audioBase64 || null;
@@ -435,6 +537,8 @@ async function lookupFixes(draft: CardDraft, deps: VoiceDeps): Promise<Pronuncia
   }
 }
 
+const ENGLISH_NAME_LEAD = "In English letters it is written:";
+
 /** Read-back text for the screen and audio for the speaker. */
 export async function buildReadBack(
   draft: CardDraft,
@@ -447,12 +551,19 @@ export async function buildReadBack(
     return { text, audioBase64: await speak(text, lang, deps) };
   }
   const template = readBackTemplateEn(draft.fields);
-  const [lead, tail, fixes] = await Promise.all([
+  // The English spelling is said too, so a wrong `fullNameEn` cannot pass unnoticed.
+  const sayEnglish = Boolean(draft.fullNameNative) && draft.fullNameNative !== draft.fullNameEn;
+  const [lead, englishLead, tail, fixes] = await Promise.all([
     fixedToNative(template.lead, lang, deps),
+    sayEnglish ? fixedToNative(ENGLISH_NAME_LEAD, lang, deps) : "",
     Promise.all(chunkSentences(template.tail).map((piece) => toNative(piece, lang, deps))),
     lookupFixes(draft, deps),
   ]);
-  const parts = { lead, tail: tail.join(" ") };
+  const parts: ReadBackParts = {
+    lead,
+    tail: tail.join(" "),
+    english: sayEnglish ? `${englishLead} ${draft.fullNameEn}.` : undefined,
+  };
   const shownName = draft.fullNameNative || draft.fullNameEn;
   const text = composeReadBack(parts, shownName, extra);
   // The respelling goes to TTS only. The card and the shown text keep the real name.
@@ -500,16 +611,27 @@ export async function runVoiceIntake(
     requiredFields: event.requiredFields,
     languageName: LANGUAGE_BY_CODE[languageCode].englishName,
   });
-  const { fullNameEn, fields, missingFields } = normaliseStructured(structured, event.requiredFields);
+  const normalised = normaliseStructured(structured, event.requiredFields);
+  const { fields } = normalised;
+  let { fullNameEn, missingFields } = normalised;
+  if (fullNameEn && !hasLatinLetter(fullNameEn)) {
+    // The model put native script in the English slot.
+    fullNameEn = await toLatinName(fullNameEn, languageCode, deps);
+    if (!fullNameEn) {
+      missingFields = [event.requiredFields.find(isNameField) ?? "name", ...missingFields];
+    }
+  }
 
   const fullNameNative = fullNameEn ? await nativeName(fullNameEn, transcript, languageCode, deps) : "";
   const draft: CardDraft = { languageCode, fullNameEn, fullNameNative, fields };
 
   let followUpQuestion: string | null = null;
   if (missingFields.length > 0) {
-    followUpQuestion =
+    followUpQuestion = cutGraphemes(
       clean(structured.followUpQuestion) ||
-      (await toNative(`Please tell me your ${missingFields.join(", ")}.`, languageCode, deps));
+        (await toNative(`Please tell me your ${missingFields.join(", ")}.`, languageCode, deps)),
+      MAX_FOLLOW_UP_CHARS
+    );
   }
 
   const [readBack, captions] = await Promise.all([
@@ -566,7 +688,11 @@ export async function runVoiceCorrect(
   });
 
   const updates = parseFieldUpdates(raw, allowed);
-  if (!updates) {
+  if (updates?.fullNameEn && !hasLatinLetter(updates.fullNameEn)) {
+    // Same rule as intake: the English slot only takes Latin letters.
+    updates.fullNameEn = (await toLatinName(updates.fullNameEn, languageCode, deps)) || undefined;
+  }
+  if (!updates || (!updates.fullNameEn && Object.keys(updates.fields).length === 0)) {
     const text = await fixedToNative(
       "Sorry, I could not understand the correction. Please say it once more.",
       languageCode,
@@ -581,16 +707,17 @@ export async function runVoiceCorrect(
   }
 
   const updated = applyFieldUpdates(draft, updates);
-  if (updates.fullNameEn) {
-    // The holder spoke about the name. Their own native spelling wins if the
-    // transcript has it. Otherwise transliterate, and only if the name changed.
-    const spoken = await nativeNameFromTranscript(updated.fullNameEn, transcript, deps);
-    if (spoken) {
-      updated.fullNameNative = spoken;
-    } else if (updated.fullNameEn !== draft.fullNameEn) {
-      updated.fullNameNative = await transliterate(updated.fullNameEn, languageCode, deps);
-    }
+  if (updated.fullNameEn !== draft.fullNameEn) {
+    // The English name changed. The holder's own native spelling wins if the
+    // correction has it, but not the spelling that is on the card now: that
+    // is the one being rejected. Otherwise transliterate the new name.
+    const spoken = await nativeNameFromTranscript(updated.fullNameEn, transcript, languageCode, deps);
+    updated.fullNameNative =
+      spoken && spoken !== norm(draft.fullNameNative)
+        ? spoken
+        : await transliterate(updated.fullNameEn, languageCode, deps);
   }
+  // When the English name did not change, the native name is left as it is.
   const readBack = await buildReadBack(updated, null, deps);
   return assembleCorrectResponse({
     draft: updated,
@@ -628,6 +755,7 @@ async function transcribe(audio: AudioInput, languageCode: LanguageCode, deps: V
 async function nativeNameFromTranscript(
   fullNameEn: string,
   transcript: string,
+  languageCode: LanguageCode,
   deps: VoiceDeps
 ): Promise<string | null> {
   if (transcript.toLowerCase().includes(fullNameEn.toLowerCase())) return null;
@@ -637,16 +765,38 @@ async function nativeNameFromTranscript(
         {
           role: "system",
           content:
-            "Copy the speaker's own full name exactly as it is written in this speech text. Do not translate, respell or change any character. Reply with the name only. If there is no name, reply NONE.",
+            'Copy the speaker\'s own full name exactly as it is written in this speech text. Do not translate, respell or change any character. If the speaker says "my name is A, not B", copy A, never B. Do not copy the name of another person. Reply with the name only. If there is no name, reply NONE.',
         },
         { role: "user", content: transcript },
       ],
       temperature: 0,
       maxTokens: 60,
     });
-    return pickNativeName(raw, transcript, fullNameEn);
+    const candidate = pickNativeName(raw, transcript, fullNameEn, languageCode);
+    if (!candidate) return null;
+    // Tie the copy to the holder's name: written back in English letters it
+    // must be close to the English name. If this cannot be checked, the copy
+    // is not used.
+    const roman = await deps.transliterateName({
+      input: candidate,
+      sourceLanguageCode: languageCode,
+      targetLanguageCode: "en-IN",
+    });
+    return namesLooselyMatch(roman, fullNameEn) ? candidate : null;
   } catch {
     return null;
+  }
+}
+
+/** A native-script name in English letters, or "" when that cannot be done. */
+async function toLatinName(name: string, languageCode: LanguageCode, deps: VoiceDeps): Promise<string> {
+  try {
+    const out = clean(
+      await deps.transliterateName({ input: name, sourceLanguageCode: languageCode, targetLanguageCode: "en-IN" })
+    );
+    return hasLatinLetter(out) ? cutGraphemes(out, MAX_FIELD_VALUE_CHARS) : "";
+  } catch {
+    return "";
   }
 }
 
@@ -657,7 +807,7 @@ async function nativeName(
   deps: VoiceDeps
 ): Promise<string> {
   return (
-    (await nativeNameFromTranscript(fullNameEn, transcript, deps)) ??
+    (await nativeNameFromTranscript(fullNameEn, transcript, languageCode, deps)) ??
     (await transliterate(fullNameEn, languageCode, deps))
   );
 }

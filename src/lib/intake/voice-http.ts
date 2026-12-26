@@ -128,6 +128,18 @@ export function voiceErrorResponse(route: string, err: unknown): NextResponse<Ap
   }
   if (err instanceof SarvamApiError) {
     console.error(`[${route}] Sarvam call failed`, err.status, err.endpoint);
+    if (err.endpoint === "/speech-to-text" && (err.status === 400 || err.status === 422)) {
+      return apiError(
+        422,
+        "The recording could not be used. It may be too long, unreadable or in an unsupported format. Please record again.",
+        "AUDIO_REJECTED"
+      );
+    }
+    if (err.status === 429) {
+      return apiError(503, "The speech service is busy. Please try again in a few seconds.", "UPSTREAM_BUSY", {
+        "Retry-After": "5",
+      });
+    }
     return err.status === 504
       ? apiError(504, "The speech service took too long. Please try again.", "SARVAM_TIMEOUT")
       : apiError(502, "The speech service failed. Please try again.", "SARVAM_ERROR");
