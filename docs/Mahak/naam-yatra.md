@@ -49,3 +49,25 @@ Not tested yet: a real phone, and people who read these scripts checking the res
 | Start | Back home | On a phone |
 | :--- | :--- | :--- |
 | ![start](screenshots/naam-yatra/start.jpeg) | ![home](screenshots/naam-yatra/home.jpeg) | ![phone](screenshots/naam-yatra/phone.jpeg) |
+
+## 5. The Owner's Answer
+
+Only the owner can say if a spelling is really their name, so the end of the journey asks two things:
+
+1. Where did it stop being your name?
+2. Which of these spellings do you really use?
+
+The page then shows a preview: one person, with the "Also written as" spellings they chose. It is not an ID card or legal proof. Made-up sample names skip these questions, because nobody owns them.
+
+If the person agrees, `POST /api/yatra/answer` saves one row in `yatra_answers`: how many spellings were seen, how many are theirs, which stops changed the name, and where it broke. The name and its spellings are never sent or saved. The route refuses any extra field.
+
+- Run `npm run db:migrate` once before using it. It only adds a table.
+- If saving fails, the page says so and the person can try again.
+- After an answer is counted it is locked, so one journey is counted once.
+- Limit: 10 answers per visitor in 10 minutes.
+
+Not done yet: the chosen spellings are not saved on a real PRAMAAN card. That needs a new card field.
+
+| Where it broke | Which are yours | One person |
+| :--- | :--- | :--- |
+| ![questions](screenshots/naam-yatra/questions.jpeg) | ![spellings](screenshots/naam-yatra/spellings.jpeg) | ![one person](screenshots/naam-yatra/one-person.jpeg) |
