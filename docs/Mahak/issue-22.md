@@ -59,7 +59,8 @@ Access: the run route needs `AGNIPARIKSHA_RUN_KEY`, because organiser signup is 
 Known limits:
 - The check is strict about spelling variants that sound the same (पंडा and पण्डा). This can lower the automatic pass rates.
 - Two runs started at the same moment cannot double count, but they can pay for the same call twice.
-- One request for suggestions makes three 105B calls. The pay-as-you-go limit is 50 a minute, so about 16 requests a minute across everyone.
+- One request for suggestions makes three 105B calls, or six when the first three give nothing usable. The pay-as-you-go limit is 50 calls a minute for everyone, so 8 to 16 requests a minute.
+- A saved fix is looked up by the English spelling and the language. Two different names with the same English spelling would share it.
 - The private link does not expire.
 
 ## 4. Verification & Proof
