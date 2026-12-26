@@ -1,0 +1,112 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import { BadgePreview } from "@/components/organiser/BadgePreview";
+import { SECONDARY } from "@/components/organiser/ui";
+import type { PublicEvent } from "@/lib/events/public-event";
+import type { CardStatus, PublicVerifyResponse } from "@/types/pramaan";
+import { getCard, toProblem, type ParticipateError } from "./participate-api";
+import { Notice, StepTitle } from "./ui";
+
+const POLL_MS = 10_000;
+const isWaiting = (status: CardStatus) => status === "pending" || status === "flagged";
+
+/** Asks for the badge until the organiser has decided. Rests while the page is hidden. */
+function useBadge(cardId: string) {
+  const [card, setCard] = useState<PublicVerifyResponse | null>(null);
+  const [problem, setProblem] = useState<ParticipateError | null>(null);
+  const [attempt, setAttempt] = useState(0);
+
+  useEffect(() => {
+    const left = new AbortController();
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    let decided = false;
+    let asking = false;
+
+    const ask = async () => {
+      if (asking || decided || document.hidden) return;
+      clearTimeout(timer);
+      asking = true;
+      try {
+        const latest = await getCard(cardId, left.signal);
+        if (left.signal.aborted) return;
+        setCard(latest);
+        setProblem(null);
+        decided = !isWaiting(latest.status);
+      } catch (error) {
+        if (left.signal.aborted) return;
+        const failed = toProblem(error);
+        setProblem(failed);
+        decided = failed.status === 404 || failed.status === 400;
+      } finally {
+        asking = false;
+      }
+      if (!decided) timer = setTimeout(ask, POLL_MS);
+    };
+
+    void ask();
+    document.addEventListener("visibilitychange", ask);
+    return () => {
+      left.abort();
+      clearTimeout(timer);
+      document.removeEventListener("visibilitychange", ask);
+    };
+  }, [cardId, attempt]);
+
+  return { card, problem, retry: () => setAttempt((count) => count + 1) };
+}
+
+export function SentStep({ event, cardId, sentEarlier, onAnother }: {
+  event: PublicEvent;
+  cardId: string;
+  sentEarlier: boolean;
+  onAnother: () => void;
+}) {
+  const { card, problem, retry } = useBadge(cardId);
+  const another = (
+    <div>
+      <button type="button" onClick={onAnother} className={SECONDARY}>Make another badge</button>
+      <p className="mt-2 text-ink-soft">This phone will then show the new badge instead.</p>
+    </div>
+  );
+
+  if (problem?.status === 404 || problem?.status === 400) {
+    return (
+      <div className="space-y-6">
+        <Notice>This badge is no longer there. The organiser may have removed it.</Notice>
+        {another}
+      </div>
+    );
+  }
+  if (!card) {
+    return problem
+      ? <Notice action={{ label: "Try again", onClick: retry }}>{problem.message}</Notice>
+      : <p role="status" className="text-xl">Opening your badge</p>;
+  }
+
+  const waiting = isWaiting(card.status);
+  return (
+    <div className="grid gap-8 md:grid-cols-2 md:gap-12">
+      <div className="space-y-6">
+        <div role="status">
+          {waiting && <StepTitle key="waiting" id="waiting" language={card.languageCode} />}
+          {card.status === "valid" && <StepTitle key="approved" id="approved" language={card.languageCode} />}
+          {!waiting && card.status !== "valid" && (
+            <h1 className="font-display text-4xl leading-tight">{card.status === "expired" ? "This badge has expired" : "This badge is not valid"}</h1>
+          )}
+          <p className="mt-4 text-xl leading-snug">
+            {waiting && `${event.issuerName} has your badge. This page updates by itself, and you can close it and open the same link later.`}
+            {card.status === "valid" && `${event.issuerName} checked and approved it.`}
+            {!waiting && card.status !== "valid" && `Ask ${event.issuerName} what to do next.`}
+          </p>
+        </div>
+        {sentEarlier && (
+          <Notice>You had already sent this badge, so your last change was not added. If something is wrong, make another badge.</Notice>
+        )}
+        {problem && <p className="text-lg text-ink-soft">Could not check for news just now. Trying again soon.</p>}
+        {another}
+      </div>
+      <BadgePreview event={event} issuerName={card.issuerName} holder={card} />
+    </div>
+  );
+}
