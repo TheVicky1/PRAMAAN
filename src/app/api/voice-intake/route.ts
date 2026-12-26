@@ -6,7 +6,7 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 const ROUTE = "voice-intake";
-const LIMIT_PER_MINUTE = 6;
+const LIMIT_PER_MINUTE = 20;
 
 export async function POST(request: Request): Promise<NextResponse> {
   const parsed = await parseVoiceForm(request, ROUTE, LIMIT_PER_MINUTE);

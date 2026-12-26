@@ -7,7 +7,7 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 const ROUTE = "voice-correct";
-const LIMIT_PER_MINUTE = 12;
+const LIMIT_PER_MINUTE = 30;
 
 const CardDraftSchema = z.object({
   languageCode: LanguageCodeSchema,

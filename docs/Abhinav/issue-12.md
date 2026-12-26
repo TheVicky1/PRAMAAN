@@ -74,7 +74,7 @@ If the model output has no JSON, cannot be parsed, or names no valid key, the dr
 
 ### Rate limits
 
-In memory, per route and IP: 6 per minute for intake, 12 per minute for correction. The event id is not part of the key, because the client chooses it and could rotate it. The check runs before the form is read, so rejected requests count too. One intake makes about 10 Sarvam calls, which is why the number is low. People behind one shared address (a college network) share one allowance; raise the numbers for the event day if needed. The limiter is per server instance. That is fine on one Render instance and is a known limit beyond that.
+In memory, per route and IP: 20 per minute for intake, 30 per minute for correction. The event id is not part of the key, because the client chooses it and could rotate it. The check runs before the form is read, so rejected requests count too. People behind one shared address (a college network) share one allowance, which is why the numbers are not lower. One intake makes about 10 Sarvam calls, several of them to translate, and Sarvam allows 60 translate calls a minute for the whole account, so in practice Sarvam will start returning 429 before our own limit does when a venue is busy. That shows up as a 502 from this route. The limiter is per server instance. That is fine on one Render instance and is a known limit beyond that.
 
 ### Where the draft token goes later
 

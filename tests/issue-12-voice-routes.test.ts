@@ -242,7 +242,7 @@ describe("POST /api/voice-intake", () => {
   });
 
   it("rate limits per route and IP with Retry-After, before reading the form", async () => {
-    for (let i = 0; i < 6; i++) {
+    for (let i = 0; i < 20; i++) {
       expect((await voiceIntake(post("voice-intake", intakeParts()))).status).toBe(200);
     }
     const blocked = await voiceIntake(post("voice-intake", intakeParts()));
@@ -466,7 +466,7 @@ describe("POST /api/voice-correct", () => {
 
   it("rate limits corrections separately from intake", async () => {
     s.chatComplete.mockResolvedValue('{"updates": {"role": "Judge"}}');
-    for (let i = 0; i < 12; i++) {
+    for (let i = 0; i < 30; i++) {
       expect((await voiceCorrect(post("voice-correct", correctParts()))).status).toBe(200);
     }
     expect((await voiceCorrect(post("voice-correct", correctParts()))).status).toBe(429);
