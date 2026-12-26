@@ -103,4 +103,11 @@ describe("POST /api/agnipariksha/read", () => {
     expect((await upload()).status).toBe(429);
     expect(fetchMock).not.toHaveBeenCalled();
   });
+
+  it("rejects negative or non-numeric Content-Length with 411", async () => {
+    const token2 = createJudgeToken("44444444-4444-4444-8444-444444444444");
+    expect((await upload({ token: token2, length: "-1" })).status).toBe(411);
+    expect((await upload({ token: token2, length: "0" })).status).toBe(411);
+    expect((await upload({ token: token2, length: "abc" })).status).toBe(411);
+  });
 });

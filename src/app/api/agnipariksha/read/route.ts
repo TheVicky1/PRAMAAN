@@ -35,9 +35,11 @@ export async function POST(request: Request): Promise<NextResponse> {
   }
 
   // Checked before the body is read into memory.
-  const length = Number(request.headers.get("content-length"));
-  if (!length) return fail(411, "Content-Length is required.", "LENGTH_REQUIRED");
-  if (length > MAX_BODY_BYTES) return fail(413, "The photo is over 5 MB.", "FILE_TOO_LARGE");
+  const rawLength = request.headers.get("content-length")?.trim() ?? "";
+  if (!/^\d+$/.test(rawLength) || Number(rawLength) <= 0) {
+    return fail(411, "Content-Length is required.", "LENGTH_REQUIRED");
+  }
+  if (Number(rawLength) > MAX_BODY_BYTES) return fail(413, "The photo is over 5 MB.", "FILE_TOO_LARGE");
 
   const form = await request.formData().catch(() => null);
   const file = form?.get("photo");
