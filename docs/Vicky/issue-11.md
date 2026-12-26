@@ -1,7 +1,7 @@
 # Issue #11: Cowork MCP Server Connector (`/api/mcp`) & Production Render Deployment
 
 - **Issue:** [#11](https://github.com/TheVicky1/PRAMAAN/issues/11)
-- **PR:** [#33](https://github.com/TheVicky1/PRAMAAN/pull/33)
+- **PR:** [#33](https://github.com/TheVicky1/PRAMAAN/pull/33) (forensic hardening in [#35](https://github.com/TheVicky1/PRAMAAN/pull/35))
 - **Assignee:** Vicky Patel (`@TheVicky1`)
 - **Labels:** `priority:P1`, `area:infra`, `area:backend`, `owner:Vicky`
 - **Status:** Completed & Merged (`main`)
@@ -44,11 +44,12 @@ Exposes a standards-compliant **Model Context Protocol (MCP)** HTTP JSON-RPC 2.0
 ## 4. Fallbacks & Edge Cases Handled
 - **Dual Auth Support:** Supports both browser organiser sessions (`pramaan_session`) and machine-to-machine Cowork requests (`MCP_API_KEY` + `x-organiser-id` UUID header).
 - **UUID & Ownership Guards:** Every `eventId` and `cardId` is validated via `isValidUuid()` and scoped to `events.organiser_id` before any read or write.
+- **Null/Array JSON & Bearer Hardening (PR #35):** `POST /api/mcp` rejects valid JSON `null` or array payloads with `-32600` (`400`) and matches `Authorization: Bearer` case-insensitively.
 
 ---
 
 ## 5. Verification & Proof
 - `npm run lint` — passed (0 errors)
 - `npm run typecheck` — passed (0 errors)
-- `npm test` — 5 test files, 30 tests passed (`tests/issue-11-mcp.test.ts`: 5/5 passed)
+- `npm test` — 5 test files, 31 tests passed (`tests/issue-11-mcp.test.ts`: 5/5 passed)
 - `npm run build` — production Next.js build succeeded cleanly

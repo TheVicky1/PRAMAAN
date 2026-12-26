@@ -5,7 +5,7 @@
 ---
 
 ## Phase 1: Foundation, CI/CD & Core Infrastructure (Dec 26)
-- [x] GitHub repo `TheVicky1/PRAMAAN` initialized with CI/CD (`CI Gate`, `Node.js CI`, `Secret Scan (TruffleHog)`, `CodeQL (Actions)`, `Conventional PR Title`, `PR Size & Hygiene`)
+- [x] GitHub repo `TheVicky1/PRAMAAN` initialized with CI/CD (`CI Gate`, `Node.js CI`, `Secret Scan (TruffleHog)`, `CodeQL (Actions)`, `Conventional PR Title`, `PR Size & Hygiene`, hardened `actionlint` fallback in PR #36)
 - [x] Branch ruleset `PRAMAAN - Protect Main` active (`Default branch`, 1 approval, Squash merge, linear history)
 - [x] `docs/archive/*` master specs & `RULESET_ISSUE.md` merged to `main` (PR #7, PR #24, PR #25, PR #29)
 - [x] All 16 GitHub Issues (#8–#23) created, labeled, and assigned across Vicky, Abhinav, Harshita, and Mahak
@@ -26,7 +26,7 @@
 - [ ] Safety/privacy section, Agnipariksha teaser, FAQ, Footer + Platform App Shell `/app` (Harshita, `#15`)
 
 ## Phase 3: Core PRAMAAN App — Core 6 Sarvam Products (Dec 27–28)
-- [x] Organiser Auth (`scrypt` + HMAC cookies), Event CRUD + Prompt-to-Template (`105B`), Card Approval APIs, Public `/api/verify/[cardId]`, & Gov-ID lookalike guard (Vicky, Issue #10, PR #30)
+- [x] Organiser Auth (`scrypt` + HMAC cookies), Event CRUD + Prompt-to-Template (`105B`), Card Approval APIs, Public `/api/verify/[cardId]`, & Gov-ID lookalike guard (Vicky, Issue #10, PR #30 & #35)
 - [ ] Organiser Dashboard (`/app/organiser`) + Prompt-to-Template Studio + Review Queue UI (Harshita, `#16`)
 - [ ] Voice Intake Pipeline (`Saaras` → `105B` → `Mayura` → `pronunciation_fixes` → `Bulbul`) + Voice Correction Loop (Abhinav, `#12`)
 - [ ] Document Intake Pipeline (`Document AI` → immediate `try/finally` file deletion → `Prism` match check → `Token Factory` consensus) (Abhinav, `#13`)
@@ -47,7 +47,7 @@
 - [ ] **Token Factory:** Second-opinion model disagreement flagging in `/api/doc-intake` (Abhinav, `#13`)
 - [ ] **Dictate:** Organiser spoken bulk roster import (`/api/dictate-roster`) (Abhinav, `#14`)
 - [ ] **Voice Agents:** Event help-desk web widget + `/api/voice-agent/status` (Mahak, `#19`)
-- [x] **Cowork:** `/api/mcp` MCP connector for organiser chat approvals (Vicky, Issue #11)
+- [x] **Cowork:** `/api/mcp` MCP connector for organiser chat approvals (Vicky, Issue #11, PR #33 & #35)
 
 ## Phase 6: 10-Language QA, Polish & Submission (Dec 28–29)
 - [ ] Test & check off all 10 languages end-to-end (`hi-IN`, `ta-IN`, `te-IN`, `kn-IN`, `ml-IN`, `bn-IN`, `mr-IN`, `gu-IN`, `pa-IN`, `od-IN`/`or-IN`) (Mahak, `#19`)
