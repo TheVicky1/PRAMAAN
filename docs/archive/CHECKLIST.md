@@ -24,7 +24,7 @@
 - [ ] Safety/privacy section, Agnipariksha teaser, FAQ, Footer (Harshita)
 
 ## Phase 3: Core PRAMAAN App — Core 6 Sarvam Products (Dec 27–28)
-- [ ] Organiser Auth + Event CRUD + Prompt-to-Template (`105B`) + Gov-ID lookalike blocker (Vicky)
+- [x] Organiser Auth + Event CRUD + Prompt-to-Template (`105B`) + Gov-ID lookalike blocker (Issue #10)
 - [ ] Organiser Dashboard + Review Queue UI (Harshita)
 - [ ] Voice Intake Pipeline (`Saaras` → `105B` → `Mayura` → `Bulbul`) + Voice Correction Loop (Abhinav)
 - [ ] Document Intake Pipeline (`Document AI` → immediate file delete → `Prism` match check) (Abhinav)

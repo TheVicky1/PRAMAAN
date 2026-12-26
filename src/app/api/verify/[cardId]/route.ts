@@ -1,0 +1,68 @@
+import { NextResponse } from "next/server";
+import { dbQuery } from "@/lib/db/pool";
+import { isValidUuid } from "@/lib/safety/gov-id-guard";
+import type { CardStatus, LanguageCode, PublicVerifyResponse } from "@/types/pramaan";
+
+interface VerifyRow {
+  card_id: string;
+  status: CardStatus;
+  event_name: string;
+  issuer_name: string;
+  issued_at: string | null;
+  language_code: LanguageCode;
+  full_name_en: string;
+  full_name_native: string;
+  fields: Record<string, string>;
+  voice_clip_url: string | null;
+}
+
+export const dynamic = "force-dynamic";
+
+export async function GET(
+  _request: Request,
+  context: { params: Promise<{ cardId: string }> }
+): Promise<NextResponse> {
+  const { cardId } = await context.params;
+  if (!isValidUuid(cardId)) {
+    return NextResponse.json({ error: "Invalid verification ID" }, { status: 400 });
+  }
+
+  const result = await dbQuery<VerifyRow>(
+    `SELECT c.id AS card_id,
+            c.status,
+            e.name AS event_name,
+            o.name AS issuer_name,
+            c.approved_at AS issued_at,
+            c.language_code,
+            c.full_name_en,
+            c.full_name_native,
+            c.fields,
+            c.voice_clip_url
+     FROM cards c
+     INNER JOIN events e ON e.id = c.event_id
+     INNER JOIN organisers o ON o.id = e.organiser_id
+     WHERE c.id = $1
+     LIMIT 1`,
+    [cardId]
+  );
+
+  const row = result.rows[0];
+  if (!row) {
+    return NextResponse.json({ error: "Card not found" }, { status: 404 });
+  }
+
+  const payload: PublicVerifyResponse = {
+    cardId: row.card_id,
+    status: row.status,
+    eventName: row.event_name,
+    issuerName: row.issuer_name,
+    issuedAt: row.issued_at,
+    languageCode: row.language_code,
+    fullNameEn: row.full_name_en,
+    fullNameNative: row.full_name_native,
+    fields: row.fields ?? {},
+    audioUrl: row.voice_clip_url,
+  };
+
+  return NextResponse.json(payload);
+}
