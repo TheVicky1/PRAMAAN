@@ -49,9 +49,19 @@ export async function GET(request: Request): Promise<NextResponse> {
   const url = new URL(request.url);
   const eventId = url.searchParams.get("eventId");
   const status = url.searchParams.get("status");
+  const validStatuses = new Set<CardStatus>([
+    "pending",
+    "flagged",
+    "valid",
+    "expired",
+    "revoked",
+  ]);
 
   if (eventId && !isValidUuid(eventId)) {
     return NextResponse.json({ error: "Invalid eventId filter" }, { status: 400 });
+  }
+  if (status && !validStatuses.has(status as CardStatus)) {
+    return NextResponse.json({ error: "Invalid status filter" }, { status: 400 });
   }
 
   const conditions = ["e.organiser_id = $1"];

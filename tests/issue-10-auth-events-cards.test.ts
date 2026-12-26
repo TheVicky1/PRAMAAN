@@ -257,4 +257,27 @@ describe("Protected Organiser APIs & Public Verification", () => {
     expect(body).not.toHaveProperty("password_hash");
     expect(body).not.toHaveProperty("prismConfidence");
   });
+
+  it("returns 400 on invalid card status filter and malformed JSON bodies", async () => {
+    vi.spyOn(sessionModule, "getAuthenticatedOrganiser").mockResolvedValue({
+      organiserId: SAMPLE_ORG_UUID,
+      email: "vicky@example.com",
+      name: "Vicky",
+      exp: Math.floor(Date.now() / 1000) + 3600,
+    });
+
+    const badStatusRes = await getCards(
+      new Request("http://localhost:3000/api/cards?status=bogus")
+    );
+    expect(badStatusRes.status).toBe(400);
+
+    const badJsonRes = await createEvent(
+      new Request("http://localhost:3000/api/events", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: "{bad-json",
+      })
+    );
+    expect(badJsonRes.status).toBe(400);
+  });
 });
