@@ -220,7 +220,7 @@ Known limitations:
 Follow-ups outside this issue:
 
 - Delete the voice when a card is revoked (`deleteVoice(card.cloned_voice_id)` in the card PATCH route, owned by a teammate).
-- The verify-page audio route that picks the cloned voice or Bulbul, proposed on #12. `speakWithClonedVoice` is ready for it.
+- The verify-page audio route is built: `GET /api/verify/[cardId]/audio`, see `issue-12.md`.
 - A Latin spelling for native-script names in the roster draft, offered as a suggestion the organiser confirms.
 
 ## 4. Verification & Proof

@@ -1,7 +1,7 @@
 # Issue #12: Voice-to-Fields Intake and Read-Back Correction
 
 - Issue: [#12](https://github.com/TheVicky1/PRAMAAN/issues/12)
-- PR: #42
+- PR: #42. Saving cards and "Hear this name" came in a later PR.
 - Assignee: Abhinav Singh (`@OfficialAbhinavSingh`)
 - Status: Built, unit tested with mocks, and run live against the Sarvam API and a local Postgres on 26 Dec 2026 for Hindi, Tamil and Odia. See section 7 for what was and was not verified.
 - Depends on: the wrapper fixes in PR #41 (`fix/sarvam-wrappers`). This branch is rebased on it.
@@ -26,6 +26,9 @@ A participant speaks for about 20 seconds in one of 10 languages. The server tur
 | `tests/intake-guards.test.ts` | Tests for the shared guards. |
 | `tests/issue-12-voice-units.test.ts` | Tests for the pure helpers. |
 | `tests/issue-12-voice-routes.test.ts` | Route tests with Sarvam and the database mocked. |
+| `src/lib/intake/draft-token.ts`, `confirm-card.ts`, `src/app/api/cards/confirm/route.ts` | Signed drafts and saving a voice card. |
+| `src/lib/voice/name-audio.ts`, `src/app/api/verify/[cardId]/audio/route.ts` | "Hear this name". |
+| `tests/issue-12-confirm-card.test.ts`, `tests/issue-12-name-audio.test.ts` | Tests for both. |
 | `.env.example` | Adds the optional `PRAMAAN_PROXY_HOPS` note (same block as the other intake branches). |
 
 ## 3. Approach and How It Was Solved
@@ -39,7 +42,8 @@ Both routes take `multipart/form-data`.
 | `audio` | yes | yes | Max 5 MB. webm, ogg, opus, wav, mp3, m4a/mp4, aac, flac. |
 | `eventId` | yes | yes | UUID. |
 | `languageCode` | yes | yes | One of the 10 codes in `LanguageCode`. Odia is `od-IN` (see the note on Odia in section 5). |
-| `cardDraft` | no | yes | JSON string of the `cardDraft` from intake. Its `languageCode` must equal the form's. |
+| `draftToken` | no | yes | The token from the last response. Use this one: without it the result cannot be saved. |
+| `cardDraft` | no | only without `draftToken` | JSON string of the `cardDraft` from intake. Its `languageCode` must equal the form's. |
 
 ```bash
 curl -X POST http://localhost:3000/api/voice-intake \
@@ -97,9 +101,26 @@ Sarvam calls per request (the Sarvam client may retry each failed call once):
 
 Sarvam allows 60 translate calls a minute for the whole account, so on a busy day Sarvam can answer 429 before our own limit does. That comes back from these routes as 503 `UPSTREAM_BUSY` with `Retry-After: 5`.
 
-### Where the draft token goes later
+### Saving a voice card (`POST /api/cards/confirm`)
 
-Every response goes through `sealDraft` inside `assembleIntakeResponse` and `assembleCorrectResponse` in `voice-pipeline.ts`. A signed `draftToken` can be added in that one function.
+Added after #42. Before this, only document uploads reached the review queue.
+
+1. `voice-intake` returns `draftToken`: the draft, the event id, a new card id and an expiry one hour away, signed with `AUTH_SECRET`. It is null until there is a name.
+2. For a correction the client sends `draftToken` instead of `cardDraft`, and gets a new token for the changed draft. The old `cardDraft` field still works, but its answer has `draftToken: null`, because the server cannot vouch for text that only came from the browser.
+3. When the holder says the card is right, the client sends JSON `{eventId, draftToken}`. The card is saved as `pending`, or as `flagged` when a required detail is missing or the name could not be written in the holder's script. The answer is `{cardId, status}`: 201 the first time, 200 if the same token is sent again. Sending it twice never makes two cards.
+
+The token can be read by anyone who has it, but not changed. It holds nothing that is not already in the same response.
+
+### "Hear this name" (`GET /api/verify/[cardId]/audio`)
+
+Returns the name as WAV, so `<audio src={audioUrl}>` works. `GET /api/verify/[cardId]` gives this address as `audioUrl` for approved cards and null for all others.
+
+- Only `valid` cards speak. The status is read from the database on every request, so a revoked card goes silent at once.
+- It takes a card id, never text, so it can't be used as a free speech service.
+- An accepted pronunciation fix is used. If the holder agreed to a voice clone, their own voice is used, and Bulbul stands in when that fails or takes over 10 seconds.
+- Sounds are kept in server memory (the last 200). People who scan at the same moment share one Sarvam call.
+- Limits: 60 requests a minute per address, and 1,000 new sounds a day for everyone.
+- `Range` requests are answered with 206, which Safari needs before it plays audio.
 
 ## 4. Fallbacks and Edge Cases Handled
 
@@ -129,15 +150,13 @@ Every response goes through `sealDraft` inside `assembleIntakeResponse` and `ass
 | Caption model fails, returns nothing, or a very long line | Fixed caption sentence |
 | Pronunciation lookup fails | Read-back uses the normal name |
 | Database error on event lookup | 500 `INTERNAL_ERROR` |
+| Token changed, over an hour old, or for another event | 400 `BAD_DRAFT_TOKEN`, record again |
+| Event deleted before the card is confirmed | 404 `EVENT_NOT_FOUND` |
+| "Hear this name" on a card that is not approved | 409 `CARD_NOT_VALID` |
 
 Logging: only the route name, HTTP status and Sarvam endpoint are logged. Audio and transcripts are never logged. Sarvam error bodies are not returned to the client.
 
 ## 5. Open Points and Follow-ups
-
-Not built here, waiting on team agreement:
-
-- Saving a voice card. Proposal: a server-signed `draftToken` on both responses and a new `POST /api/cards/confirm` that takes `{eventId, draftToken}`. Needs `draftToken` and confirm types in `src/types/pramaan.ts`. Until then the draft sent to `/api/voice-correct` is client-supplied and is only shape-checked.
-- `GET /api/verify/[cardId]/audio` for "Hear this name".
 
 Things to know:
 
@@ -157,7 +176,7 @@ Things to know:
 
 ## 6. Downstream Usage Notes
 
-- #17 (participant UI): post the recording as `audio`. Browsers set `Content-Length` on form posts; a client that streams the body without it gets 411. Play `readBackAudioBase64` as base64 WAV when it is not null, else show `readBackText`. If `missingFields` is not empty, show or play `followUpQuestion` and record again. For a correction, send the last draft as `cardDraft`. The UI must also show both `cardDraft.fullNameEn` and `cardDraft.fullNameNative` on screen next to the read-back, so the holder can read the spellings and not only hear them. Handle 422 `AUDIO_REJECTED` and `EMPTY_TRANSCRIPT` by asking for a new recording, and 503 `UPSTREAM_BUSY` and 429 by waiting for `Retry-After`.
+- #17 (participant UI): post the recording as `audio`. Browsers set `Content-Length` on form posts; a client that streams the body without it gets 411. Play `readBackAudioBase64` as base64 WAV when it is not null, else show `readBackText`. If `missingFields` is not empty, show or play `followUpQuestion` and record again. For a correction, send the last `draftToken`. When the holder taps "Looks good", post `{eventId, draftToken}` to `/api/cards/confirm`. If someone confirms, then corrects and confirms again, that makes a second card, so hide the correction button once a card is saved. The UI must also show both `cardDraft.fullNameEn` and `cardDraft.fullNameNative` on screen next to the read-back, so the holder can read the spellings and not only hear them. Handle 422 `AUDIO_REJECTED` and `EMPTY_TRANSCRIPT` by asking for a new recording, and 503 `UPSTREAM_BUSY` and 429 by waiting for `Retry-After`.
 - Error bodies are `ApiErrorResponse` with a `code`.
 
 ## 7. Verification and Proof
@@ -254,3 +273,23 @@ languageCode=or-IN            400 {"error":"languageCode must be one of the 10 s
 - Name correction by voice, and the pronunciation-fix path with a real row in `pronunciation_fixes`.
 - Audio longer than 30 seconds, translate input near 1,000 characters, and Sarvam rate limits under load.
 - Small wording issues seen in the output: the name is followed by a Latin full stop, Mayura dropped the colon after "Name" in Hindi, and it translated "role: Mentor" in Tamil as `பங்கு: வழிகாட்டியர்`. The card fields are not affected.
+
+### Saving a card and "Hear this name", 27 Dec 2026
+
+`npm run lint`, `npm run typecheck` and `npm run build` pass. `npm test`: 31 files, 496 passed, 26 of them new.
+
+Live run: production build, the real Sarvam API, a throwaway Postgres, and a made-up Hindi name spoken by Bulbul.
+
+| Step | Result |
+| :--- | :--- |
+| Intake | 200 in 3.9 s, Meena Kumari / मीना कुमारी, role volunteer |
+| Correction, "not volunteer, mentor", with the token | 200 in 2.8 s, role mentor, name unchanged |
+| Confirm sent twice at once | 201 and 200, same card id, one row |
+| Changed token, and another event's id | 400, 400 |
+| Organiser's queue | The card is there as `pending` |
+| Audio before approval, after approval, after revoking | 409, 200, 409 |
+| Same name again | 2 ms from memory, 223 ms the first time |
+| Playback in Chrome | Plays to the end, 0.96 s |
+| A cloned voice id that does not exist | Falls back to Bulbul, 200 |
+
+Not tested: a real cloned voice on this route, Safari or a real iPhone, and languages other than Hindi.
