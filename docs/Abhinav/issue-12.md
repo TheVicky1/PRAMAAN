@@ -1,7 +1,7 @@
 # Issue #12: Voice-to-Fields Intake and Read-Back Correction
 
 - Issue: [#12](https://github.com/TheVicky1/PRAMAAN/issues/12)
-- PR: #TBD
+- PR: #42
 - Assignee: Abhinav Singh (`@OfficialAbhinavSingh`)
 - Status: Built, unit tested with mocks, and run live against the Sarvam API and a local Postgres on 26 Dec 2026 for Hindi, Tamil and Odia. See section 7 for what was and was not verified.
 - Depends on: the wrapper fixes in PR #41 (`fix/sarvam-wrappers`). This branch is rebased on it.
