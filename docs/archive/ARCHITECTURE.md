@@ -80,6 +80,8 @@ PRAMAAN/
 │   │   │   ├── pool.ts               # Render Postgres singleton pool & checkDatabaseHealth()
 │   │   │   ├── schema.sql            # Idempotent 7-table PostgreSQL DDL
 │   │   │   └── migrate.ts            # Migration runner (npm run db:migrate)
+│   │   ├── mcp/
+│   │   │   └── server.ts             # Cowork MCP tool definitions & SQL executor (Issue #11)
 │   │   ├── sarvam/
 │   │   │   ├── client.ts             # Shared HTTP client, timeouts, retries, SarvamApiError
 │   │   │   ├── saaras.ts             # saaras:v4 STT (Odia od-IN -> or-IN)
@@ -99,7 +101,8 @@ PRAMAAN/
 │   └── types/
 │       └── pramaan.ts                # Shared TypeScript interfaces & language codes (Vicky)
 ├── scripts/
-│   └── day1-smoke.ts                 # Section 12 Day-1 Sarvam API smoke test (npm run smoke:day1)
+│   ├── day1-smoke.ts                 # Section 12 Day-1 Sarvam API smoke test (npm run smoke:day1)
+│   └── verify-prod.ts                # Production /api/health + /api/mcp probe (npm run verify:prod)
 ├── tests/                            # Vitest unit & integration test suites
 ├── render.yaml                       # Render Web Service + PostgreSQL blueprint
 └── .env.example                      # Required env vars (no secrets committed)

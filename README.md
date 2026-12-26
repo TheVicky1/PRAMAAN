@@ -97,6 +97,7 @@ npm run lint
 npm run typecheck
 npm test
 npm run build
+npm run verify:prod
 ```
 
 > See [DEPLOYMENT.md](docs/archive/DEPLOYMENT.md) for Render Web Service & PostgreSQL configuration and [RULESET_ISSUE.md](docs/archive/RULESET_ISSUE.md) for branch/PR rules.
@@ -215,22 +216,31 @@ PRAMAAN/
 ├── .github/                      # CI/CD workflows, PR checks, Security scans, Templates
 ├── docs/
 │   ├── archive/                  # Master specs (PRD, ARCHITECTURE, SYSTEM_DESIGN, DATA_MODEL, etc.)
-│   ├── Vicky/                    # Vicky's per-issue logs (issue-8.md, issue-9.md, ...)
+│   ├── Vicky/                    # Vicky's per-issue logs (issue-8.md, issue-9.md, issue-10.md, issue-11.md)
 │   ├── Abhinav/                  # Abhinav's per-issue logs (issue-<N>.md)
 │   ├── Harshita/                 # Harshita's per-issue logs (issue-<N>.md)
 │   └── Mahak/                    # Mahak's per-issue logs (issue-<N>.md)
 ├── src/
 │   ├── app/
+│   │   ├── api/auth/             # Organiser auth endpoints (register, login, logout, me)
+│   │   ├── api/events/           # Event CRUD + 105B prompt-to-template
+│   │   ├── api/cards/            # Card listing & approve/revoke/flag APIs
+│   │   ├── api/verify/[cardId]/  # Public server-side QR verification
+│   │   ├── api/mcp/              # Cowork MCP JSON-RPC 2.0 server
 │   │   ├── api/health/           # Render health check endpoint (GET /api/health)
 │   │   ├── layout.tsx            # Root layout & metadata
 │   │   └── page.tsx              # Landing page entry
 │   ├── lib/
+│   │   ├── auth/                 # scrypt password hashing & HMAC-SHA256 sessions
 │   │   ├── db/                   # Render Postgres pool, schema.sql, and migrate.ts
+│   │   ├── mcp/                  # Cowork MCP tool definitions & executor
+│   │   ├── safety/               # Gov-ID lookalike guard & UUID validator
 │   │   └── sarvam/               # Unified Core 6 Sarvam SDK wrappers + client
 │   └── types/
 │       └── pramaan.ts            # Shared TypeScript contracts & 10-language map
 ├── scripts/
-│   └── day1-smoke.ts             # Day-1 Sarvam API smoke test CLI (npm run smoke:day1)
+│   ├── day1-smoke.ts             # Day-1 Sarvam API smoke test CLI (npm run smoke:day1)
+│   └── verify-prod.ts            # Production health & MCP probe (npm run verify:prod)
 ├── tests/                        # Vitest unit test suites (contracts, health, sarvam)
 ├── next.config.ts                # Next.js config (pg externalized, tracing root pinned)
 ├── vitest.config.ts              # Vitest test configuration
