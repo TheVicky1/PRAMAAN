@@ -1,6 +1,8 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import {
+  ROSTER_STOP_WORDS,
   checkNameAgainstTranscript,
+  checkRosterNames,
   isLatinScript,
   normaliseForCompare,
   similarity,
@@ -14,6 +16,8 @@ import {
 
 const RAW =
   "add four mentors dnyaneshwar patil from coep thenmozhi  selvaraj kshitij deshpande and harpreet kaur ahluwalia";
+const RAW_LIST =
+  "add four mentors: dnyaneshwar patil from coep, thenmozhi selvaraj, kshitij deshpande, and harpreet kaur ahluwalia";
 const CLEANED =
   "Add four mentors: Gyaneshwar Patil from COEP, Thenmozhi Selvaraj, Kshitij Deshpande and Harpreet Kaur Ahluwalia.";
 
@@ -78,7 +82,84 @@ describe("name-preservation check", () => {
       name: "Savio D'Souza",
       needsReview: true,
     });
-    expect(checkNameAgainstTranscript("Anne-Mary Fernandes", raw, raw).name).toBe("Anne-Marie Fernandes");
+    expect(checkNameAgainstTranscript("Anne-Marie Fernandez", raw, raw).name).toBe("Anne-Marie Fernandes");
+  });
+
+  it("does not let a name run across punctuation in the transcript", () => {
+    const raw = "add mentors harpreet kaur ahluwalia, anil rao";
+    const merged = checkNameAgainstTranscript("Ahluwalia Anil Rao", raw, raw);
+    expect(merged.name).toBe("Ahluwalia Anil Rao");
+    expect(merged.needsReview).toBe(true);
+    expect(merged.reasons[0]).toContain("not found in the raw transcript");
+    expect(checkNameAgainstTranscript("Anil Rao", raw, raw).needsReview).toBe(false);
+  });
+
+  it("flags shortened, split and filler names when the rows are looked at together", () => {
+    const raw = "add mentors harpreet kaur ahluwalia and anil rao";
+    const check = (names: string[]) =>
+      checkRosterNames(names, raw, raw, { claimedTexts: ["Mentor"], extraStopWords: [] });
+
+    const [shortened] = check(["Harpreet Kaur", "Anil Rao"]);
+    expect(shortened.needsReview).toBe(true);
+    expect(shortened.reasons[0]).toBe(
+      'The transcript has "ahluwalia" next to this name. Check the name is complete.'
+    );
+
+    const [first, second] = check(["Harpreet Kaur", "Ahluwalia", "Anil Rao"]);
+    expect(first.needsReview).toBe(true);
+    expect(first.reasons[0]).toContain('"ahluwalia"');
+    expect(second.needsReview).toBe(true);
+    expect(second.reasons[0]).toContain('"kaur"');
+
+    for (const filler of ["Mentor", "Add", "Mentors and Judges"]) {
+      const [result] = check([filler]);
+      expect(result.needsReview).toBe(true);
+      expect(result.reasons.join(" ")).toContain("not a name");
+    }
+
+    const intact = check(["Harpreet Kaur Ahluwalia", "Anil Rao"]);
+    expect(intact.map((r) => r.needsReview)).toEqual([false, false]);
+    expect(ROSTER_STOP_WORDS).toContain("mentors");
+  });
+
+  it("treats the event's field names and claimed field values as known words", () => {
+    const raw = "add anil rao college coep and sunita sharma";
+    const results = checkRosterNames(["Anil Rao", "Sunita Sharma"], raw, raw, {
+      claimedTexts: ["COEP"],
+      extraStopWords: ["College"],
+    });
+    expect(results.map((r) => r.needsReview)).toEqual([false, false]);
+  });
+
+  it("keeps both raw words when the model merged them, and never truncates", () => {
+    const merged = checkNameAgainstTranscript("DeSouza", "add mentor savio de souza", "");
+    expect(merged.name).toBe("De Souza");
+    expect(merged.needsReview).toBe(true);
+    expect(merged.reasons[0]).toContain('"de souza"');
+
+    const joined = checkNameAgainstTranscript("Harpreetkaur", "add harpreet kaur", "");
+    expect(joined.name).toBe("Harpreet Kaur");
+    expect(joined.needsReview).toBe(true);
+
+    const split = checkNameAgainstTranscript("Harpreet Kaur", "add harpreetkaur", "");
+    expect(split.name).toBe("Harpreetkaur");
+    expect(split.needsReview).toBe(true);
+  });
+
+  it("does not swap a short name for a different short word", () => {
+    const result = checkNameAgainstTranscript("Rao", "add mentor ram and judge raj", "");
+    expect(result.name).toBe("Rao");
+    expect(result.needsReview).toBe(true);
+    expect(result.reasons).toEqual(['"Rao" was not found in the raw transcript. Check it by hand.']);
+    expect(checkNameAgainstTranscript("Anne-Mary Fernandes", "add anne-marie fernandes", "").name).toBe(
+      "Anne-Mary Fernandes"
+    );
+  });
+
+  it("caps a very long name before checking it and in the reason", () => {
+    const result = checkNameAgainstTranscript("x".repeat(5000), "add mentor anil rao", "");
+    expect(result.name).toHaveLength(200);
+    expect(result.reasons[0].length).toBeLessThan(300);
   });
 
   it("flags a name that cannot be traced to the transcript at all", () => {
@@ -109,11 +190,42 @@ describe("name-preservation check", () => {
 
 describe("roster draft building", () => {
   it("parses model JSON, including a fenced reply, and rejects malformed output", () => {
-    const rows = parseModelRoster('```json\n{"rows":[{"fullNameEn":"A B","role":"Mentor","fields":{}}]}\n```');
+    const { rows, dropped } = parseModelRoster('```json\n{"rows":[{"fullNameEn":"A B","role":"Mentor","fields":{}}]}\n```');
     expect(rows).toHaveLength(1);
+    expect(dropped).toBe(0);
     expect(() => parseModelRoster("Sure, here is the roster")).toThrow(ModelOutputError);
     expect(() => parseModelRoster('{"rows": [}')).toThrow(ModelOutputError);
     expect(() => parseModelRoster('{"people": []}')).toThrow(ModelOutputError);
+  });
+
+  it("drops only the rows that have no usable name and counts them", () => {
+    const { rows, dropped } = parseModelRoster(
+      JSON.stringify({
+        rows: [
+          { fullNameEn: "Anil Rao", role: 7, fields: "none" },
+          { fullNameEn: null, role: "Mentor" },
+          { role: "Mentor" },
+          "just a string",
+          { fullNameEn: "   " },
+          { fullNameEn: "Sunita Sharma", role: "Judge", fields: { college: "COEP" } },
+        ],
+      })
+    );
+    expect(dropped).toBe(4);
+    expect(rows).toEqual([
+      { fullNameEn: "Anil Rao", role: "", fields: {} },
+      { fullNameEn: "Sunita Sharma", role: "Judge", fields: { college: "COEP" } },
+    ]);
+  });
+
+  it("leaves the English name empty when the model romanised a native-script transcript", () => {
+    const raw = "दो मेंटर जोड़ो: ज्ञानेश्वर पाटील, और तेनमोळी";
+    const [row] = buildDraftRows([{ fullNameEn: "Dnyaneshwar Patil", role: "Mentor", fields: {} }], raw, raw, []);
+    expect(row.fullNameEn).toBe("");
+    expect(row.fullNameNative).toBeUndefined();
+    expect(row.needsReview).toBe(true);
+    expect(row.reviewReasons.join(" ")).toContain("English letters");
+    expect(JSON.stringify(row)).not.toContain("Dnyaneshwar");
   });
 
   it("builds rows, drops empty names and sends native-script names for review", () => {
@@ -186,6 +298,7 @@ describe("roster draft building", () => {
   });
 
   it("asks the model once more when the first reply is not usable JSON", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
     const replies = ["", JSON.stringify({ rows: [{ fullNameEn: "Thenmozhi Selvaraj", role: "Mentor", fields: {} }] })];
     let chats = 0;
     const deps = {
@@ -195,6 +308,10 @@ describe("roster draft building", () => {
     const draft = await buildRosterDraft({ audio: new Blob(["x"]), languageCode: "ta-IN" }, deps);
     expect(chats).toBe(2);
     expect(draft.rows).toHaveLength(1);
+    expect(draft.droppedRows).toBe(0);
+    expect(warn).toHaveBeenCalledTimes(1);
+    expect(warn.mock.calls[0].join(" ")).toContain("reply length 0");
+    expect(warn.mock.calls[0].join(" ")).not.toContain("Thenmozhi");
 
     chats = 0;
     replies[1] = "still not json";
@@ -202,6 +319,7 @@ describe("roster draft building", () => {
       buildRosterDraft({ audio: new Blob(["x"]), languageCode: "ta-IN" }, deps)
     ).rejects.toBeInstanceOf(ModelOutputError);
     expect(chats).toBe(2);
+    warn.mockRestore();
   });
 
   it("runs dictate then the model on the cleaned text and applies the check", async () => {
@@ -211,7 +329,7 @@ describe("roster draft building", () => {
       {
         dictate: async (params) => {
           calls.push(`dictate:${params.languageCode}`);
-          return { transcript: RAW, text: CLEANED, languageCode: "en-IN", corrections: [], degraded: null };
+          return { transcript: RAW_LIST, text: CLEANED, languageCode: "en-IN", corrections: [], degraded: null };
         },
         chat: async (params) => {
           calls.push(`chat:${params.messages[1].content}`);
@@ -225,7 +343,7 @@ describe("roster draft building", () => {
       }
     );
     expect(calls).toEqual(["dictate:mr-IN", `chat:${CLEANED}`]);
-    expect(draft.transcript).toBe(RAW);
+    expect(draft.transcript).toBe(RAW_LIST);
     expect(draft.cleanedText).toBe(CLEANED);
     expect(draft.rows.map((row) => [row.fullNameEn, row.needsReview])).toEqual([
       ["Dnyaneshwar Patil", true],

@@ -122,11 +122,10 @@ export async function POST(request: Request): Promise<NextResponse> {
       [input.data.eventId]
     );
     const row = event.rows[0];
-    if (!row) {
+    // Another organiser's event gets the same answer as a missing one, as in
+    // cards/[cardId], so event ids cannot be probed.
+    if (!row || row.organiser_id !== session.organiserId) {
       return fail(404, "Event not found");
-    }
-    if (row.organiser_id !== session.organiserId) {
-      return fail(403, "This event belongs to another organiser.");
     }
 
     const themeFields = row.theme_config?.fields;

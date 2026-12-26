@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { chatComplete } from "@/lib/sarvam";
 import { dictateClip } from "@/lib/sarvam/dictate";
-import { checkNameAgainstTranscript, isLatinScript } from "./name-preservation";
+import { checkRosterNames, isLatinScript } from "./name-preservation";
 
 export const MAX_ROSTER_ROWS = 100;
 export const MAX_VALUE_CHARS = 200;
@@ -24,6 +24,8 @@ export interface RosterDraftRow {
 
 export interface DictateRosterResponse {
   rows: RosterDraftRow[];
+  /** Rows the model returned without a usable name. They are not in `rows`. */
+  droppedRows: number;
   transcript: string;
   cleanedText: string;
 }
@@ -53,17 +55,25 @@ export interface RosterDeps {
 
 const defaultDeps: RosterDeps = { dictate: dictateClip, chat: chatComplete };
 
+const ModelOutputSchema = z.object({ rows: z.array(z.unknown()) });
 const ModelRowSchema = z.object({
-  fullNameEn: z.string(),
-  role: z.string().nullish(),
-  fields: z.record(z.unknown()).nullish(),
+  fullNameEn: z.string().trim().min(1),
+  role: z.string().catch(""),
+  fields: z.record(z.unknown()).catch({}),
 });
-const ModelOutputSchema = z.object({ rows: z.array(ModelRowSchema) });
 
-export type ModelRosterRow = z.infer<typeof ModelRowSchema>;
+export interface ModelRosterRow {
+  fullNameEn: string;
+  role?: string | null;
+  fields?: Record<string, unknown> | null;
+}
 
-/** Reads the model reply. Throws ModelOutputError when it is not the JSON we asked for. */
-export function parseModelRoster(raw: string): ModelRosterRow[] {
+/**
+ * Reads the model reply. Throws ModelOutputError when it is not the JSON we
+ * asked for. Rows are checked one at a time: a row with no usable name is
+ * dropped and counted, and the other rows are kept.
+ */
+export function parseModelRoster(raw: string): { rows: ModelRosterRow[]; dropped: number } {
   const match = raw.match(/\{[\s\S]*\}/);
   if (!match) throw new ModelOutputError("The model did not return JSON.", raw.length);
   let json: unknown;
@@ -76,7 +86,14 @@ export function parseModelRoster(raw: string): ModelRosterRow[] {
   if (!parsed.success) {
     throw new ModelOutputError("The model JSON did not have a rows list.", raw.length);
   }
-  return parsed.data.rows;
+  const rows: ModelRosterRow[] = [];
+  let dropped = 0;
+  for (const candidate of parsed.data.rows) {
+    const row = ModelRowSchema.safeParse(candidate);
+    if (row.success) rows.push(row.data);
+    else dropped += 1;
+  }
+  return { rows, dropped };
 }
 
 function capped(value: string): string {
@@ -117,19 +134,44 @@ export function buildDraftRows(
   cleanedText: string,
   eventFields: string[]
 ): RosterDraftRow[] {
-  const rows: RosterDraftRow[] = [];
-  for (const modelRow of modelRows) {
-    if (rows.length >= MAX_ROSTER_ROWS) break;
-    if (!modelRow.fullNameEn.trim()) continue;
-    const check = checkNameAgainstTranscript(modelRow.fullNameEn, transcript, cleanedText);
-    const row: RosterDraftRow = {
-      fullNameEn: check.name,
+  const kept = modelRows
+    .filter((modelRow) => modelRow.fullNameEn.trim())
+    .slice(0, MAX_ROSTER_ROWS)
+    .map((modelRow) => ({
+      name: modelRow.fullNameEn,
       role: capped(modelRow.role ?? ""),
       fields: cleanFields(modelRow.fields, eventFields),
+    }));
+  const checks = checkRosterNames(
+    kept.map((row) => row.name),
+    transcript,
+    cleanedText,
+    {
+      claimedTexts: kept.flatMap((row) => [row.role, ...Object.values(row.fields)]),
+      extraStopWords: eventFields,
+    }
+  );
+  const transcriptHasLatin = /\p{Script=Latin}/u.test(transcript);
+
+  const rows: RosterDraftRow[] = [];
+  kept.forEach((keptRow, index) => {
+    const check = checks[index];
+    const row: RosterDraftRow = {
+      fullNameEn: check.name,
+      role: keptRow.role,
+      fields: keptRow.fields,
       needsReview: check.needsReview,
       reviewReasons: [...check.reasons],
     };
-    if (!isLatinScript(check.name)) {
+    if (isLatinScript(check.name) && !transcriptHasLatin) {
+      // The transcript has no English letters, so this spelling is the
+      // model's own. It is not shown: no model picks the English spelling.
+      row.fullNameEn = "";
+      row.needsReview = true;
+      row.reviewReasons = [
+        "The model wrote this name in English letters, but the transcript is in native script. Type the name from the transcript.",
+      ];
+    } else if (!isLatinScript(check.name)) {
       // No model is allowed to pick the English spelling of a name on its own.
       row.fullNameNative = check.name;
       row.fullNameEn = "";
@@ -139,7 +181,7 @@ export function buildDraftRows(
       );
     }
     rows.push(row);
-  }
+  });
   return rows;
 }
 
@@ -176,8 +218,8 @@ export async function buildRosterDraft(
 
   // In the live run the model now and then gave a reply that was not usable
   // JSON for a clip it handled fine a minute later, so it gets a second try.
-  let modelRows: ModelRosterRow[] | null = null;
-  for (let attempt = 1; modelRows === null; attempt++) {
+  let model: ReturnType<typeof parseModelRoster> | null = null;
+  for (let attempt = 1; model === null; attempt++) {
     const raw = await deps.chat({
       messages: [
         { role: "system", content: systemPrompt(eventFields) },
@@ -187,14 +229,25 @@ export async function buildRosterDraft(
       maxTokens: 4096,
     });
     try {
-      modelRows = parseModelRoster(raw);
+      model = parseModelRoster(raw);
     } catch (error) {
       if (attempt >= MODEL_ATTEMPTS) throw error;
+      // Kind of failure and reply length only. The reply itself is not logged.
+      console.warn(
+        "dictate-roster: model reply unusable, asking again:",
+        error instanceof Error ? error.message : "unknown",
+        "reply length",
+        raw.length
+      );
     }
+  }
+  if (model.dropped > 0) {
+    console.warn("dictate-roster: dropped model rows without a usable name:", model.dropped);
   }
 
   return {
-    rows: buildDraftRows(modelRows, dictated.transcript, dictated.text, eventFields),
+    rows: buildDraftRows(model.rows, dictated.transcript, dictated.text, eventFields),
+    droppedRows: model.dropped,
     transcript: dictated.transcript,
     cleanedText: dictated.text,
   };
