@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { POST as postRead } from "@/app/api/agnipariksha/read/route";
 import { createJudgeToken } from "@/lib/agnipariksha/judge-link";
-import { letterFields } from "@/lib/agnipariksha/read";
+import { letterFields, letterLabel } from "@/lib/agnipariksha/read";
 import { resetRateLimits } from "@/lib/intake/guards";
 import { ITEM, ITEM_2, VOLUNTEER, json, mockDb, type FetchFn } from "./agnipariksha-helpers";
 
@@ -103,4 +103,9 @@ describe("POST /api/agnipariksha/read", () => {
     expect((await upload()).status).toBe(429);
     expect(fetchMock).not.toHaveBeenCalled();
   });
+});
+
+it("prints letter labels in plain words", () => {
+  expect(letterLabel("own_name")).toBe("Own name");
+  expect(letterLabel("parent_name_2")).toBe("Parent name 2");
 });
