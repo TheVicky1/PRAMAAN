@@ -97,3 +97,13 @@ CREATE INDEX IF NOT EXISTS idx_agnipariksha_items_volunteer ON agnipariksha_item
 CREATE UNIQUE INDEX IF NOT EXISTS uq_agnipariksha_results_item_step ON agnipariksha_results (item_id, step);
 DROP INDEX IF EXISTS idx_agnipariksha_results_item_step;
 CREATE INDEX IF NOT EXISTS idx_pronunciation_fixes_lookup ON pronunciation_fixes (lower(original_name), language_code);
+
+-- Naam Yatra answers. Counts only: the name and its spellings are never stored.
+CREATE TABLE IF NOT EXISTS yatra_answers (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  spellings integer NOT NULL CHECK (spellings BETWEEN 1 AND 7),
+  own_spellings integer NOT NULL CHECK (own_spellings BETWEEN 1 AND spellings),
+  changed_at text[] NOT NULL DEFAULT '{}',
+  broke_at text,
+  created_at timestamptz NOT NULL DEFAULT now()
+);

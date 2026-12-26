@@ -41,6 +41,7 @@ export async function synthesizeSpeech(params: {
   text: string;
   languageCode: LanguageCode;
   speaker?: string;
+  model?: string;
 }): Promise<SynthesizeSpeechResult> {
   const ttsLang = resolveSarvamLanguageCode(params.languageCode, "tts");
   const trimmed = params.text.trim();
@@ -56,7 +57,7 @@ export async function synthesizeSpeech(params: {
     body: JSON.stringify({
       text: safeText,
       language_code: ttsLang,
-      model: "bulbul:v4-flash",
+      model: params.model ?? "bulbul:v4-flash",
       speaker: params.speaker ?? BULBUL_DEFAULT_SPEAKERS[params.languageCode],
     }),
   });
