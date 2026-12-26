@@ -3,7 +3,8 @@
 - Issue: [#14](https://github.com/TheVicky1/PRAMAAN/issues/14)
 - PR: #44
 - Assignee: Abhinav Singh (`@OfficialAbhinavSingh`)
-- Status: built on `feat/dictate-roster-voice-clone`. Run live on 26 Dec 2026 against the real Sarvam API and a local PostgreSQL (see section 4).
+- Status: built on `feat/dictate-roster-voice-clone`. Run live on 26 Dec 2026 against the real Sarvam API and a local PostgreSQL (see section 4). The changes from the second review (27 Dec) are covered by mocked tests only; the live run was not repeated.
+- Not finished here: playing the cloned voice on the verify page. It needs the verify audio route proposed on #12, so that part of #14 stays open.
 - Depends on: PR [#41](https://github.com/TheVicky1/PRAMAAN/pull/41) (`fix/sarvam-wrappers`). This branch is rebased on it and needs its `sarvamFetchJson` change for empty response bodies. Merge #41 first.
 
 ## 1. What Was Solved
@@ -28,8 +29,10 @@ Two backend routes and the Sarvam wrappers they need. There is no UI in this cha
 | `src/app/api/dictate-roster/route.ts` | Thin handler: session, rate limit, input checks, event ownership, error mapping. |
 | `src/app/api/voice-clone/route.ts` | Thin handler: consent, input checks, rate limit, error mapping. |
 | `src/lib/intake/guards.ts` | Shared upload and rate limit guards. Same file as on the other intake branches, byte for byte. |
+| `tests/intake-guards.test.ts` | Shared tests for the guards (8 tests). Same file as on the other intake branches. |
+| `.env.example` | Adds the optional `PRAMAAN_PROXY_HOPS` (how many proxies append to `x-forwarded-for`). Same block as on the other intake branches. |
 | `src/lib/intake/content-length.ts` | `contentLengthProblem`: the size check that runs before the body is read. |
-| `tests/issue-14-*.test.ts` | 50 tests: wrappers, name check, both routes. |
+| `tests/issue-14-*.test.ts` | 72 tests: wrappers (13), name check and roster building (24), both routes (35). |
 
 Both new wrappers are imported by path. `src/lib/sarvam/index.ts` and the existing wrappers are unchanged.
 
@@ -42,10 +45,10 @@ Steps:
 1. `getAuthenticatedOrganiser()`. No session gives 401.
 2. Rate limit: 10 calls per minute per organiser.
 3. `Content-Length` check (411 when missing or not a number, 413 when too large), then the form is read.
-4. Input checks, then `SELECT organiser_id, theme_config FROM events WHERE id = $1`. Missing event gives 404. Another organiser's event gives 403.
+4. Input checks, then `SELECT organiser_id, theme_config FROM events WHERE id = $1`. Missing event gives 404. Another organiser's event also gives 404 with the same body, as `cards/[cardId]` does, so event ids cannot be probed.
 5. `dictateClip` returns the raw `transcript` and the cleaned `text`.
 6. `chatComplete` (105B, temperature 0) gets the cleaned text and is told to return `{"rows":[{"fullNameEn","role","fields"}]}` and to copy names letter for letter. The event's template fields are the only keys it may use in `fields`.
-7. The name check runs on every row.
+7. Rows are read one at a time. A row with no usable name is dropped and counted in `droppedRows`; the other rows are kept. Then the name check runs on all rows together.
 8. The model's output is cut down: `fields` keeps only keys from the event's field list (case ignored, stored under the event's spelling), each value and `role` is capped at 200 characters, and at most 100 rows are returned.
 
 Response 200:
@@ -61,6 +64,7 @@ Response 200:
       "reviewReasons": ["The cleaned text changed \"Dnyaneshwar Patil\" to \"Gyaneshwar Patil\". Kept the raw spelling \"Dnyaneshwar Patil\"."]
     }
   ],
+  "droppedRows": 0,
   "transcript": "raw speech recognition text",
   "cleanedText": "text after Dictate cleanup"
 }
@@ -68,15 +72,30 @@ Response 200:
 
 ### The name check
 
-The raw transcript is the reference, because Dictate never edits it. Case, Unicode form and whitespace are ignored when comparing.
+The raw transcript is the reference, because Dictate never edits it. Case, Unicode form and whitespace are ignored when comparing. A name is capped at 200 characters before it is checked. A match may not cross `, . ; :`, a danda or a line break in the transcript, so two people separated by a comma cannot be read as one name.
+
+For each name, in this order:
 
 - The name is in the raw transcript: kept, no flag.
 - Only the capitalisation differs and the raw word has capitals of its own (raw `DeSouza`, model `Desouza`): the raw casing is kept and the row is flagged. When the raw word is all lower case, as speech recognition often writes, the model's capitalisation is accepted without a flag.
-- The name is not in the raw transcript but is close to a run of raw words (each word at least 60 percent similar by edit distance): the raw spelling replaces it and the row gets `needsReview: true`. The reason says "The cleaned text changed ..." when the cleaned text holds the changed form, otherwise "The model changed ...".
-- The name is not traceable at all: kept as the model wrote it and flagged, so a person checks it.
-- The name is in a native script: it goes to `fullNameNative`, `fullNameEn` is left empty, and the row is flagged. No model picks the English spelling of a name on its own.
+- The same letters are split or merged differently (model `DeSouza`, raw `de souza`; model `Harpreetkaur`, raw `harpreet kaur`): the raw words are kept, all of them, and the row is flagged.
+- The name is close to a run of the same number of raw words (each word at least 60 percent similar by edit distance): the raw spelling replaces it and the row is flagged. The reason says "The cleaned text changed ..." when the cleaned text holds the changed form, otherwise "The model changed ...". Words of four letters or fewer are never swapped this way: `Rao` is not turned into `Ram`.
+- Nothing qualifies: the name stays exactly as the model wrote it and the row is flagged with "was not found in the raw transcript. Check it by hand." The reason never claims a change that was not made.
 
-The letters always come from the raw transcript. Capitalisation is taken from the model only for raw words that are all lower case (raw `dnyaneshwar` is shown as `Dnyaneshwar`). Apostrophes and hyphens inside a name are left as the model wrote them (`D'Souza`).
+Then all rows are looked at together:
+
+- A name made only of filler or role words (`Mentor`, `Add`) is flagged.
+- The word just before and just after each name in the transcript is checked, unless punctuation separates it from the name. If that word belongs to another row's name, or no row accounts for it (not in any name, role or field value), the row is flagged: `The transcript has "ahluwalia" next to this name. Check the name is complete.` This catches a shortened name (`Harpreet Kaur` for `harpreet kaur ahluwalia`) and a name split into two rows.
+- Words in `ROSTER_STOP_WORDS` (`and`, `from`, `add`, `mentors`, `judge`, `college` and so on, plus the event's field names) are ignored as neighbours. The list is one exported constant in `name-preservation.ts`. It is English with a few Hindi words.
+
+Script rules:
+
+- The name is in a native script: it goes to `fullNameNative`, `fullNameEn` is left empty, and the row is flagged.
+- The transcript has no English letters but the model returned a name in English letters: `fullNameEn` is emptied and the row is flagged, because that spelling is the model's own. No model picks the English spelling of a name.
+
+Apostrophes and hyphens inside a name are left as the model wrote them (`D'Souza`).
+
+A transcript with no punctuation makes neighbouring names flag each other, because nothing shows where one name ends. That is intended: the organiser should look at those rows.
 
 ### POST /api/voice-clone
 
@@ -85,22 +104,24 @@ Request: multipart with `sample` (max 5 MB; WAV, MP3, FLAC, OPUS or AAC), `cardI
 Steps:
 
 1. `Content-Length` check: 411 when missing or not a number, 413 when too large. Nothing is read from the body yet.
-2. Rate limit: 10 calls per 10 minutes per IP. The key is the route and the caller's address only. The card id is chosen by the caller, so it is not part of the key.
+2. Rate limit: 10 calls per 10 minutes per address. The key is the route and the address our proxy added to `x-forwarded-for` (the rightmost entry, or further left when `PRAMAAN_PROXY_HOPS` is set). The first entry can be typed by the caller and the card id is chosen by the caller, so neither is part of the key.
 3. The form is read. `consent` must be the literal string `"true"`. Anything else, or no field, gives 403 `CONSENT_REQUIRED`. This runs before the card id is validated, before the sample is looked at, and before any database or Sarvam call. A test asserts that `fetch` and `dbQuery` are never called on this path.
 4. `cardId` check, then sample checks: present, size, type.
-5. Read the card. Missing gives 404. `revoked` gives 409.
+5. Read the card. Missing gives 404. Only `valid` and `pending` cards may take a voice: `revoked` gives 409 `CARD_REVOKED`, `flagged` and `expired` give 409 `CARD_NOT_ELIGIBLE`.
 6. `createVoice` with name `pramaan-card-<cardId>` and the card's `language_code`.
 7. One statement stores the new id and returns the id it replaced:
 
 ```sql
 UPDATE cards c SET cloned_voice_id = $1
 FROM (SELECT id, cloned_voice_id AS previous FROM cards
-      WHERE id = $2 AND status <> 'revoked' FOR UPDATE) old
+      WHERE id = $2 AND status IN ('valid', 'pending') FOR UPDATE) old
 WHERE c.id = old.id
 RETURNING old.previous
 ```
 
 8. If a previous id comes back, that voice is deleted to free its slot. Because the row is locked, two overlapping requests for one card run this step one after the other, and the second one deletes the voice the first one stored. No voice is left behind.
+9. If the update matches no row, the new voice is deleted and the card is read again: 404 when it is gone, 409 when it is no longer `valid` or `pending`.
+10. If the update throws, the card is read again before anything is deleted. When it already points at the new voice (the reply was lost after the commit), the save counts as done. Otherwise, or when that read fails too, the new voice is deleted and the answer is 500 `SAVE_FAILED`.
 
 Response 201: `{ "cardId": "...", "voiceCloned": true }`. The voice id is not returned to the caller.
 
@@ -139,7 +160,7 @@ Dictate roster:
 | Bad `eventId` or `languageCode`, no audio | 400 |
 | Audio over 5 MB | 413 |
 | Audio type not allowed | 415 |
-| Event not found / not the organiser's | 404 / 403 |
+| Event not found, or not the organiser's | 404, same body for both |
 | Sarvam rejects the clip (400 or 413 from Dictate) | 400 `AUDIO_REJECTED`, message names the 30 second limit |
 | Empty transcript (silence or noise) | 422 `EMPTY_TRANSCRIPT`, the model is not called |
 | Model reply is not the JSON asked for | 502 `MODEL_OUTPUT_INVALID` |
@@ -159,11 +180,16 @@ Voice clone:
 | Bad `cardId`, no sample | 400 |
 | Sample over 5 MB | 413 |
 | Sample type not allowed (OGG and WebM included) | 415, message lists WAV, MP3, FLAC, OPUS, AAC and says WebM must be converted to WAV |
-| Card not found / revoked | 404 / 409 |
-| Sarvam 422 (sample too short or noisy) | 422 `SAMPLE_REJECTED` with Sarvam's message and failure reasons |
+| Card not found | 404 |
+| Card `revoked` / `flagged` or `expired` | 409 `CARD_REVOKED` / 409 `CARD_NOT_ELIGIBLE` |
+| Sarvam 422 with code `VALIDATION_FAILED` (sample too short or noisy) | 422 `SAMPLE_REJECTED`: "The sample could not be used." plus Sarvam's `failure_reasons` only (at most 5, each capped at 200 characters). Sarvam's message and body are not passed on. |
+| Any other Sarvam 422, or one whose body cannot be read | 502 |
+| Sarvam key missing on the server | 503 `NOT_CONFIGURED` |
 | Sarvam 403 `TIER_LIMIT_REACHED` | 503 `VOICE_LIMIT_REACHED`, plain message |
 | Other Sarvam failure / timeout | 502 / 504 |
-| DB update throws, or the card was revoked in between | new voice is deleted, 500 `SAVE_FAILED` |
+| DB update throws and the card does not point at the new voice | new voice is deleted, 500 `SAVE_FAILED` |
+| DB update throws but the card already points at the new voice | 201, the voice is kept |
+| Card revoked, flagged, expired or deleted between the read and the update | new voice is deleted, 409 or 404 |
 | Two requests for one card at the same time | both succeed, the later voice stays on the card, the earlier one is deleted |
 
 Other points:
@@ -172,7 +198,8 @@ Other points:
 - `deleteVoice` is done on the API's 204 (no body) in one call, and treats 404 as done too.
 - The model is asked a second time when its first reply is not usable JSON. In the live run two of the first three requests failed this way and passed when sent again.
 - `name`, `full name` and `role` are never copied into `fields`, even when the event lists them, because a row has its own slots for them.
-- A Sarvam 422 with code `INVALID_REQUEST` means our request was wrong, not the sample, so it is returned as 502.
+- Only a Sarvam 422 with code `VALIDATION_FAILED` is about the sample. Any other 422 means our request was wrong, so it is returned as 502.
+- The first unusable model reply is logged with `console.warn` (failure kind and reply length only) before the second try. The number of dropped rows is logged the same way.
 - Audio, transcripts and names are never logged. Only an error class name, or a voice id when cleanup fails, goes to the log.
 
 Known limitations:
@@ -180,7 +207,11 @@ Known limitations:
 - A create call that times out after Sarvam saved the voice leaves a voice we cannot identify except by its `pramaan-card-<cardId>` name. We never learn its id, so it is not deleted and it uses one of the account's 50 slots. A cleanup job that lists voices with that name prefix and compares them with `cards.cloned_voice_id` would fix it.
 - Whoever saves a dictated roster must re-check `fields` against the event. This route returns a draft and trusts nothing from the model beyond the limits above, but the draft passes through the browser before it is saved, so the save route has to validate keys and lengths again.
 - The size check before the body is read relies on the declared `Content-Length`. The per-file 5 MB check after parsing still applies.
-- The voice clone rate limit is per IP. People on one venue network share an address, so 10 samples per 10 minutes is a shared budget there. The limiter is in memory, so it is also per server instance.
+- The limiter keys on the proxy-added address. The right `PRAMAAN_PROXY_HOPS` for Render is not yet checked on the deployed service, and too small a value only makes people share an allowance. People on one venue network share an address anyway, so 10 samples per 10 minutes is a shared budget there. The limiter is in memory, so it is also per server instance.
+- `languageCode: "auto"` for Dictate was not run live.
+- The roster route has no overall time cap. Dictate can take up to 30 s per try and the model up to 20 s per try, each with one retry, and the model may be asked twice, so the worst case is about 2 minutes.
+- Cloned-voice playback on the verify page is not wired here. It needs the verify audio route proposed on #12, so that part of #14 stays open.
+- The stop list for the neighbour check is English with a few Hindi words. In other languages a connecting word next to a name can add a "check the name is complete" reason. Native-script rows are flagged anyway.
 - Browser recordings are usually WebM, which the voices API does not list. The UI has to record or convert to WAV.
 - Values in `fields` are written by the model and are not checked against the transcript. In the live run the same Hindi clip gave the college once in Devanagari and once translated to English. Only names are protected. The organiser has to read the fields.
 - Speaking one short name with a cloned voice took about 4.2 s in the live run. The verify page should not make that call while the visitor waits: create the audio once and cache it, or fall back to Bulbul.
@@ -209,15 +240,16 @@ $ npm run typecheck
 
 $ npm test
  ✓ tests/pramaan-contracts.test.ts (4 tests)
- ✓ tests/issue-14-wrappers.test.ts (13 tests)
  ✓ tests/health.test.ts (3 tests)
- ✓ tests/issue-14-name-preservation.test.ts (16 tests)
+ ✓ tests/issue-14-wrappers.test.ts (13 tests)
  ✓ tests/issue-11-mcp.test.ts (5 tests)
+ ✓ tests/issue-14-name-preservation.test.ts (24 tests)
+ ✓ tests/intake-guards.test.ts (8 tests)
  ✓ tests/issue-10-auth-events-cards.test.ts (11 tests)
- ✓ tests/sarvam-wrappers.test.ts (17 tests)
- ✓ tests/issue-14-routes.test.ts (25 tests)
- Test Files  8 passed (8)
-      Tests  94 passed (94)
+ ✓ tests/sarvam-wrappers.test.ts (22 tests)
+ ✓ tests/issue-14-routes.test.ts (35 tests)
+ Test Files  9 passed (9)
+      Tests  125 passed (125)
 
 $ npm run build
  ✓ Compiled successfully
@@ -226,6 +258,8 @@ $ npm run build
 ```
 
 ### Live run, 26 Dec 2026
+
+This run was made before the second review. Three answers have changed since and were not re-run live: another organiser's event now gives 404 (403 below), the 422 text now starts "The sample could not be used." and leaves out Sarvam's own message, and a draft now carries `droppedRows`.
 
 Setup: `next dev` on port 3423, the real Sarvam API, a local throwaway PostgreSQL with the schema applied. Two organisers were made through `POST /api/auth/register`. Events and cards were inserted with SQL. Requests were sent with curl. All audio was synthetic speech made with Bulbul (`bulbul:v4-flash`); no real person's voice was used. 34 Sarvam calls were made in total. All test rows and all voices were deleted afterwards.
 
@@ -286,7 +320,7 @@ Refusals, all as expected:
 | Request | Result |
 | :--- | :--- |
 | No session cookie | 401 `Unauthorized` |
-| Another organiser's event | 403 |
+| Another organiser's event | 403 (404 since the second review) |
 | Unknown event id | 404 |
 | Chunked upload with no `Content-Length` | 411 |
 | JSON body | 415 |
@@ -335,4 +369,5 @@ Afterwards `GET /voices` returned `{"status":"success","data":{"voices":[],"tota
 - Two voice clone requests for one card at the same moment through the route. The swap SQL was run by hand with two overlapping sessions and behaved correctly, and the route was run twice in a row, but not in parallel.
 - 403 `TIER_LIMIT_REACHED` (it needs 50 saved voices) and the cleanup after a failed database update. Both are covered by mocked tests only.
 - The route's own delete of the replaced voice was confirmed by the voice being gone, not by seeing its 204.
+- Everything changed in the second review: the stricter name check, the new card state rules, the re-read after a failed update, and the rate-limit key. Mocked tests only.
 - Whether a cloned voice made from a synthetic sample tells us anything about quality with a real voice. Sound quality was not judged.
