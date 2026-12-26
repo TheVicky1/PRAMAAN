@@ -1,7 +1,7 @@
 # Issue #10: Organiser Auth, Event CRUD (Prompt-to-Template), Card Approval APIs & Safety Guardrails
 
 - **Issue:** [#10](https://github.com/TheVicky1/PRAMAAN/issues/10)
-- **PR:** [#30](https://github.com/TheVicky1/PRAMAAN/pull/30)
+- **PR:** [#30](https://github.com/TheVicky1/PRAMAAN/pull/30) (forensic hardening in [#35](https://github.com/TheVicky1/PRAMAAN/pull/35))
 - **Assignee:** Vicky Patel (`@TheVicky1`)
 - **Labels:** `priority:P0`, `area:backend`, `owner:Vicky`
 - **Status:** Completed & Merged (`main`)
@@ -28,7 +28,7 @@ PRAMAAN enforces a strict trust boundary: **participants never log in**, while *
 | `src/app/api/cards/route.ts` | `GET /api/cards` — authenticated card listing with optional `?eventId=` and `?status=` filters |
 | `src/app/api/cards/[cardId]/route.ts` | `PATCH /api/cards/[cardId]` — organiser-owned card `approve` / `revoke` / `flag` workflow |
 | `src/app/api/verify/[cardId]/route.ts` | `GET /api/verify/[cardId]` — public server-side QR verification returning `PublicVerifyResponse` |
-| `tests/issue-10-auth-events-cards.test.ts` | 10 unit tests covering gov-ID blocking, password/HMAC auth, ownership checks, and verification privacy |
+| `tests/issue-10-auth-events-cards.test.ts` | 11 unit tests covering gov-ID blocking, password/HMAC auth, ownership checks, malformed JSON/status validation, and verification privacy |
 | `docs/archive/CHECKLIST.md` | Checked off Issue #10 Phase 3 milestone |
 
 ---
@@ -61,6 +61,7 @@ PRAMAAN enforces a strict trust boundary: **participants never log in**, while *
 2. **Next.js 15 Route Export Constraint:** Removed `export` from helper `generateThemeFromPrompt` in `src/app/api/events/route.ts` after `next build` flagged non-HTTP exports in `route.ts`.
 3. **105B Theme Generation Fallback:** If `SARVAM_API_KEY` is unconfigured or `105B` returns invalid JSON/hex colors, falls back cleanly to `DEFAULT_THEME` (`#1d4ed8` / `#f59e0b` / `modern`).
 4. **UUID Validation:** All `[eventId]` and `[cardId]` endpoints validate UUID format via `isValidUuid()` and return `400` before querying PostgreSQL.
+5. **Malformed JSON & Filter Validation (PR #35):** `/api/auth/register`, `/api/auth/login`, `/api/events`, and `/api/cards/[cardId]` return `400 Invalid JSON body` on malformed JSON, and `GET /api/cards` validates `?status=` against the 5 allowed `CardStatus` values (`400` on invalid).
 
 ---
 
@@ -75,6 +76,6 @@ PRAMAAN enforces a strict trust boundary: **participants never log in**, while *
 ## 6. Verification & Proof
 - `npm run lint` — passed (0 errors)
 - `npm run typecheck` — passed (0 errors)
-- `npm test` — 4 test files, 25 tests passed (`tests/issue-10-auth-events-cards.test.ts`: 10/10 passed)
+- `npm test` — 5 test files, 31 tests passed (`tests/issue-10-auth-events-cards.test.ts`: 11/11 passed)
 - `npm run build` — production Next.js build succeeded across all 10 routes
 - GitHub Actions (`Node.js CI`, `CI Gate`, `Repo & Workflow Hygiene`, `Secret Scan (TruffleHog)`, `CodeQL (Actions)`, `Conventional PR Title`, `PR Size & Hygiene`) — all passed
