@@ -104,36 +104,22 @@ export function FaqFooter() {
 
       <footer className="overflow-hidden bg-night font-brand text-white">
         <div aria-hidden="true" className="h-10 bg-[url(/art/border.svg)] bg-repeat-x" />
-        <div className="relative">
-          <div className="relative z-10 px-5 pt-16 sm:px-10 lg:absolute lg:left-0 lg:top-0 lg:pt-[3.5vw]">
-            <h2 className="max-w-[10ch] font-display text-[clamp(2.4rem,12.4vw,5.5rem)] leading-[1.04] lg:text-[5.3vw]">
-              See you at the next one
-            </h2>
-            <p className="mt-4 max-w-[36ch] text-xl leading-normal text-white/85 lg:mt-[1vw] lg:text-[clamp(1rem,1.4vw,1.75rem)]">
-              Running an event? Describe the badge in one line, share the link
-              and let everyone say their own name.
-            </p>
-            <Link href="/app/organiser" className="hand-drawn mt-6 inline-block bg-signal px-7 py-3 text-lg font-semibold text-ink hover:bg-white focus-visible:outline-3 focus-visible:outline-offset-3 focus-visible:outline-signal">
-              Enter PRAMAAN
-            </Link>
-          </div>
-          <div className="relative left-1/2 -mt-2 w-[250vw] -translate-x-1/2 sm:-mt-16 sm:w-[165vw] lg:left-0 lg:mt-0 lg:w-full lg:translate-x-0 lg:pt-[19vw] xl:pt-[16vw]">
-            <SketchScene scene="night" sizes="(min-width: 1024px) 100vw, (min-width: 640px) 165vw, 250vw" />
-          </div>
-        </div>
-
-        <div className="relative bg-night-ground">
-        <div className="mx-auto max-w-6xl px-5 pb-10 pt-14 sm:px-8">
-          <div className="grid gap-12 lg:grid-cols-[1fr_1.7fr] lg:gap-16">
+        <div className="mx-auto max-w-6xl px-5 pt-16 sm:px-8 sm:pt-20">
+          <div className="grid gap-14 lg:grid-cols-[1.1fr_1fr] lg:gap-16">
             <div>
-              <p className="font-display text-4xl">PRAMAAN</p>
-              <p className="mt-3 max-w-[30ch] text-lg leading-relaxed text-white/80">
-                From <span lang="hi" className="font-display">प्रमाण</span>, the
-                word for proof. Badges that get Indian names right.
+              <h2 className="max-w-[10ch] font-display text-[clamp(2.4rem,12.4vw,5rem)] leading-[1.04] lg:text-[clamp(3.5rem,5.5vw,5rem)]">
+                See you at the next one
+              </h2>
+              <p className="mt-5 max-w-[36ch] text-xl leading-normal text-white/85">
+                Running an event? Describe the badge in one line, share the link
+                and let everyone say their own name.
               </p>
+              <Link href="/app/organiser" className="hand-drawn mt-7 inline-block bg-signal px-7 py-3 text-lg font-semibold text-ink hover:bg-white focus-visible:outline-3 focus-visible:outline-offset-3 focus-visible:outline-signal">
+                Enter PRAMAAN
+              </Link>
             </div>
 
-            <nav aria-label="Footer" className="grid grid-cols-2 gap-x-6 gap-y-10 sm:grid-cols-3">
+            <nav aria-label="Footer" className="grid grid-cols-2 gap-x-6 gap-y-10 sm:grid-cols-3 lg:pt-3">
               {FOOTER_GROUPS.map((group) => (
                 <div key={group.title}>
                   <h3 className="font-semibold">{group.title}</h3>
@@ -154,11 +140,21 @@ export function FaqFooter() {
             </nav>
           </div>
 
-          <p className="mt-16 border-t border-white/20 pt-6 text-white/75">
-            Built for the Sarvam AI Year-End Hackathon, December 2026. Open
-            source under the MIT License.
-          </p>
+          <div className="mt-16 flex flex-col gap-x-16 gap-y-3 border-t border-white/20 pt-6 text-white/75 lg:flex-row lg:justify-between">
+            <p>
+              PRAMAAN comes from <span lang="hi" className="font-display">प्रमाण</span>,
+              the word for proof.
+            </p>
+            <p>
+              Built for the Sarvam AI Year-End Hackathon, December 2026. Open
+              source under the MIT License.
+            </p>
+          </div>
         </div>
+
+        {/* The drawing closes the page. Phones see the stage close up. */}
+        <div className="relative left-1/2 mt-8 w-[230vw] -translate-x-1/2 sm:w-[150vw] lg:left-0 lg:mt-4 lg:w-full lg:translate-x-0">
+          <SketchScene scene="closing" sizes="(min-width: 1024px) 100vw, (min-width: 640px) 150vw, 230vw" />
         </div>
       </footer>
     </>

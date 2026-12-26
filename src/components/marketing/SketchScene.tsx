@@ -38,22 +38,25 @@ function createProgram(gl: WebGLRenderingContext) {
 const SCENES = {
   day: {
     art: "/art/campus-day.webp",
+    depth: "/art/campus-depth.webp",
+    height: 1152,
     alt: "Engraved drawing of a hackathon registration counter on a modern Indian university campus, with lanyards, name badges, a microphone and a laptop under a lit event truss, between a glass classroom wing, a brick auditorium, a computing tower and a bicycle under a tree",
   },
-  night: {
-    art: "/art/campus-night.webp",
-    alt: "The same campus at night, with its windows, walkway lights and screens lit",
+  closing: {
+    art: "/art/campus-closing.webp",
+    depth: "/art/campus-closing-depth.webp",
+    height: 1037,
+    alt: "Engraved drawing of the campus on the last night of the hackathon: an open-air stage with a screen reading फिर मिलेंगे, see you again, empty chairs with lanyards left on them, a chai kiosk, string lights and laptops on concrete steps",
   },
 } as const;
 const WIDTH = 2880;
-const HEIGHT = 1152;
 
 /**
  * An engraved drawing given real depth with a depth map. It turns slightly with the
  * pointer and with scrolling. Without WebGL, or with reduced motion, the still image shows.
  */
 export function SketchScene({ scene, sizes }: { scene: keyof typeof SCENES; sizes: string }) {
-  const { art, alt } = SCENES[scene];
+  const { art, depth: depthMap, height, alt } = SCENES[scene];
   const frameRef = useRef<HTMLDivElement>(null);
   const imageRef = useRef<HTMLImageElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -69,7 +72,7 @@ export function SketchScene({ scene, sizes }: { scene: keyof typeof SCENES; size
     let raf = 0;
     let visible = false;
     let ready = false;
-    let lamps = scene === "night" ? 0 : 1;
+    let lamps = scene === "closing" ? 0 : 1;
     let view = { x: 0, y: 0 };
     const pointer = { x: 0, y: 0 };
     const listeners = new AbortController();
@@ -99,7 +102,7 @@ export function SketchScene({ scene, sizes }: { scene: keyof typeof SCENES; size
 
     const start = async () => {
       const depth = new window.Image();
-      depth.src = "/art/campus-depth.webp";
+      depth.src = depthMap;
       await Promise.all([image.decode(), depth.decode()]);
       if (disposed) return;
       const program = createProgram(gl);
@@ -164,16 +167,16 @@ export function SketchScene({ scene, sizes }: { scene: keyof typeof SCENES; size
       observer.disconnect();
       listeners.abort();
     };
-  }, [scene]);
+  }, [scene, depthMap]);
 
   return (
-    <div ref={frameRef} style={{ aspectRatio: `${WIDTH} / ${HEIGHT}` }} className={`relative w-full ${scene === "day" ? "sketch-draw" : ""}`}>
+    <div ref={frameRef} style={{ aspectRatio: `${WIDTH} / ${height}` }} className={`relative w-full ${scene === "day" ? "sketch-draw" : ""}`}>
       <Image
         ref={imageRef}
         src={art}
         alt={alt}
         width={WIDTH}
-        height={HEIGHT}
+        height={height}
         sizes={sizes}
         quality={90}
         priority={scene === "day"}
