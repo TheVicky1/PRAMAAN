@@ -1,24 +1,53 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import {
+  MAX_RATE_LIMIT_KEYS,
   MAX_UPLOAD_BYTES,
   checkRateLimit,
   clientIp,
   hasAllowedType,
   isTooLarge,
+  rateLimitKeyCount,
   resetRateLimits,
 } from "@/lib/intake/guards";
 
 describe("intake guards", () => {
   beforeEach(() => resetRateLimits());
 
-  it("reads the first x-forwarded-for address, else unknown", () => {
-    const withHeader = new Request("http://localhost/x", {
-      headers: { "x-forwarded-for": " 203.0.113.7 , 10.0.0.1" },
+  it("keys on the proxy-added address, not one the client can type", () => {
+    const spoofed = new Request("http://localhost/x", {
+      headers: { "x-forwarded-for": "1.1.1.1, 9.9.9.9 , 203.0.113.7" },
     });
-    expect(clientIp(withHeader)).toBe("203.0.113.7");
+    expect(clientIp(spoofed)).toBe("203.0.113.7");
+    const single = new Request("http://localhost/x", { headers: { "x-forwarded-for": " 198.51.100.4 " } });
+    expect(clientIp(single)).toBe("198.51.100.4");
     expect(clientIp(new Request("http://localhost/x"))).toBe("unknown");
-    const empty = new Request("http://localhost/x", { headers: { "x-forwarded-for": " " } });
+    const empty = new Request("http://localhost/x", { headers: { "x-forwarded-for": " , " } });
     expect(clientIp(empty)).toBe("unknown");
+  });
+
+  it("PRAMAAN_PROXY_HOPS picks an entry further from the right", () => {
+    const req = new Request("http://localhost/x", {
+      headers: { "x-forwarded-for": "6.6.6.6, 203.0.113.7, 10.0.0.1" },
+    });
+    process.env.PRAMAAN_PROXY_HOPS = "2";
+    try {
+      expect(clientIp(req)).toBe("203.0.113.7");
+      process.env.PRAMAAN_PROXY_HOPS = "9";
+      expect(clientIp(req)).toBe("6.6.6.6");
+      process.env.PRAMAAN_PROXY_HOPS = "abc";
+      expect(clientIp(req)).toBe("10.0.0.1");
+    } finally {
+      delete process.env.PRAMAAN_PROXY_HOPS;
+    }
+  });
+
+  it("forgets expired keys and never tracks more than the cap", () => {
+    for (let i = 0; i < 50; i++) checkRateLimit(`old-${i}`, 1, 1_000, 0);
+    expect(rateLimitKeyCount()).toBe(50);
+    checkRateLimit("fresh", 1, 1_000, 60_000);
+    expect(rateLimitKeyCount()).toBe(1);
+    for (let i = 0; i < MAX_RATE_LIMIT_KEYS + 500; i++) checkRateLimit(`k-${i}`, 1, 600_000, 70_000);
+    expect(rateLimitKeyCount()).toBeLessThanOrEqual(MAX_RATE_LIMIT_KEYS);
   });
 
   it("allows up to the limit, then blocks with a retry time", () => {
