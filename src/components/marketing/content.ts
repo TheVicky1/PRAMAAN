@@ -149,3 +149,34 @@ export const ROUTES = {
   demo: "/participate/demo",
   scoreboard: "/agnipariksha",
 } as const;
+
+// Wording for the Agnipariksha teaser. The stats route is not built yet, so
+// these accept missing, null or non-numeric values and never print "null%"
+// or a made-up zero.
+export const NO_DATA_YET = "Not enough data yet";
+
+function count(value: unknown): number | null {
+  return typeof value === "number" && Number.isFinite(value) && value >= 0 ? value : null;
+}
+
+/** Gap Number sentence, or the no-data line when no "Say" output was rejected yet. */
+export function gapNumberLine(percent: unknown): string {
+  const value = count(percent);
+  if (value === null) return `Gap number: ${NO_DATA_YET.toLowerCase()}.`;
+  const shown = Math.round(Math.min(value, 100) * 10) / 10;
+  return `Gap number: ${shown}% of the pronunciations the owner rejected had passed the automatic check.`;
+}
+
+/**
+ * Score line for one test. Counts against the names the owner has judged
+ * (`ownerJudged`) when the route sends it, else against `total`.
+ */
+export function stepScoreLine(
+  row: { total?: unknown; ownerPassed?: unknown; ownerJudged?: unknown } | null | undefined
+): string {
+  if (!row) return NO_DATA_YET;
+  const passed = count(row.ownerPassed);
+  const judged = count(row.ownerJudged) ?? count(row.total);
+  if (passed === null || judged === null || judged === 0) return NO_DATA_YET;
+  return `${Math.min(passed, judged)} of ${judged} accepted by the owner`;
+}

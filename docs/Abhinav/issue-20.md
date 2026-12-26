@@ -60,14 +60,14 @@ Design references looked at: recent.design "Graphic Ticket Rolls" and "Woven Mic
 - Native spellings of the ten sample names in `content.ts` were written by me and need a check by a native reader of each language.
 - `/app/organiser`, `/participate/demo` and `/agnipariksha` do not exist yet, so the CTAs lead to a 404 until #16, #17 and #23 land. `/participate/demo` also needs the demo event described in the #20 comments.
 - `AgniTeaser` is not yet given stats; no stats route exists (#23).
-- The per-test line in the teaser ("N of M accepted by the owner") depends on how #23 defines `total` for a step. If `total` counts items the owner has not judged yet, the wording needs to change.
+- The teaser is ready for the stats format agreed on #23. A `gapNumberPercent` of null (nobody has rejected a name yet) shows "Not enough data yet", not "null%" or 0%. The per-test line counts against `ownerJudged` when the route sends it and falls back to `total`. `ownerJudged` and the nullable gap number are not in `src/types/pramaan.ts` yet; the teaser reads them defensively until #23 adds them.
 - `desktop-engine-all-off.jpeg` is from before the review fixes. The all-off card header is darker now and the card reads "Nothing captured. Name typed by hand." It still needs retaking.
 
 ## Verification & Proof
 ```
 npm run lint       eslint . (no findings)
 npm run typecheck  tsc --noEmit (no errors)
-npm test           Test Files 6 passed (6), Tests 42 passed (42)
+npm test           Test Files 6 passed (6), Tests 43 passed (43)
 npm run build      ○ /  11.7 kB  115 kB, prerendered as static content
 ```
 `tests/issue-20-landing-content.test.ts` checks the content: 11 products split 6 and 5, a removal line for each, one sample holder per supported language, native names not in Latin script, six steps, CTA routes, the raw text for each Saaras and Document AI combination, the badge description at each step, and that the error boundary renders nothing after a failure.

@@ -102,4 +102,34 @@ describe("3D scene error boundary", () => {
     boundary.componentDidCatch();
     expect(calls).toBe(1);
   });
+
+  it("teaser wording never prints null, NaN or a made-up zero", async () => {
+    const { gapNumberLine, stepScoreLine, NO_DATA_YET } = await import(
+      "@/components/marketing/content"
+    );
+    expect(gapNumberLine(42)).toBe(
+      "Gap number: 42% of the pronunciations the owner rejected had passed the automatic check."
+    );
+    expect(gapNumberLine(0)).toContain("0%");
+    expect(gapNumberLine(33.333)).toContain("33.3%");
+    for (const bad of [null, undefined, NaN, "12", -1]) {
+      expect(gapNumberLine(bad)).toBe("Gap number: not enough data yet.");
+    }
+    expect(stepScoreLine({ total: 10, ownerPassed: 7 })).toBe("7 of 10 accepted by the owner");
+    // Names nobody has judged yet do not count against the model.
+    expect(stepScoreLine({ total: 10, ownerPassed: 3, ownerJudged: 4 })).toBe(
+      "3 of 4 accepted by the owner"
+    );
+    for (const row of [
+      undefined,
+      null,
+      {},
+      { total: 0, ownerPassed: 0 },
+      { total: 10, ownerPassed: 0, ownerJudged: 0 },
+      { total: 5, ownerPassed: null },
+      { total: null, ownerPassed: 2 },
+    ]) {
+      expect(stepScoreLine(row)).toBe(NO_DATA_YET);
+    }
+  });
 });
