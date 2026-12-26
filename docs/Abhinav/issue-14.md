@@ -1,7 +1,7 @@
 # Issue #14: Dictate bulk roster and Content Studio voice cloning
 
 - Issue: [#14](https://github.com/TheVicky1/PRAMAAN/issues/14)
-- PR: #TBD
+- PR: #44
 - Assignee: Abhinav Singh (`@OfficialAbhinavSingh`)
 - Status: built on `feat/dictate-roster-voice-clone`. Run live on 26 Dec 2026 against the real Sarvam API and a local PostgreSQL (see section 4).
 - Depends on: PR [#41](https://github.com/TheVicky1/PRAMAAN/pull/41) (`fix/sarvam-wrappers`). This branch is rebased on it and needs its `sarvamFetchJson` change for empty response bodies. Merge #41 first.
