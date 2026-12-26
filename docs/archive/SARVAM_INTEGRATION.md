@@ -31,7 +31,7 @@
 | 8 | **Token Factory** | Open model via `/v2/chat/completions` | `/api/doc-intake` (Abhinav, `#13`) | Independent second opinion; disagreements with `105B` flag card for organiser | Verify open models on key |
 | 9 | **Dictate** | `/v2/dictate` | `/api/dictate-roster` (Abhinav, `#14`) | Organiser speaks a full roster ("add 12 mentors: ...") into a structured review list | Verify Indian names survive cleanup |
 | 10 | **Voice Agents** | Web widget + status tool | `/api/voice-agent/status` (Mahak, `#19`) | Event help desk answering card approval & badge pickup questions | Tool call to status lookup |
-| 11 | **Cowork** | MCP server connector | `/api/mcp` (Vicky, `#11`) | Organiser lists & approves pending cards via Cowork chat | Verify Cowork account access |
+| 11 | **Cowork** | MCP server connector | `src/lib/mcp/server.ts` & `src/app/api/mcp/route.ts` (Vicky, `#11` — implemented) | Organiser lists & approves pending cards via Cowork chat | Verify Cowork account access |
 
 ---
 

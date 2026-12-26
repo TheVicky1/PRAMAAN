@@ -1,9 +1,10 @@
 # Issue #11: Cowork MCP Server Connector (`/api/mcp`) & Production Render Deployment
 
 - **Issue:** [#11](https://github.com/TheVicky1/PRAMAAN/issues/11)
+- **PR:** [#33](https://github.com/TheVicky1/PRAMAAN/pull/33)
 - **Assignee:** Vicky Patel (`@TheVicky1`)
 - **Labels:** `priority:P1`, `area:infra`, `area:backend`, `owner:Vicky`
-- **Status:** Completed
+- **Status:** Completed & Merged (`main`)
 
 ---
 
