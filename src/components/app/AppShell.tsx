@@ -10,7 +10,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   const pathname = usePathname();
 
   return (
-    <div className="flex min-h-dvh flex-col bg-mist font-brand text-ink">
+    <div className="flex min-h-dvh flex-col bg-paper font-brand text-ink">
       <a
         href="#app-content"
         className="sr-only z-10 rounded-md bg-ink px-4 py-2 text-white focus:not-sr-only focus:fixed focus:left-4 focus:top-4"
@@ -18,18 +18,18 @@ export function AppShell({ children }: { children: ReactNode }) {
         Skip to content
       </a>
 
-      <header className="border-b border-line bg-white">
-        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-x-10 px-5 sm:px-8 md:flex-nowrap md:justify-start">
+      <header className="bg-signal">
+        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-x-4 px-5 md:gap-x-10 sm:px-8 md:flex-nowrap md:justify-start">
           <Link
             href="/app"
-            className="rounded-sm py-4 font-display text-2xl focus-visible:outline-3 focus-visible:outline-cobalt"
+            className="rounded-sm py-4 font-display text-2xl focus-visible:outline-3 focus-visible:outline-ink"
           >
             PRAMAAN
           </Link>
 
           <nav
             aria-label="Platform"
-            className="order-last -mx-1 flex w-full gap-2 text-[0.9375rem] min-[360px]:gap-5 md:order-none md:text-base md:mx-0 md:w-auto md:gap-7"
+            className="order-last -mx-1 flex w-full gap-2 text-[0.9375rem] min-[360px]:gap-5 md:order-none md:mx-0 md:w-auto md:gap-7"
           >
             {PLATFORM_LINKS.map((link) => {
               const isCurrent =
@@ -39,7 +39,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                   key={link.href}
                   href={link.href}
                   aria-current={isCurrent ? "page" : undefined}
-                  className="whitespace-nowrap border-b-3 border-transparent px-1 pb-3 pt-1 font-medium text-ink-soft hover:text-ink focus-visible:outline-3 focus-visible:-outline-offset-3 focus-visible:outline-cobalt aria-[current=page]:border-signal-deep aria-[current=page]:text-ink md:pb-4 md:pt-5"
+                  className="whitespace-nowrap border-b-5 border-transparent px-1 pb-2 pt-1 font-medium hover:border-geru focus-visible:outline-3 focus-visible:-outline-offset-3 focus-visible:outline-ink aria-[current=page]:border-ink aria-[current=page]:font-semibold md:pb-3 md:pt-5 md:text-lg"
                 >
                   {link.label}
                 </Link>
@@ -49,11 +49,12 @@ export function AppShell({ children }: { children: ReactNode }) {
 
           <Link
             href="/"
-            className="rounded-sm py-1 text-ink-soft underline-offset-4 hover:text-ink hover:underline focus-visible:outline-3 focus-visible:outline-cobalt md:ml-auto"
+            className="hand-drawn whitespace-nowrap bg-white px-3.5 py-1 font-semibold hover:bg-cream focus-visible:outline-3 focus-visible:outline-offset-3 focus-visible:outline-ink md:ml-auto"
           >
             Back to website
           </Link>
         </div>
+        <div aria-hidden="true" className="h-7 bg-[url(/art/border.svg)] bg-[length:33.6px_28px] bg-repeat-x" />
       </header>
 
       <main id="app-content" className="mx-auto w-full max-w-6xl grow px-5 py-10 sm:px-8 sm:py-14">
