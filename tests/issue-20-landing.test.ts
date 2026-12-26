@@ -6,7 +6,7 @@ import { LanguageShowcase } from "@/components/marketing/LanguageShowcase";
 import { SafetySection } from "@/components/marketing/SafetySection";
 import { SarvamSection } from "@/components/marketing/SarvamSection";
 import { SharePost } from "@/components/marketing/SharePost";
-import { SARVAM_TOOLS } from "@/components/marketing/sarvam-tools";
+import { LOST_CHECKS, SARVAM_TOOLS } from "@/components/marketing/sarvam-tools";
 
 const html = (component: () => React.ReactNode) => renderToStaticMarkup(createElement(component));
 
@@ -27,6 +27,19 @@ describe("Issue #20 landing page", () => {
     expect(section).not.toContain("ऐश्वर्या");
   });
 
+  it("does not tick a check that needs the missing tool", () => {
+    const lost = (id: string) => {
+      const part = SARVAM_TOOLS.find((tool) => tool.id === id)?.part;
+      return part ? LOST_CHECKS[part] : [];
+    };
+    expect(lost("105b")).toEqual(["letter", "match", "voice"]);
+    expect(lost("saaras")).toEqual(["match"]);
+    expect(lost("document-ai")).toEqual(["letter", "match"]);
+    expect(lost("prism")).toEqual(["match"]);
+    expect(lost("bulbul")).toEqual(["voice"]);
+    expect(lost("mayura")).toEqual([]);
+  });
+
   it("says that Voice Agents is not finished", () => {
     expect(SARVAM_TOOLS.find((tool) => tool.id === "voice-agents")?.does).toContain("still building");
   });
@@ -38,7 +51,7 @@ describe("Issue #20 landing page", () => {
   });
 
   it("says how long Sarvam keeps an uploaded letter", () => {
-    expect(html(SafetySection)).toContain("keeps its job data for 8 days");
+    expect(html(SafetySection)).toContain("may keep a copy for up to 8 days");
   });
 
   it("puts the Sarvam section on the page", () => {

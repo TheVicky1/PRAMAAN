@@ -19,7 +19,8 @@ A second PR then added:
 - `SarvamSection.tsx` and `sarvam-tools.ts`: the 11 Sarvam products. Pick one to take it away, and the sample badge shows what is lost. Wording is in `sarvam-tools.ts`. Voice Agents is marked as still being built, because #19 is open.
 - A "Sarvam" link in the navigation.
 - An "Issued by" line on every sample badge and on the share picture.
-- Safety wording that says Sarvam keeps its job data for 8 days.
+- Safety wording that says Sarvam may keep a copy of the letter for up to 8 days, and that a note is saved for the organiser when something does not match.
+- `LOST_CHECKS` in `sarvam-tools.ts`: which ticks go away with each tool. Without Sarvam 105B there is no badge, so all three go.
 - `widest` in `campus/engine.ts`: on windows wider than 3:2 the first camera shot shows more to the sides, so the campus no longer covers the hero text.
 
 ## Fallbacks & Edge Cases Handled
@@ -42,7 +43,7 @@ The old code is in the history of #39 (`d8e6986`) if any of it is needed again.
 ```
 npm run lint       no findings
 npm run typecheck  no errors
-npm test           Test Files 19 passed (19), Tests 326 passed (326)
+npm test           Test Files 19 passed (19), Tests 327 passed (327)
 npm run build      ○ /  9.64 kB  121 kB
 ```
 The hero was checked in Chrome at 1366x650, 1440x900, 1536x730, 1920x940, 1920x1000 and 2560x1250, and the other sections at 1366x650, 1440x900 and 390x844: no sideways scroll, no errors while scrolling, both 3D scenes load. Screenshots are in `docs/Abhinav/screenshots/issue-20/`. Safari and real phones were not tested.

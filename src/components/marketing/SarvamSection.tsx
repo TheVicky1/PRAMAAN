@@ -3,7 +3,7 @@
 import { Check, X } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { SAMPLE_QR_PATH, SAMPLE_QR_SIZE } from "./sample-qr";
-import { SARVAM_TOOLS, type BadgePart } from "./sarvam-tools";
+import { LOST_CHECKS, SARVAM_TOOLS, type BadgePart } from "./sarvam-tools";
 import { tiltHandlers } from "./tilt";
 
 /** The gap left on the badge by the missing tool. */
@@ -26,6 +26,7 @@ function CheckLine({ lost, children }: { lost: boolean; children: ReactNode }) {
 
 function BadgeWithout({ part }: { part: BadgePart | null }) {
   const noDetails = part === "details";
+  const lost = part ? LOST_CHECKS[part] : [];
   return (
     <div className="hand-drawn w-[19rem] overflow-hidden bg-white text-ink sm:w-[22rem] lg:w-[min(27vw,50svh)]">
       <p className="border-b-[2.5px] border-ink bg-signal px-6 py-3 font-display text-2xl">Sangam Tech Fest</p>
@@ -49,9 +50,9 @@ function BadgeWithout({ part }: { part: BadgePart | null }) {
       </div>
       <div className="mt-3 flex items-end justify-between gap-3 border-t-2 border-dashed border-ink/30 px-6 py-4">
         <ul className="space-y-1.5 text-lg leading-tight">
-          <CheckLine lost={part === "letter"}>Letter read</CheckLine>
-          <CheckLine lost={part === "match" || part === "letter"}>Names match</CheckLine>
-          <CheckLine lost={part === "voice"}>Heard by owner</CheckLine>
+          <CheckLine lost={lost.includes("letter")}>Letter read</CheckLine>
+          <CheckLine lost={lost.includes("match")}>Names match</CheckLine>
+          <CheckLine lost={lost.includes("voice")}>Heard by owner</CheckLine>
         </ul>
         <svg viewBox={`0 0 ${SAMPLE_QR_SIZE} ${SAMPLE_QR_SIZE}`} shapeRendering="crispEdges" className="size-20 shrink-0 fill-ink lg:size-[min(6rem,12svh)]">
           <path d={SAMPLE_QR_PATH} />
