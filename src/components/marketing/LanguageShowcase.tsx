@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { htmlLang } from "@/lib/languages";
 import {
   LANGUAGE_BY_CODE,
   SUPPORTED_LANGUAGES,
@@ -9,9 +10,6 @@ import {
 import { LANGUAGE_SAMPLES } from "./language-samples";
 import { tiltHandlers } from "./tilt";
 import { SAMPLE_QR_PATH, SAMPLE_QR_SIZE } from "./sample-qr";
-
-/** HTML wants the ISO tag for Odia; "od" is only Sarvam's code. */
-const htmlLang = (code: LanguageCode) => (code === "od-IN" ? "or" : code.slice(0, 2));
 
 function SampleBadge({ code }: { code: LanguageCode }) {
   const sample = LANGUAGE_SAMPLES[code];
