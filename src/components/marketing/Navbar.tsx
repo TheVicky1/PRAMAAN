@@ -1,11 +1,12 @@
 import Link from "next/link";
 import { ROUTES } from "./content";
 
-// Every link here must point at a section that is on the page. "Safety" and
-// "10 Languages" come back with the sections from #15.
+// Every link here must point at a section that is on the page.
 const LINKS = [
   { href: "#how", label: "How it works" },
   { href: "#engine", label: "Sarvam engine" },
+  { href: "#languages", label: "10 Languages" },
+  { href: "#safety", label: "Safety" },
   { href: "#agnipariksha", label: "Agnipariksha" },
 ];
 
