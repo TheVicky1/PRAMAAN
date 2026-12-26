@@ -168,6 +168,42 @@ describe("roster draft building", () => {
     expect(buildDraftRows(many, raw, raw, [])).toHaveLength(100);
   });
 
+  it("does not repeat the name or the role inside fields", () => {
+    const raw = "add mentor kshitij deshpande from coep";
+    const [row] = buildDraftRows(
+      [
+        {
+          fullNameEn: "Kshitij Deshpande",
+          role: "Mentor",
+          fields: { name: "Kshitij Deshpande", Role: "Mentor", "Full Name": "Kshitij Deshpande", college: "COEP" },
+        },
+      ],
+      raw,
+      raw,
+      ["name", "Full Name", "college", "role"]
+    );
+    expect(row.fields).toEqual({ college: "COEP" });
+  });
+
+  it("asks the model once more when the first reply is not usable JSON", async () => {
+    const replies = ["", JSON.stringify({ rows: [{ fullNameEn: "Thenmozhi Selvaraj", role: "Mentor", fields: {} }] })];
+    let chats = 0;
+    const deps = {
+      dictate: async () => ({ transcript: RAW, text: CLEANED, languageCode: "en-IN", corrections: [], degraded: null }),
+      chat: async () => replies[chats++] ?? "",
+    };
+    const draft = await buildRosterDraft({ audio: new Blob(["x"]), languageCode: "ta-IN" }, deps);
+    expect(chats).toBe(2);
+    expect(draft.rows).toHaveLength(1);
+
+    chats = 0;
+    replies[1] = "still not json";
+    await expect(
+      buildRosterDraft({ audio: new Blob(["x"]), languageCode: "ta-IN" }, deps)
+    ).rejects.toBeInstanceOf(ModelOutputError);
+    expect(chats).toBe(2);
+  });
+
   it("runs dictate then the model on the cleaned text and applies the check", async () => {
     const calls: string[] = [];
     const draft = await buildRosterDraft(

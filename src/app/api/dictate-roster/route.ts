@@ -146,6 +146,7 @@ export async function POST(request: Request): Promise<NextResponse> {
       return fail(422, `${err.message} Record again, closer to the microphone.`, "EMPTY_TRANSCRIPT");
     }
     if (err instanceof ModelOutputError) {
+      console.error("dictate-roster: model output invalid:", err.message, "reply length", err.replyLength);
       return fail(502, "The roster could not be read from the dictation. Try again.", "MODEL_OUTPUT_INVALID");
     }
     if (err instanceof SarvamApiError) {

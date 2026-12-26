@@ -5,6 +5,11 @@ import { checkNameAgainstTranscript, isLatinScript } from "./name-preservation";
 
 export const MAX_ROSTER_ROWS = 100;
 export const MAX_VALUE_CHARS = 200;
+/** The model is asked this many times before the reply is given up on. */
+export const MODEL_ATTEMPTS = 2;
+
+// A row has its own slots for these, so they are not repeated in `fields`.
+const NOT_A_FIELD = new Set(["name", "full name", "fullname", "role"]);
 
 export interface RosterDraftRow {
   /** Latin-script name. Empty when the name was heard in a native script. */
@@ -31,9 +36,13 @@ export class EmptyTranscriptError extends Error {
 }
 
 export class ModelOutputError extends Error {
-  constructor(message: string) {
+  /** Length of the model reply. Safe to log; the reply itself is not. */
+  readonly replyLength: number;
+
+  constructor(message: string, replyLength: number) {
     super(message);
     this.name = "ModelOutputError";
+    this.replyLength = replyLength;
   }
 }
 
@@ -56,16 +65,16 @@ export type ModelRosterRow = z.infer<typeof ModelRowSchema>;
 /** Reads the model reply. Throws ModelOutputError when it is not the JSON we asked for. */
 export function parseModelRoster(raw: string): ModelRosterRow[] {
   const match = raw.match(/\{[\s\S]*\}/);
-  if (!match) throw new ModelOutputError("The model did not return JSON.");
+  if (!match) throw new ModelOutputError("The model did not return JSON.", raw.length);
   let json: unknown;
   try {
     json = JSON.parse(match[0]);
   } catch {
-    throw new ModelOutputError("The model returned malformed JSON.");
+    throw new ModelOutputError("The model returned malformed JSON.", raw.length);
   }
   const parsed = ModelOutputSchema.safeParse(json);
   if (!parsed.success) {
-    throw new ModelOutputError("The model JSON did not have a rows list.");
+    throw new ModelOutputError("The model JSON did not have a rows list.", raw.length);
   }
   return parsed.data.rows;
 }
@@ -83,7 +92,11 @@ function cleanFields(
   fields: ModelRosterRow["fields"],
   eventFields: string[]
 ): Record<string, string> {
-  const allowed = new Map(eventFields.map((field) => [field.trim().toLowerCase(), field.trim()]));
+  const allowed = new Map(
+    eventFields
+      .map((field) => [field.trim().toLowerCase(), field.trim()] as const)
+      .filter(([key]) => !NOT_A_FIELD.has(key))
+  );
   const out: Record<string, string> = {};
   for (const [key, value] of Object.entries(fields ?? {})) {
     const eventKey = allowed.get(key.trim().toLowerCase());
@@ -130,7 +143,8 @@ export function buildDraftRows(
   return rows;
 }
 
-function systemPrompt(eventFields: string[]): string {
+function systemPrompt(allFields: string[]): string {
+  const eventFields = allFields.filter((field) => !NOT_A_FIELD.has(field.trim().toLowerCase()));
   return [
     "You turn an event organiser's dictated note into a roster.",
     'Return ONLY valid JSON: {"rows":[{"fullNameEn":string,"role":string,"fields":{}}]}.',
@@ -160,17 +174,27 @@ export async function buildRosterDraft(
   });
   if (!dictated.transcript) throw new EmptyTranscriptError();
 
-  const raw = await deps.chat({
-    messages: [
-      { role: "system", content: systemPrompt(eventFields) },
-      { role: "user", content: dictated.text },
-    ],
-    temperature: 0,
-    maxTokens: 4096,
-  });
+  // In the live run the model now and then gave a reply that was not usable
+  // JSON for a clip it handled fine a minute later, so it gets a second try.
+  let modelRows: ModelRosterRow[] | null = null;
+  for (let attempt = 1; modelRows === null; attempt++) {
+    const raw = await deps.chat({
+      messages: [
+        { role: "system", content: systemPrompt(eventFields) },
+        { role: "user", content: dictated.text },
+      ],
+      temperature: 0,
+      maxTokens: 4096,
+    });
+    try {
+      modelRows = parseModelRoster(raw);
+    } catch (error) {
+      if (attempt >= MODEL_ATTEMPTS) throw error;
+    }
+  }
 
   return {
-    rows: buildDraftRows(parseModelRoster(raw), dictated.transcript, dictated.text, eventFields),
+    rows: buildDraftRows(modelRows, dictated.transcript, dictated.text, eventFields),
     transcript: dictated.transcript,
     cleanedText: dictated.text,
   };

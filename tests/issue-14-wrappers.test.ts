@@ -194,6 +194,27 @@ describe("Issue 14 Sarvam wrappers", () => {
       expect(fetchMock).not.toHaveBeenCalled();
     });
 
+    it("deleteVoice is done on a 204 with no body, in one call", async () => {
+      fetchMock.mockResolvedValue(new Response(null, { status: 204 }));
+      await expect(deleteVoice("svc-abc")).resolves.toBeUndefined();
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+      expect(lastCall(fetchMock).init.method).toBe("DELETE");
+    });
+
+    it("empty success bodies do not crash the other wrappers", async () => {
+      fetchMock.mockResolvedValue(new Response(null, { status: 200 }));
+      await expect(dictateClip({ audio: clip, languageCode: "hi-IN" })).resolves.toMatchObject({
+        transcript: "",
+        text: "",
+      });
+      await expect(createVoice({ sample: clip, name: "n", language: "hi-IN" })).rejects.toMatchObject({
+        status: 502,
+      });
+      await expect(speakWithClonedVoice({ voiceId: "svc-abc", text: "hi" })).rejects.toMatchObject({
+        status: 502,
+      });
+    });
+
     it("deleteVoice sends DELETE to the voice path and treats 404 as done", async () => {
       fetchMock.mockResolvedValueOnce(jsonResponse({ status: "success" }));
       await deleteVoice("svc-abc");

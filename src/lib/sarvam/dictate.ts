@@ -52,18 +52,18 @@ export async function dictateClip(
   form.append("language_code", toDictateLanguageCode(params.languageCode));
   form.append("style", JSON.stringify({ preset: params.preset ?? "light" }));
 
-  const data = await sarvamFetchJson<DictateApiResponse>(
+  const data = await sarvamFetchJson<DictateApiResponse | undefined>(
     "/v2/dictate",
     { method: "POST", body: form },
     { timeoutMs: 30_000, ...options }
   );
 
-  const transcript = (data.transcript ?? "").trim();
+  const transcript = (data?.transcript ?? "").trim();
   return {
     transcript,
-    text: (data.text ?? "").trim() || transcript,
-    languageCode: data.language_code ?? null,
-    corrections: Array.isArray(data.corrections) ? data.corrections : [],
-    degraded: data.degraded ?? null,
+    text: (data?.text ?? "").trim() || transcript,
+    languageCode: data?.language_code ?? null,
+    corrections: Array.isArray(data?.corrections) ? data.corrections : [],
+    degraded: data?.degraded ?? null,
   };
 }

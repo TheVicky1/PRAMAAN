@@ -93,20 +93,20 @@ export async function createVoice(
   form.append("language", params.language);
 
   const data = await withVoiceErrors(() =>
-    sarvamFetchJson<CreateVoiceApiResponse>(
+    sarvamFetchJson<CreateVoiceApiResponse | undefined>(
       "/voices/create",
       { method: "POST", body: form },
       { timeoutMs: 45_000, ...options, retries: 0 }
     )
   );
 
-  const voiceId = data.data?.voice_id?.trim();
+  const voiceId = data?.data?.voice_id?.trim();
   if (!voiceId) {
     throw new SarvamVoiceError(
       new SarvamApiError("Sarvam returned no voice_id", 502, "/voices/create")
     );
   }
-  return { voiceId, referenceText: data.data?.reference_text ?? null };
+  return { voiceId, referenceText: data?.data?.reference_text ?? null };
 }
 
 export interface SpeakWithClonedVoiceParams {
@@ -150,25 +150,26 @@ export async function speakWithClonedVoice(
   }
 
   const data = await withVoiceErrors(() =>
-    sarvamFetchJson<CloneApiResponse>(
+    sarvamFetchJson<CloneApiResponse | undefined>(
       "/voices/clone",
       { method: "POST", body: form },
       { timeoutMs: 30_000, ...options }
     )
   );
 
-  const audioBase64 = data.audio_b64 ?? data.audio ?? "";
+  const audioBase64 = data?.audio_b64 ?? data?.audio ?? "";
   if (!audioBase64) {
     throw new SarvamVoiceError(
       new SarvamApiError("Sarvam returned no audio", 502, "/voices/clone")
     );
   }
-  return { audioBase64, durationSeconds: data.audio_duration ?? null };
+  return { audioBase64, durationSeconds: data?.audio_duration ?? null };
 }
 
 /**
- * Deletes a saved voice with `DELETE /voices/delete/{id}`. A 404 counts as
- * done, because the voice is already gone.
+ * Deletes a saved voice with `DELETE /voices/delete/{id}`. The API answers
+ * 204 with no body. A 404 also counts as done, because the voice is already
+ * gone.
  */
 export async function deleteVoice(
   voiceId: string,
