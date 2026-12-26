@@ -1,0 +1,27 @@
+services:
+  - type: web
+    name: pramaan-web
+    runtime: node
+    plan: free
+    buildCommand: npm ci && npm run build
+    startCommand: npm run start
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: DATABASE_URL
+        fromDatabase:
+          name: pramaan-db
+          property: connectionString
+      - key: SARVAM_API_KEY
+        sync: false
+      - key: AUTH_SECRET
+        generateValue: true
+      - key: NEXT_PUBLIC_APP_URL
+        sync: false
+
+databases:
+  - name: pramaan-db
+    plan: free
+    databaseName: pramaan
+    user: pramaan_user
