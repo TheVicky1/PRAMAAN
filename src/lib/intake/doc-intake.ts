@@ -15,15 +15,23 @@ import type { DocIntakeResponse, LanguageCode } from "@/types/pramaan";
 import {
   buildExtractionMessages,
   cardFieldNames,
+  cleanName,
   compareReadings,
   decideStatus,
   mergeFields,
   parseDocReading,
   prismFlagReason,
+  sanitiseNameForPrism,
   type DocReading,
 } from "./doc-fields";
 
 export const ALLOWED_DOC_TYPES = ["application/pdf", "image/png", "image/jpeg"] as const;
+
+/**
+ * Uploads allowed per minute from one IP, across all events. A whole venue
+ * can sit behind one address, so this is well above one person's needs.
+ */
+export const DOC_INTAKE_RATE_LIMIT = 20;
 
 export const SECOND_CHECK_FAILED_REASON =
   "Second model check could not run, fields were read by one model only";
@@ -216,7 +224,8 @@ export async function runDocIntake(
     }
 
     const spoken = input.spokenDraft;
-    const spokenName = spoken?.fullNameEn.trim() ?? "";
+    const spokenName = cleanName(spoken?.fullNameEn ?? "");
+    const spokenForPrism = sanitiseNameForPrism(spokenName);
     const documentName = first.fullNameEn;
     // The holder's own spelling wins. A differing document only adds a flag.
     const fullNameEn = spokenName || documentName;
@@ -228,10 +237,10 @@ export async function runDocIntake(
       );
     }
 
-    const comparesNames = Boolean(spokenName && documentName);
+    const comparesNames = Boolean(spokenForPrism && documentName);
     const [prism, second] = await Promise.allSettled([
       comparesNames
-        ? deps.verifyMatchWithPrism({ spokenName, documentName })
+        ? deps.verifyMatchWithPrism({ spokenName: spokenForPrism, documentName })
         : Promise.resolve(null),
       deps.secondOpinionComplete({ messages }),
     ]);
@@ -260,22 +269,33 @@ export async function runDocIntake(
 
     flagReasons.push(...secondReasons, ...merged.reasons);
 
-    // The spoken native name belongs to the spoken English name we kept.
-    let fullNameNative = spokenName ? (spoken?.fullNameNative.trim() ?? "") : "";
-    if (!fullNameNative) {
-      try {
-        fullNameNative = await deps.transliterateName({
+    // The native name is always made on the server from the name we kept.
+    // A native name sent by the client is the holder's version, so it is
+    // kept, but only an exact match with ours avoids a flag.
+    const suppliedNative = spokenName ? cleanName(spoken?.fullNameNative ?? "") : "";
+    let transliterated = "";
+    try {
+      transliterated = cleanName(
+        await deps.transliterateName({
           input: fullNameEn,
           sourceLanguageCode: "en-IN",
           targetLanguageCode: input.languageCode,
-        });
-      } catch {
-        fullNameNative = "";
-      }
-      if (!fullNameNative) {
-        fullNameNative = fullNameEn;
-        flagReasons.push("Native script name could not be generated, English name is shown instead");
-      }
+        })
+      );
+    } catch {
+      transliterated = "";
+    }
+    const fullNameNative = suppliedNative || transliterated || fullNameEn;
+    if (!transliterated) {
+      flagReasons.push(
+        suppliedNative
+          ? `Native name "${suppliedNative}" was supplied by the participant and could not be checked`
+          : "Native script name could not be generated, English name is shown instead"
+      );
+    } else if (suppliedNative && suppliedNative.normalize("NFC") !== transliterated.normalize("NFC")) {
+      flagReasons.push(
+        `Native name "${suppliedNative}" was supplied by the participant and differs from transliteration "${transliterated}"`
+      );
     }
 
     const saved = await saveCard(

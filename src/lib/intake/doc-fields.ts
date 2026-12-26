@@ -141,14 +141,69 @@ export function compareReadings(
   return reasons;
 }
 
-/** Null when Prism is confident the two names are the same person. */
+export const MAX_NAME_CHARS = 120;
+/** Below this spelling similarity a name pair is never accepted without review. */
+export const NAME_SIMILARITY_FLOOR = 0.5;
+
+/** Control characters and line breaks become spaces, runs of spaces collapse. */
+export function cleanName(value: string): string {
+  return value
+    .replace(/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/gu, " ")
+    .replace(/\s+/g, " ")
+    .trim()
+    .slice(0, MAX_NAME_CHARS);
+}
+
+/**
+ * A client-supplied name made safe to place inside the Prism question:
+ * no quotes, control characters or line breaks, at most 120 characters.
+ */
+export function sanitiseNameForPrism(value: string): string {
+  return cleanName(value.replace(/["'`\u2018-\u201f\u00ab\u00bb]/g, ""));
+}
+
+function lettersOnly(value: string): string[] {
+  return Array.from(value.normalize("NFC").toLowerCase().replace(/[^\p{L}\p{M}]/gu, ""));
+}
+
+/** 1 minus the edit distance over the longer length, on lowercase letters only. */
+export function nameSimilarity(a: string, b: string): number {
+  const x = lettersOnly(a);
+  const y = lettersOnly(b);
+  if (x.length === 0 || y.length === 0) return 0;
+  let row = Array.from({ length: y.length + 1 }, (_, j) => j);
+  for (let i = 1; i <= x.length; i++) {
+    const next = [i];
+    for (let j = 1; j <= y.length; j++) {
+      next[j] = Math.min(
+        row[j] + 1,
+        next[j - 1] + 1,
+        row[j - 1] + (x[i - 1] === y[j - 1] ? 0 : 1)
+      );
+    }
+    row = next;
+  }
+  return 1 - row[y.length] / Math.max(x.length, y.length);
+}
+
+/**
+ * Null when the name pair can be accepted without review. Prism alone cannot
+ * give that: an auto_match on two spellings below the similarity floor is
+ * treated as needs_review, because the spoken name comes from the client.
+ */
 export function prismFlagReason(
   result: PrismMatchResult,
   spokenName: string,
   documentName: string
 ): string | null {
-  if (result.verdict === "auto_match") return null;
-  return `Prism confidence ${result.probability.toFixed(2)}: spoken "${spokenName}" vs document "${documentName}"`;
+  const confidence = result.probability.toFixed(2);
+  if (result.verdict !== "auto_match") {
+    return `Prism confidence ${confidence}: spoken "${spokenName}" vs document "${documentName}"`;
+  }
+  if (nameSimilarity(spokenName, documentName) < NAME_SIMILARITY_FLOOR) {
+    return `Prism confidence ${confidence}, but spoken "${spokenName}" and document "${documentName}" are spelled too differently to accept without review`;
+  }
+  return null;
 }
 
 export interface MergedFields {

@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import {
   ALLOWED_DOC_TYPES,
+  DOC_INTAKE_RATE_LIMIT,
   DocIntakeError,
   matchesDeclaredType,
   releaseUpload,
@@ -26,7 +27,6 @@ import {
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-const RATE_LIMIT = 5;
 const RATE_WINDOW_MS = 60_000;
 /** Room for the multipart boundaries and the text parts around the file. */
 const FORM_OVERHEAD_BYTES = 64 * 1024;
@@ -70,8 +70,20 @@ export async function POST(
   const tooLarge = () =>
     fail(413, "Document is too large. The limit is 5 MB.", "FILE_TOO_LARGE");
 
-  const declaredLength = Number(request.headers.get("content-length") ?? 0);
-  if (declaredLength > MAX_UPLOAD_BYTES + FORM_OVERHEAD_BYTES) return tooLarge();
+  // The size must be known before the body is read into memory.
+  const rawLength = request.headers.get("content-length")?.trim() ?? "";
+  if (!/^\d+$/.test(rawLength)) {
+    return fail(411, "Content-Length is required", "LENGTH_REQUIRED");
+  }
+  if (Number(rawLength) > MAX_UPLOAD_BYTES + FORM_OVERHEAD_BYTES) return tooLarge();
+
+  // Keyed on the caller only. Nothing the client chooses is part of the key.
+  const limit = checkRateLimit(`doc-intake:${clientIp(request)}`, DOC_INTAKE_RATE_LIMIT, RATE_WINDOW_MS);
+  if (!limit.ok) {
+    return fail(429, "Too many uploads. Please wait and try again.", "RATE_LIMITED", {
+      "Retry-After": String(limit.retryAfterSeconds),
+    });
+  }
 
   let form: FormData;
   try {
@@ -105,17 +117,6 @@ export async function POST(
     return fail(400, "spokenDraft must be JSON with fullNameEn, fullNameNative and fields", "BAD_SPOKEN_DRAFT");
   }
 
-  const limit = checkRateLimit(
-    `doc-intake:${clientIp(request)}:${fields.data.eventId}`,
-    RATE_LIMIT,
-    RATE_WINDOW_MS
-  );
-  if (!limit.ok) {
-    return fail(429, "Too many uploads. Please wait and try again.", "RATE_LIMITED", {
-      "Retry-After": String(limit.retryAfterSeconds),
-    });
-  }
-
   const upload: DocUpload = {
     bytes: Buffer.from(await file.arrayBuffer()),
     mimeType: file.type.split(";")[0].trim().toLowerCase(),
@@ -133,10 +134,11 @@ export async function POST(
     });
     return NextResponse.json(result, { status: 201 });
   } catch (err) {
-    // Nothing is logged here: errors can carry document text.
     if (err instanceof DocIntakeError) {
       return fail(err.status, err.message, err.code);
     }
+    // Only the error class is logged. Messages can carry document text.
+    console.error("doc-intake failed", err instanceof Error ? err.name : "UnknownError");
     return fail(500, "Document intake failed", "DOC_INTAKE_FAILED");
   } finally {
     releaseUpload(upload);

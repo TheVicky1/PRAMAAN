@@ -26,8 +26,8 @@ A card with one or more flag reasons is saved as `flagged`, so an organiser look
 | `src/lib/intake/doc-fields.ts` | Pure helpers: tolerant JSON parsing, comparison, flag reasons, status |
 | `src/lib/intake/guards.ts` | Shared size and rate limit guards (same file as the other intake branches) |
 | `src/lib/sarvam/token-factory.ts` | New wrapper for the second model |
-| `tests/issue-13-doc-fields.test.ts` | 11 unit tests |
-| `tests/issue-13-doc-intake-route.test.ts` | 21 route and pipeline tests |
+| `tests/issue-13-doc-fields.test.ts` | 14 unit tests |
+| `tests/issue-13-doc-intake-route.test.ts` | 32 route and pipeline tests |
 | `.env.example` | Adds `SARVAM_SECOND_MODEL` |
 
 ## 3. Approach & How It Was Solved
@@ -38,18 +38,21 @@ Response: `201` with exactly `DocIntakeResponse`. Errors are `ApiErrorResponse` 
 
 Steps, in order:
 
-1. Guards. Content-Length over the limit gives 413 before the body is read. Then file size (413), type (415), form fields (400), rate limit of 5 uploads per minute per IP and event (429 with `Retry-After`). The first bytes must match the declared type (415).
+1. Guards, before the body is read: a missing or non-numeric Content-Length gives 411, one over the limit gives 413, then the rate limit of 20 uploads per minute per IP (429 with `Retry-After`). The key is the route and the IP only, so a client cannot get a fresh allowance by changing `eventId`. After the form is read: file size (413), type (415), form fields (400). The first bytes must match the declared type (415).
 2. Load the event's `theme_config.fields`. 404 if the event does not exist. `name` is dropped from the list because the name travels as `fullNameEn`.
 3. `extractDocument` (existing wrapper). The upload is wiped right after this call returns or throws.
 4. 105B (`chatComplete`) turns the text into `{fullNameEn, fields}`. The parser accepts code fences and prose around the JSON, keeps only the event's fields, and caps each value at 200 characters.
-5. In parallel: `verifyMatchWithPrism` (only when both a spoken name and a document name exist) and the Token Factory model with the same prompt.
-6. Names. The holder's spoken name is kept when there is one. The document name is never swapped in silently; a difference only adds a flag reason. With no spoken draft, the document name is used.
-7. Native name. The spoken draft's native name is used when the spoken name is kept. Otherwise `transliterateName` makes it from the English name.
-8. `saveCard` inserts into `cards` with `prism_confidence` and `flag_reasons`.
+5. In parallel: `verifyMatchWithPrism` (only when both a spoken name and a document name exist) and the Token Factory model with the same prompt. The spoken name comes from the client, so quotes, control characters and line breaks are removed and it is capped at 120 characters before it goes into the Prism question.
+6. Spelling floor. Prism alone cannot clear a name. If the edit-distance similarity of the two names (lowercase, letters only) is below 0.5, an `auto_match` is treated as needs review and the card is flagged. "Karthik" vs "Kartik" scores 0.86 and passes. "Karthik" vs "Suresh" does not.
+7. Names. The holder's spoken name is kept when there is one. The document name is never swapped in silently; a difference only adds a flag reason. With no spoken draft, the document name is used.
+8. Native name. The server always runs `transliterateName` on the English name it kept. If the client also sent a native name, that one is kept because it is the holder's version, but the card is flagged unless it equals the server's result after trimming and Unicode NFC normalisation. A client can therefore not put arbitrary text on a `pending` card.
+9. `saveCard` inserts into `cards` with `prism_confidence` and `flag_reasons`.
 
 Flag reasons are plain sentences, for example:
 
 - `Prism confidence 0.54: spoken "Karthik Rao" vs document "Kartik Rao"`
+- `Prism confidence 0.95, but spoken "Suresh Kumar" and document "Kartik Rao" are spelled too differently to accept without review`
+- `Native name "X" was supplied by the participant and differs from transliteration "Y"`
 - `Second model read college as "IIT Bombay", first model read "IIT Madras"`
 - `Second model found no role, first model read "Mentor"`
 - `Spoken college "IIT Bombay" differs from document "IIT Madras"`
@@ -81,11 +84,12 @@ This route saves a card at intake. The voice route does not. If the draft token 
 
 | Case | Result |
 | :--- | :--- |
+| Content-Length missing or not a number | 411, body not read |
 | File over 5 MB, or Content-Length over the limit | 413 |
 | Type other than PDF, PNG, JPEG, or bytes that do not match the type | 415 |
 | Bad `languageCode`, `eventId`, `spokenDraft`, or no file | 400 |
 | Unknown event | 404, no Sarvam call |
-| More than 5 uploads a minute from one IP for one event | 429 with `Retry-After` |
+| More than 20 uploads a minute from one IP, any event | 429 with `Retry-After`, form not read |
 | Document AI fails | 502, nothing saved |
 | Document AI or 105B times out | 504, nothing saved |
 | Document has no readable text | 422 `DOCUMENT_UNREADABLE` |
@@ -93,17 +97,22 @@ This route saves a card at intake. The voice route does not. If the draft token 
 | No name in the document and no spoken name | 422 `NAME_NOT_FOUND` |
 | Prism fails | Card saved as `flagged`, reason says the name check could not run, `prismConfidence` null |
 | Second model fails or returns no JSON | Card saved as `flagged`, reason says the second check could not run |
-| Transliteration fails | English name shown as native name, card `flagged` with a reason |
-| Database insert fails | 500 with a fixed message (the real error is not returned) |
+| Transliteration fails | Client native name if sent, else the English name; card `flagged` with a reason |
+| Client native name differs from the server transliteration | Client version kept, card `flagged` |
+| Prism says match but the spellings are far apart | Card `flagged`, both spellings in the reason |
+| Spoken name sent but no name found in the document | Spoken name kept, card `flagged`, Prism not called |
+| Spoken draft has field keys the event does not ask for | Dropped, never stored |
+| Database insert fails or any unexpected error | 500 with a fixed message. The server logs `doc-intake failed` and the error class name only, never the message or any payload |
 
 The holder's file name is not sent to Sarvam. A fixed name such as `document.pdf` is used.
 
-The rate limiter is in memory, so it counts per server instance.
+The rate limiter is in memory, so it counts per server instance. Requests with no `x-forwarded-for` share one bucket. Because a real transliteration often differs a little from how a holder writes their own name, expect many cards with a client native name to land in the organiser queue; that is the intended trade for not trusting client text.
 
 ## 5. Downstream Usage Notes
 
 - Frontend: send `multipart/form-data`. On 201, show `flagReasons` only to organisers. `extractedFields` is what the document said; the saved card fields prefer the holder's spoken values where both exist.
 - Organiser queue: flagged cards show up in `GET /api/cards?status=flagged` with `flagReasons` ready to display.
+- Merge note: `.env.example` is also appended to on `feat/voice-intake`. Whichever branch merges second must rebase and keep both blocks.
 - Proposed contract change (not made here): none needed for this route. If #12's confirm flow is accepted, `DocIntakeResponse` would need a draft token in place of `cardId`.
 
 ## 6. Verification & Proof
@@ -112,7 +121,7 @@ Everything below ran locally on the branch. All Sarvam calls and the database ar
 
 - `npm run lint`: passed, no errors
 - `npm run typecheck`: passed
-- `npm test`: 7 files, 63 tests passed (32 new: 11 in `issue-13-doc-fields`, 21 in `issue-13-doc-intake-route`)
+- `npm test`: 7 files, 77 tests passed (46 new: 14 in `issue-13-doc-fields`, 32 in `issue-13-doc-intake-route`)
 - `npm run build`: passed, `/api/doc-intake` listed as a dynamic route
 
 Retention tests:

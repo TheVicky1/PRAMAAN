@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import * as poolModule from "@/lib/db/pool";
 import { resetRateLimits } from "@/lib/intake/guards";
 import {
+  DOC_INTAKE_RATE_LIMIT,
   SECOND_CHECK_FAILED_REASON,
   runDocIntake,
   saveCard,
@@ -83,18 +84,24 @@ function buildRequest(options: FormOptions = {}): Request {
   return new Request("http://localhost:3000/api/doc-intake", {
     method: "POST",
     body: form,
-    headers: { "x-forwarded-for": "203.0.113.9", ...options.headers },
+    headers: {
+      "x-forwarded-for": "203.0.113.9",
+      // Request does not set this for a FormData body, a browser does.
+      "content-length": String(Math.min(bytes.length, 4096) + 1024),
+      ...options.headers,
+    },
   });
 }
 
-const SPOKEN = { fullNameEn: "Karthik Rao", fullNameNative: "கார்த்திக் ராவ்", fields: {} };
+const NATIVE = "கார்த்திக் ராவ்";
+const SPOKEN = { fullNameEn: "Karthik Rao", fullNameNative: NATIVE, fields: {} };
 
 beforeEach(() => {
   resetRateLimits();
   vi.stubEnv("SARVAM_API_KEY", "test-key");
   vi.mocked(sarvam.extractDocument).mockResolvedValue({ extractedText: DOC_TEXT, fields: {}, raw: {} });
   vi.mocked(sarvam.chatComplete).mockResolvedValue(READING);
-  vi.mocked(sarvam.transliterateName).mockResolvedValue("கார்திக் ராவ்");
+  vi.mocked(sarvam.transliterateName).mockResolvedValue(NATIVE);
   vi.mocked(sarvam.verifyMatchWithPrism).mockResolvedValue({
     isMatch: true,
     probability: 0.95,
@@ -120,6 +127,21 @@ describe("POST /api/doc-intake refusals", () => {
     expect(db).not.toHaveBeenCalled();
   });
 
+  it("returns 411 without reading the body when Content-Length is missing or not a number", async () => {
+    const db = mockDb();
+    for (const value of [null, "abc", "-5", "12.5", ""]) {
+      const req = buildRequest();
+      if (value === null) req.headers.delete("content-length");
+      else req.headers.set("content-length", value);
+      const formData = vi.spyOn(req, "formData");
+      const res = await POST(req);
+      expect(res.status).toBe(411);
+      expect((await res.json()).code).toBe("LENGTH_REQUIRED");
+      expect(formData).not.toHaveBeenCalled();
+    }
+    expect(db).not.toHaveBeenCalled();
+  });
+
   it("returns 415 for a type that is not allowed or does not match the bytes", async () => {
     mockDb();
     expect((await POST(buildRequest({ type: "image/tiff" }))).status).toBe(415);
@@ -137,6 +159,7 @@ describe("POST /api/doc-intake refusals", () => {
     const empty = new Request("http://localhost:3000/api/doc-intake", {
       method: "POST",
       body: new FormData(),
+      headers: { "content-length": "44" },
     });
     expect((await POST(empty)).status).toBe(400);
   });
@@ -149,17 +172,32 @@ describe("POST /api/doc-intake refusals", () => {
     expect(insertCalls(db)).toHaveLength(0);
   });
 
-  it("returns 429 with Retry-After after 5 uploads from one IP for one event", async () => {
+  it("returns 429 with Retry-After once one IP passes the limit, whatever the event", async () => {
     mockDb();
     mockSecondModel(READING);
-    for (let i = 0; i < 5; i++) {
+    for (let i = 0; i < DOC_INTAKE_RATE_LIMIT; i++) {
       expect((await POST(buildRequest())).status).toBe(201);
     }
     const res = await POST(buildRequest());
     expect(res.status).toBe(429);
     expect(Number(res.headers.get("Retry-After"))).toBeGreaterThan(0);
+    const otherEvent = buildRequest({ eventId: "44444444-4444-4444-8444-444444444444" });
+    expect((await POST(otherEvent)).status).toBe(429);
     const otherIp = buildRequest({ headers: { "x-forwarded-for": "203.0.113.10" } });
     expect((await POST(otherIp)).status).toBe(201);
+  });
+});
+
+describe("POST /api/doc-intake rate limit order", () => {
+  it("counts refused requests and answers 429 before the form is read", async () => {
+    mockDb();
+    for (let i = 0; i < DOC_INTAKE_RATE_LIMIT; i++) {
+      expect((await POST(buildRequest({ languageCode: "fr-FR" }))).status).toBe(400);
+    }
+    const req = buildRequest({ languageCode: "fr-FR" });
+    const formData = vi.spyOn(req, "formData");
+    expect((await POST(req)).status).toBe(429);
+    expect(formData).not.toHaveBeenCalled();
   });
 });
 
@@ -201,9 +239,20 @@ describe("POST /api/doc-intake failures", () => {
       if (text.startsWith("SELECT")) return dbResult([{ theme_config: { fields: ["college"] } }]);
       throw new Error(`db down while saving ${DOC_TEXT}`);
     });
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
     const res = await POST(buildRequest());
     expect(res.status).toBe(500);
     expect(JSON.stringify(await res.json())).not.toContain("lorem");
+    expect(log.mock.calls).toEqual([["doc-intake failed", "Error"]]);
+  });
+
+  it("does not log refusals or Sarvam failures", async () => {
+    mockDb();
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    vi.mocked(sarvam.extractDocument).mockRejectedValueOnce(new Error("down"));
+    expect((await POST(buildRequest())).status).toBe(502);
+    expect((await POST(buildRequest({ type: "image/tiff" }))).status).toBe(415);
+    expect(log).not.toHaveBeenCalled();
   });
 });
 
@@ -218,7 +267,7 @@ describe("POST /api/doc-intake decisions", () => {
       status: "pending",
       extractedFields: { college: "IIT Madras", role: "Mentor" },
       fullNameEn: "Kartik Rao",
-      fullNameNative: "கார்திக் ராவ்",
+      fullNameNative: NATIVE,
       prismConfidence: null,
       flagReasons: [],
     });
@@ -255,7 +304,105 @@ describe("POST /api/doc-intake decisions", () => {
       spokenName: "Karthik Rao",
       documentName: "Kartik Rao",
     });
-    expect(sarvam.transliterateName).not.toHaveBeenCalled();
+    expect(sarvam.transliterateName).toHaveBeenCalledWith({
+      input: "Karthik Rao",
+      sourceLanguageCode: "en-IN",
+      targetLanguageCode: "ta-IN",
+    });
+  });
+
+  it("accepts a client native name that only differs by Unicode form or spaces", async () => {
+    mockDb();
+    mockSecondModel(READING);
+    vi.mocked(sarvam.transliterateName).mockResolvedValue(NATIVE.normalize("NFD"));
+    const draft = { ...SPOKEN, fullNameNative: `  ${NATIVE.normalize("NFC")} ` };
+    const body = await (await POST(buildRequest({ spokenDraft: draft }))).json();
+    expect(body.status).toBe("pending");
+    expect(body.flagReasons).toEqual([]);
+  });
+
+  it("flags a client native name that differs from the server transliteration", async () => {
+    const db = mockDb();
+    mockSecondModel(READING);
+    const draft = { ...SPOKEN, fullNameNative: "Organiser Approved VIP" };
+    const body = await (await POST(buildRequest({ spokenDraft: draft }))).json();
+    expect(body.status).toBe("flagged");
+    expect(body.fullNameNative).toBe("Organiser Approved VIP");
+    expect(body.flagReasons).toEqual([
+      `Native name "Organiser Approved VIP" was supplied by the participant and differs from transliteration "${NATIVE}"`,
+    ]);
+    expect(insertCalls(db)[0][1]?.[1]).toBe("flagged");
+  });
+
+  it("flags a client native name that could not be checked", async () => {
+    mockDb();
+    mockSecondModel(READING);
+    vi.mocked(sarvam.transliterateName).mockRejectedValue(new Error("down"));
+    const body = await (await POST(buildRequest({ spokenDraft: SPOKEN }))).json();
+    expect(body.status).toBe("flagged");
+    expect(body.fullNameNative).toBe(NATIVE);
+    expect(body.flagReasons).toEqual([
+      `Native name "${NATIVE}" was supplied by the participant and could not be checked`,
+    ]);
+  });
+
+  it("uses the server transliteration when the draft has no native name", async () => {
+    mockDb();
+    mockSecondModel(READING);
+    const draft = { fullNameEn: "Karthik Rao", fields: {} };
+    const body = await (await POST(buildRequest({ spokenDraft: draft }))).json();
+    expect(body).toMatchObject({ status: "pending", fullNameNative: NATIVE });
+  });
+
+  it("cleans the spoken name before it goes to Prism", async () => {
+    mockDb();
+    mockSecondModel(READING);
+    const draft = { ...SPOKEN, fullNameEn: 'Karthik\n"Rao"\u0007 `x`' };
+    const body = await (await POST(buildRequest({ spokenDraft: draft }))).json();
+    expect(sarvam.verifyMatchWithPrism).toHaveBeenCalledWith({
+      spokenName: "Karthik Rao x",
+      documentName: "Kartik Rao",
+    });
+    expect(body.fullNameEn).toBe('Karthik "Rao" `x`');
+  });
+
+  it("never auto-matches names that are spelled too differently, whatever Prism says", async () => {
+    mockDb();
+    mockSecondModel(READING);
+    const draft = { fullNameEn: "Suresh Kumar", fields: {} };
+    const body = await (await POST(buildRequest({ spokenDraft: draft }))).json();
+    expect(body.status).toBe("flagged");
+    expect(body.prismConfidence).toBe(0.95);
+    expect(body.flagReasons).toEqual([
+      'Prism confidence 0.95, but spoken "Suresh Kumar" and document "Kartik Rao" are spelled too differently to accept without review',
+    ]);
+  });
+
+  it("flags a spoken name when the document has no name, without calling Prism", async () => {
+    mockDb();
+    const noName = JSON.stringify({ fullNameEn: "", fields: { college: "IIT Madras", role: "Mentor" } });
+    mockSecondModel(noName);
+    vi.mocked(sarvam.chatComplete).mockResolvedValue(noName);
+    const body = await (await POST(buildRequest({ spokenDraft: SPOKEN }))).json();
+    expect(body).toMatchObject({ status: "flagged", fullNameEn: "Karthik Rao", prismConfidence: null });
+    expect(body.flagReasons).toEqual([
+      'No name found in the document to compare with spoken "Karthik Rao"',
+    ]);
+    expect(sarvam.verifyMatchWithPrism).not.toHaveBeenCalled();
+  });
+
+  it("drops spoken draft fields that the event does not ask for", async () => {
+    const db = mockDb();
+    const partial = JSON.stringify({ fullNameEn: "Kartik Rao", fields: { college: "IIT Madras" } });
+    mockSecondModel(partial);
+    vi.mocked(sarvam.chatComplete).mockResolvedValue(partial);
+    const draft = { ...SPOKEN, fields: { Role: "Mentor", isAdmin: "true", status: "valid" } };
+    const body = await (await POST(buildRequest({ spokenDraft: draft }))).json();
+    expect(body.status).toBe("pending");
+    expect(JSON.parse(String(insertCalls(db)[0][1]?.[5]))).toEqual({
+      college: "IIT Madras",
+      role: "Mentor",
+    });
   });
 
   it("flags the Prism middle band and keeps the holder's spelling", async () => {
