@@ -1,7 +1,7 @@
 // Pure helpers for document intake: reading model JSON, comparing two
 // readings of the same document, and building the organiser flag reasons.
 
-import type { CardStatus } from "@/types/pramaan";
+import type { CardStatus, LanguageCode } from "@/types/pramaan";
 import type { ChatMessage, PrismMatchResult } from "@/lib/sarvam";
 
 export const MAX_FIELD_CHARS = 200;
@@ -12,6 +12,8 @@ export interface DocReading {
   fullNameEn: string;
   /** The name as printed in an Indian script. Empty when the document has none. */
   fullNameNative: string;
+  /** Set when a name slot had to be split or trimmed. Shown to the organiser. */
+  nameNotes?: string[];
   fields: Record<string, string>;
 }
 
@@ -40,16 +42,26 @@ export function cardFieldNames(eventFields: readonly string[]): string[] {
   return out;
 }
 
-/** Form used to compare two values: case, whitespace and punctuation removed. */
+/**
+ * Form used to compare two values. Case, spaces, dots, commas and quotes are
+ * ignored. Every other sign stays, so "A+" and "A-" are different values.
+ */
 export function normaliseForCompare(value: string): string {
   return value
     .normalize("NFKC")
     .toLowerCase()
-    .replace(/[\p{P}\p{S}\s]/gu, "");
+    .replace(/[\s.,'"`\u2018-\u201f]/g, "");
 }
 
+/** Short values such as grades and blood groups are compared exactly. */
+const EXACT_COMPARE_MAX_CHARS = 3;
+
 export function sameValue(a: string, b: string): boolean {
-  return normaliseForCompare(a) === normaliseForCompare(b);
+  const x = a.normalize("NFKC").trim().toLowerCase();
+  const y = b.normalize("NFKC").trim().toLowerCase();
+  const short = (v: string) => v.length > 0 && Array.from(v).length <= EXACT_COMPARE_MAX_CHARS;
+  if (short(x) || short(y)) return x === y;
+  return normaliseForCompare(x) === normaliseForCompare(y);
 }
 
 export function buildExtractionMessages(
@@ -78,6 +90,137 @@ export function buildExtractionMessages(
 /** True when the text has a letter from any script other than Latin. */
 export function hasNonLatinLetters(value: string): boolean {
   return /\p{L}/u.test(value.replace(/\p{Script=Latin}/gu, ""));
+}
+
+const SCRIPT_OF_LANGUAGE: Record<LanguageCode, { name: string; letter: RegExp }> = {
+  "hi-IN": { name: "Devanagari", letter: /\p{Script=Devanagari}/u },
+  "mr-IN": { name: "Devanagari", letter: /\p{Script=Devanagari}/u },
+  "ta-IN": { name: "Tamil", letter: /\p{Script=Tamil}/u },
+  "te-IN": { name: "Telugu", letter: /\p{Script=Telugu}/u },
+  "kn-IN": { name: "Kannada", letter: /\p{Script=Kannada}/u },
+  "ml-IN": { name: "Malayalam", letter: /\p{Script=Malayalam}/u },
+  "bn-IN": { name: "Bengali", letter: /\p{Script=Bengali}/u },
+  "gu-IN": { name: "Gujarati", letter: /\p{Script=Gujarati}/u },
+  "pa-IN": { name: "Gurmukhi", letter: /\p{Script=Gurmukhi}/u },
+  "od-IN": { name: "Odia", letter: /\p{Script=Oriya}/u },
+};
+
+export function scriptNameOf(languageCode: LanguageCode): string {
+  return SCRIPT_OF_LANGUAGE[languageCode].name;
+}
+
+/** True when the text has letters and every one is in the language's script. */
+export function isEntirelyInScript(value: string, languageCode: LanguageCode): boolean {
+  const letters = Array.from(value).filter((ch) => /\p{L}/u.test(ch));
+  const { letter } = SCRIPT_OF_LANGUAGE[languageCode];
+  return letters.length > 0 && letters.every((ch) => letter.test(ch));
+}
+
+export interface NameSlot {
+  latin: string;
+  native: string;
+  /** True when the slot text was split by script or had a part removed. */
+  changed: boolean;
+}
+
+const NO_NAME = /^(?:n\.?\/?a\.?|none|null|nil|unknown|-*)$/i;
+const RELATION = "(?:d\\/o|s\\/o|w\\/o|c\\/o|son of|daughter of|wife of)";
+const RELATION_IN_BRACKETS = new RegExp(`[(\\[]\\s*${RELATION}(?![\\p{L}])[^)\\]]*[)\\]]?`, "giu");
+const RELATION_TAIL = new RegExp(`[\\s,]+${RELATION}(?![\\p{L}]).*$`, "iu");
+/** Signs that can sit inside one name. */
+const INSIDE_NAME = /^[\s.\-'\u2019]*$/;
+/** Signs that separate two different names. */
+const BETWEEN_NAMES = /[\/,|;:]/;
+/** One to three Latin capitals, as in "S." or "K. S.". */
+const INITIALS = /^(?:\p{Lu}\.?\s*){1,3}$/u;
+
+interface NameRun {
+  latin: boolean;
+  text: string;
+  /** Text between the previous run and this one. */
+  gap: string;
+}
+
+function pickRuns(runs: NameRun[], latin: boolean): { text: string; cut: boolean } {
+  let text = "";
+  let started = false;
+  let separated = false;
+  for (const run of runs) {
+    if (started && BETWEEN_NAMES.test(run.gap)) separated = true;
+    if (run.latin !== latin) continue;
+    if (!started) {
+      text = run.text;
+      started = true;
+    } else if (separated) {
+      return { text, cut: true };
+    } else {
+      text += ` ${run.text}`;
+    }
+    separated = false;
+  }
+  return { text, cut: false };
+}
+
+/**
+ * Sorts the text of one name slot into its Latin and its native spelling.
+ * Models copy bilingual lines such as "अनन्या त्रिपाठी - Ananya Tripathi"
+ * into one slot, so the slot is walked and grouped by script. A Latin
+ * initial inside a native name stays with it. A relation in brackets
+ * ("D/o ...") is dropped. Of two names in the same script the first is taken.
+ */
+export function splitNameSlot(raw: string): NameSlot {
+  const original = cleanName(raw);
+  if (NO_NAME.test(original)) return { latin: "", native: "", changed: false };
+
+  const slot = cleanName(original.replace(RELATION_IN_BRACKETS, " ").replace(RELATION_TAIL, ""));
+  let changed = slot !== original;
+  const hasLatin = /\p{Script=Latin}/u.test(slot);
+  if (!hasNonLatinLetters(slot)) {
+    return { latin: hasLatin ? slot : "", native: "", changed };
+  }
+
+  const runs: NameRun[] = [];
+  let gap = "";
+  for (const ch of slot) {
+    const last = runs[runs.length - 1];
+    if (!/\p{L}/u.test(ch)) {
+      // Vowel signs, joiners and digits belong to the letter before them.
+      if (last && gap === "" && /[\p{M}\p{N}\u200c\u200d]/u.test(ch)) last.text += ch;
+      else gap += ch;
+      continue;
+    }
+    const latin = /\p{Script=Latin}/u.test(ch);
+    if (last && last.latin === latin && INSIDE_NAME.test(gap)) last.text += gap + ch;
+    else runs.push({ latin, text: ch, gap });
+    gap = "";
+  }
+
+  // Latin initials next to a native run are part of the native name.
+  for (let i = runs.length - 2; i >= 0; i--) {
+    const run = runs[i];
+    const next = runs[i + 1];
+    if (run.latin && !next.latin && INITIALS.test(run.text) && INSIDE_NAME.test(next.gap)) {
+      next.text = run.text + next.gap + next.text;
+      next.gap = run.gap;
+      runs.splice(i, 1);
+    }
+  }
+  for (let i = 1; i < runs.length; i++) {
+    const run = runs[i];
+    const prev = runs[i - 1];
+    if (run.latin && !prev.latin && INITIALS.test(run.text) && INSIDE_NAME.test(run.gap)) {
+      prev.text += run.gap + run.text;
+      runs.splice(i, 1);
+      i--;
+    }
+  }
+
+  const latin = pickRuns(runs, true);
+  const native = pickRuns(runs, false);
+  if (latin.text || latin.cut || native.cut) changed = true;
+  // One native name and nothing else: keep the text exactly as it was read.
+  const nativeText = !latin.text && !native.cut && !changed ? slot : native.text;
+  return { latin: latin.text, native: nativeText, changed };
 }
 
 /**
@@ -121,21 +264,24 @@ export function parseDocReading(
   }
 
   // Models do put a native spelling in the English slot, or both spellings
-  // in one slot. Sort the pieces by script instead of trusting the slot.
-  const slots = [
+  // in one slot. Sort the text by script instead of trusting the slot.
+  const rawSlots = [
     byKey.get("fullnameen") ?? byKey.get("fullname") ?? byKey.get("name") ?? "",
     byKey.get("fullnamenative") ?? byKey.get("nativename") ?? "",
   ];
-  const pieces = slots.flatMap((slot) =>
-    hasNonLatinLetters(slot) && /\p{Script=Latin}/u.test(slot)
-      ? slot.split(/[\/|()\[\]]/).map((part) => part.trim())
-      : [slot]
-  );
-  const fullNameEn =
-    pieces.find((part) => /\p{L}/u.test(part) && !hasNonLatinLetters(part)) ?? "";
-  const fullNameNative =
-    pieces.find((part) => hasNonLatinLetters(part) && !/\p{Script=Latin}/u.test(part)) ?? "";
-  return { fullNameEn, fullNameNative, fields };
+  const [enSlot, nativeSlot] = rawSlots.map(splitNameSlot);
+  const nameNotes = rawSlots
+    .filter((_, i) => [enSlot, nativeSlot][i].changed)
+    .map(
+      (slot) =>
+        `Document name was read as "${cleanName(slot)}" and had to be split or trimmed, please check the name`
+    );
+  return {
+    fullNameEn: enSlot.latin || nativeSlot.latin,
+    fullNameNative: nativeSlot.native || enSlot.native,
+    nameNotes,
+    fields,
+  };
 }
 
 /** One reason per value the two models read differently. */
@@ -166,13 +312,21 @@ export function compareReadings(
 }
 
 export const MAX_NAME_CHARS = 120;
-/** Below this spelling similarity a name pair is never accepted without review. */
+/** At or below this spelling similarity a name pair is never accepted without review. */
 export const NAME_SIMILARITY_FLOOR = 0.5;
+/** The longer name may have at most this many times the characters of the shorter. */
+export const NAME_LENGTH_RATIO_MAX = 1.3;
 
-/** Control characters and line breaks become spaces, runs of spaces collapse. */
+/**
+ * The one cleaner for every name, from the client or from a model. Control
+ * characters and line breaks become spaces. Invisible format characters
+ * (bidi controls, BOM, soft hyphen) are removed, except ZWJ and ZWNJ, which
+ * are part of the spelling in Malayalam, Bengali and other scripts.
+ */
 export function cleanName(value: string): string {
   return value
-    .replace(/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/gu, " ")
+    .replace(/(?![\u200c\u200d])\p{Cf}/gu, "")
+    .replace(/[\p{Cc}\p{Zl}\p{Zp}]/gu, " ")
     .replace(/\s+/g, " ")
     .trim()
     .slice(0, MAX_NAME_CHARS);
@@ -187,10 +341,10 @@ export function sanitiseNameForPrism(value: string): string {
 }
 
 function lettersOnly(value: string): string[] {
-  return Array.from(value.normalize("NFC").toLowerCase().replace(/[^\p{L}\p{M}]/gu, ""));
+  return Array.from(value.normalize("NFC").toLowerCase().replace(/[^\p{L}\p{M}\p{N}]/gu, ""));
 }
 
-/** 1 minus the edit distance over the longer length, on lowercase letters only. */
+/** 1 minus the edit distance over the longer length, on lowercase letters and digits. */
 export function nameSimilarity(a: string, b: string): number {
   const x = lettersOnly(a);
   const y = lettersOnly(b);
@@ -212,8 +366,9 @@ export function nameSimilarity(a: string, b: string): number {
 
 /**
  * Null when the name pair can be accepted without review. Prism alone cannot
- * give that: an auto_match on two spellings below the similarity floor is
- * treated as needs_review, because the spoken name comes from the client.
+ * give that, because the spoken name comes from the client. An auto_match is
+ * treated as needs_review when one name is much longer than the other (added
+ * words such as a role) or when the spellings are too far apart.
  */
 export function prismFlagReason(
   result: PrismMatchResult,
@@ -224,8 +379,13 @@ export function prismFlagReason(
   if (result.verdict !== "auto_match") {
     return `Prism confidence ${confidence}: spoken "${spokenName}" vs document "${documentName}"`;
   }
-  if (nameSimilarity(spokenName, documentName) < NAME_SIMILARITY_FLOOR) {
-    return `Prism confidence ${confidence}, but spoken "${spokenName}" and document "${documentName}" are spelled too differently to accept without review`;
+  const pair = `spoken "${spokenName}" and document "${documentName}"`;
+  const lengths = [lettersOnly(spokenName).length, lettersOnly(documentName).length];
+  if (Math.max(...lengths) > NAME_LENGTH_RATIO_MAX * Math.min(...lengths)) {
+    return `Prism confidence ${confidence}, but ${pair} differ too much in length to accept without review`;
+  }
+  if (nameSimilarity(spokenName, documentName) <= NAME_SIMILARITY_FLOOR) {
+    return `Prism confidence ${confidence}, but ${pair} are spelled too differently to accept without review`;
   }
   return null;
 }
@@ -238,6 +398,8 @@ export interface MergedFields {
 /**
  * Card fields from the document, with the holder's spoken values on top.
  * Where both exist and differ, the spoken value is kept and a reason is added.
+ * A value only the participant gave is kept too, with a reason, since nothing
+ * on the document backs it.
  * Fields that neither source has are reported as missing.
  */
 export function mergeFields(
@@ -253,6 +415,7 @@ export function mergeFields(
 
   const fields: Record<string, string> = {};
   const differs: string[] = [];
+  const unbacked: string[] = [];
   const missing: string[] = [];
   for (const name of fieldNames) {
     const fromDoc = documentFields[name] ?? "";
@@ -260,11 +423,14 @@ export function mergeFields(
     if (spoken && fromDoc && !sameValue(spoken, fromDoc)) {
       differs.push(`Spoken ${name} "${spoken}" differs from document "${fromDoc}"`);
     }
+    if (spoken && !fromDoc) {
+      unbacked.push(`${name} was given by the participant and is not on the document`);
+    }
     const value = spoken || fromDoc;
     if (value) fields[name] = value;
     else missing.push(`Missing required field: ${name}`);
   }
-  return { fields, reasons: [...differs, ...missing] };
+  return { fields, reasons: [...differs, ...unbacked, ...missing] };
 }
 
 export function decideStatus(flagReasons: readonly string[]): CardStatus {

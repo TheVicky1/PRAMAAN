@@ -17,11 +17,50 @@ export interface RateLimitResult {
   retryAfterSeconds: number;
 }
 
-/** First address in x-forwarded-for (Render sets it), else "unknown". */
+/**
+ * Address used as the rate-limit key.
+ *
+ * x-forwarded-for is a list: each proxy appends the address it received the
+ * request from. Entries on the left can be typed by the client, so the first
+ * one must not be trusted (a new made-up value per request would dodge the
+ * limit). The entry our own proxy appended is on the right. By default the
+ * rightmost entry is used. If the host puts more than one proxy in front of
+ * the app, set PRAMAAN_PROXY_HOPS to that number so the client's address is
+ * picked (2 = second from the right). Too small a number only makes more
+ * people share one allowance; it never lets a client pick its own key.
+ */
 export function clientIp(request: Request): string {
-  const forwarded = request.headers.get("x-forwarded-for");
-  const first = forwarded?.split(",")[0]?.trim();
-  return first || "unknown";
+  const parts = (request.headers.get("x-forwarded-for") ?? "")
+    .split(",")
+    .map((part) => part.trim())
+    .filter(Boolean);
+  if (parts.length === 0) return "unknown";
+  const configured = Number(process.env.PRAMAAN_PROXY_HOPS);
+  const hops = Number.isInteger(configured) && configured >= 1 ? configured : 1;
+  const picked = parts[Math.max(0, parts.length - hops)];
+  return picked.slice(0, 64);
+}
+
+/** Upper bound on tracked keys, so the map cannot grow without limit. */
+export const MAX_RATE_LIMIT_KEYS = 20_000;
+let lastSweep = 0;
+
+function sweep(now: number): void {
+  if (now - lastSweep < 30_000 && buckets.size < MAX_RATE_LIMIT_KEYS) return;
+  lastSweep = now;
+  for (const [key, bucket] of buckets) {
+    if (bucket.resetAt <= now) buckets.delete(key);
+  }
+  // Still full of live keys: drop the oldest entries first.
+  for (const key of buckets.keys()) {
+    if (buckets.size < MAX_RATE_LIMIT_KEYS) break;
+    buckets.delete(key);
+  }
+}
+
+/** Test helper: number of keys being tracked. */
+export function rateLimitKeyCount(): number {
+  return buckets.size;
 }
 
 /**
@@ -34,6 +73,7 @@ export function checkRateLimit(
   windowMs: number,
   now: number = Date.now()
 ): RateLimitResult {
+  sweep(now);
   const bucket = buckets.get(key);
   if (!bucket || bucket.resetAt <= now) {
     buckets.set(key, { count: 1, resetAt: now + windowMs });
@@ -52,6 +92,7 @@ export function checkRateLimit(
 /** Test helper. */
 export function resetRateLimits(): void {
   buckets.clear();
+  lastSweep = 0;
 }
 
 export function isTooLarge(

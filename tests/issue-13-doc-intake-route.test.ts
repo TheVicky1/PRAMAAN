@@ -4,6 +4,7 @@ import { resetRateLimits } from "@/lib/intake/guards";
 import {
   DOC_INTAKE_RATE_LIMIT,
   SECOND_CHECK_FAILED_REASON,
+  matchesDeclaredType,
   runDocIntake,
   saveCard,
   type DocIntakeDeps,
@@ -94,6 +95,13 @@ function buildRequest(options: FormOptions = {}): Request {
 }
 
 const NATIVE = "கார்த்திக் ராவ்";
+/** Transliteration mock that answers by direction. */
+function mockTransliteration(toEnglish: string, toNative: string) {
+  vi.mocked(sarvam.transliterateName).mockImplementation(async (p) =>
+    p.targetLanguageCode === "en-IN" ? toEnglish : toNative
+  );
+}
+
 const SPOKEN = { fullNameEn: "Karthik Rao", fullNameNative: NATIVE, fields: {} };
 
 beforeEach(() => {
@@ -149,6 +157,73 @@ describe("POST /api/doc-intake refusals", () => {
     expect(sarvam.extractDocument).not.toHaveBeenCalled();
   });
 
+  it("checks real PNG, JPEG and PDF signatures against the declared type", () => {
+    const png = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 0x0d]);
+    const jpeg = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10, 0x4a, 0x46, 0x49, 0x46]);
+    expect(matchesDeclaredType(png, "image/png")).toBe(true);
+    expect(matchesDeclaredType(jpeg, "image/jpeg")).toBe(true);
+    expect(matchesDeclaredType(jpeg, "IMAGE/JPEG; charset=binary")).toBe(true);
+    expect(matchesDeclaredType(PDF_BYTES, "application/pdf")).toBe(true);
+    expect(matchesDeclaredType(png, "image/jpeg")).toBe(false);
+    expect(matchesDeclaredType(jpeg, "image/png")).toBe(false);
+    expect(matchesDeclaredType(png, "application/pdf")).toBe(false);
+    expect(matchesDeclaredType(Buffer.from("GIF89a"), "image/gif")).toBe(false);
+    expect(matchesDeclaredType(Buffer.alloc(0), "image/png")).toBe(false);
+  });
+
+  it("accepts real PNG and JPEG uploads and names them by type", async () => {
+    mockDb();
+    mockSecondModel(READING);
+    const png = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1, 2, 3]);
+    const jpeg = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 1, 2, 3]);
+    expect((await POST(buildRequest({ bytes: png, type: "image/png" }))).status).toBe(201);
+    expect((await POST(buildRequest({ bytes: jpeg, type: "image/jpeg" }))).status).toBe(201);
+    const names = vi.mocked(sarvam.extractDocument).mock.calls.map(([p]) => p.filename);
+    expect(names).toEqual(["document.png", "document.jpeg"]);
+  });
+
+  it("wipes the upload in finally when the signature check returns 415", async () => {
+    mockDb();
+    const fill = vi.spyOn(Buffer.prototype, "fill");
+    const bytes = Buffer.concat([Buffer.from("not a png at all"), Buffer.alloc(50, 0x42)]);
+    const res = await POST(buildRequest({ bytes, type: "image/png" }));
+    expect(res.status).toBe(415);
+    const wiped = fill.mock.contexts.filter(
+      (buffer, i) => (buffer as Buffer).length === bytes.length && fill.mock.calls[i][0] === 0
+    );
+    expect(wiped).toHaveLength(1);
+    expect((wiped[0] as Buffer).every((b) => b === 0)).toBe(true);
+    expect(sarvam.extractDocument).not.toHaveBeenCalled();
+  });
+
+  it("returns 400 for an empty file", async () => {
+    mockDb();
+    const form = new FormData();
+    form.append("document", new File([], "empty.pdf", { type: "application/pdf" }));
+    form.append("eventId", EVENT_ID);
+    form.append("languageCode", "ta-IN");
+    const req = new Request("http://localhost:3000/api/doc-intake", {
+      method: "POST",
+      body: form,
+      headers: { "content-length": "300" },
+    });
+    const res = await POST(req);
+    expect(res.status).toBe(400);
+    expect((await res.json()).code).toBe("DOCUMENT_REQUIRED");
+  });
+
+  it("returns 400 when the spoken English name has no Latin letter", async () => {
+    mockDb();
+    for (const fullNameEn of ["", "   ", "கார்த்திக்", "12345", "!!!"]) {
+      const res = await POST(buildRequest({ spokenDraft: { fullNameEn, fields: {} } }));
+      expect(res.status).toBe(400);
+      const body = await res.json();
+      expect(body.code).toBe("BAD_SPOKEN_DRAFT");
+      expect(body.error).toBe("spokenDraft.fullNameEn must be the name written in English letters");
+    }
+    expect(sarvam.extractDocument).not.toHaveBeenCalled();
+  });
+
   it("returns 400 for a bad language, event id, spoken draft or missing file", async () => {
     mockDb();
     const badLanguage = await POST(buildRequest({ languageCode: "fr-FR" }));
@@ -183,6 +258,9 @@ describe("POST /api/doc-intake refusals", () => {
     expect(Number(res.headers.get("Retry-After"))).toBeGreaterThan(0);
     const otherEvent = buildRequest({ eventId: "44444444-4444-4444-8444-444444444444" });
     expect((await POST(otherEvent)).status).toBe(429);
+    // Entries the client types on the left of x-forwarded-for do not give a new allowance.
+    const spoofed = buildRequest({ headers: { "x-forwarded-for": "10.9.8.7, 203.0.113.9" } });
+    expect((await POST(spoofed)).status).toBe(429);
     const otherIp = buildRequest({ headers: { "x-forwarded-for": "203.0.113.10" } });
     expect((await POST(otherIp)).status).toBe(201);
   });
@@ -217,6 +295,18 @@ describe("POST /api/doc-intake failures", () => {
     );
     expect((await POST(buildRequest())).status).toBe(504);
     expect(sarvam.chatComplete).not.toHaveBeenCalled();
+    expect(insertCalls(db)).toHaveLength(0);
+  });
+
+  it("returns 504 and inserts nothing when 105B times out", async () => {
+    const db = mockDb();
+    mockSecondModel(READING);
+    vi.mocked(sarvam.chatComplete).mockRejectedValueOnce(
+      new sarvam.SarvamApiError("aborted", 504, "/v2/chat/completions")
+    );
+    const res = await POST(buildRequest());
+    expect(res.status).toBe(504);
+    expect((await res.json()).code).toBe("STRUCTURE_FAILED");
     expect(insertCalls(db)).toHaveLength(0);
   });
 
@@ -319,11 +409,19 @@ describe("POST /api/doc-intake decisions", () => {
   it("accepts a client native name that only differs by Unicode form or spaces", async () => {
     mockDb();
     mockSecondModel(READING);
-    vi.mocked(sarvam.transliterateName).mockResolvedValue(NATIVE.normalize("NFD"));
-    const draft = { ...SPOKEN, fullNameNative: `  ${NATIVE.normalize("NFC")} ` };
-    const body = await (await POST(buildRequest({ spokenDraft: draft }))).json();
+    // A Devanagari nukta letter has two spellings: one code point (U+095B)
+    // or the base letter plus the nukta sign. Only normalising makes them equal.
+    const oneCodePoint = "कार्तिक रा\u095b";
+    const twoCodePoints = "कार्तिक रा\u091c\u093c";
+    expect(oneCodePoint).not.toBe(twoCodePoints);
+    vi.mocked(sarvam.transliterateName).mockResolvedValue(twoCodePoints);
+    const draft = { ...SPOKEN, fullNameNative: `  ${oneCodePoint} ` };
+    const body = await (
+      await POST(buildRequest({ spokenDraft: draft, languageCode: "hi-IN" }))
+    ).json();
     expect(body.status).toBe("pending");
     expect(body.flagReasons).toEqual([]);
+    expect(body.fullNameNative).toBe(oneCodePoint);
   });
 
   it("flags a client native name that differs from the server transliteration", async () => {
@@ -371,21 +469,93 @@ describe("POST /api/doc-intake decisions", () => {
       mockDb();
       mockSecondModel(reading);
       vi.mocked(sarvam.chatComplete).mockResolvedValue(reading);
-      vi.mocked(sarvam.transliterateName).mockResolvedValue("கார்திக் ராவ்");
+      mockTransliteration("Karthik Rao", "கார்திக் ராவ்");
     };
+    const toEnglishCalls = () =>
+      vi.mocked(sarvam.transliterateName).mock.calls.filter(([p]) => p.targetLanguageCode === "en-IN");
+    const toNativeCalls = () =>
+      vi.mocked(sarvam.transliterateName).mock.calls.filter(([p]) => p.targetLanguageCode !== "en-IN");
 
-    it("uses the printed native name and does not transliterate", async () => {
+    it("uses the printed native name once it reads like the English name", async () => {
       useReading(withNative());
       const body = await (await POST(buildRequest())).json();
       expect(body).toMatchObject({ status: "pending", fullNameNative: DOC_NATIVE, flagReasons: [] });
-      expect(sarvam.transliterateName).not.toHaveBeenCalled();
+      expect(toEnglishCalls()).toEqual([
+        [{ input: DOC_NATIVE, sourceLanguageCode: "ta-IN", targetLanguageCode: "en-IN" }],
+      ]);
+      expect(toNativeCalls()).toHaveLength(0);
+    });
+
+    it("uses the printed Odia name instead of a wrong machine transliteration", async () => {
+      const reading = JSON.stringify({
+        fullNameEn: "Subhashree Panda",
+        fullNameNative: "ସୁଭଶ୍ରୀ ପଣ୍ଡା",
+        fields: { college: "IIT Madras", role: "Mentor" },
+      });
+      useReading(reading);
+      mockTransliteration("Subhashri Panda", "ସୁଭାଷ୍ରୀ ପାଣ୍ଡେ");
+      const body = await (await POST(buildRequest({ languageCode: "od-IN" }))).json();
+      expect(body).toMatchObject({
+        status: "pending",
+        fullNameEn: "Subhashree Panda",
+        fullNameNative: "ସୁଭଶ୍ରୀ ପଣ୍ଡା",
+        flagReasons: [],
+      });
+      expect(toNativeCalls()).toHaveLength(0);
+    });
+
+    it("does not put a Devanagari name on a Tamil card", async () => {
+      const reading = JSON.stringify({
+        fullNameEn: "Ananya Tripathi",
+        fullNameNative: "अनन्या त्रिपाठी",
+        fields: { college: "IIT Madras", role: "Mentor" },
+      });
+      useReading(reading);
+      mockTransliteration("Ananya Tripathi", "அனன்யா திரிபாதி");
+      const body = await (await POST(buildRequest({ languageCode: "ta-IN" }))).json();
+      expect(body.status).toBe("flagged");
+      expect(body.fullNameNative).toBe("அனன்யா திரிபாதி");
+      expect(body.flagReasons).toEqual([
+        'Native name "अनन्या त्रिपाठी" is printed on the document but was not used: it is not in Tamil script',
+      ]);
+      expect(toEnglishCalls()).toHaveLength(0);
+    });
+
+    it("does not take another person's native name printed next to the holder's English name", async () => {
+      const reading = JSON.stringify({
+        fullNameEn: "Ananya Tripathi",
+        fullNameNative: "रमेश त्रिपाठी",
+        fields: { college: "IIT Madras", role: "Mentor" },
+      });
+      useReading(reading);
+      mockTransliteration("Ramesh Tripathi", "अनन्या त्रिपाठी");
+      const body = await (await POST(buildRequest({ languageCode: "hi-IN" }))).json();
+      expect(body.status).toBe("flagged");
+      expect(body.fullNameNative).toBe("अनन्या त्रिपाठी");
+      expect(body.flagReasons).toEqual([
+        'Native name "रमेश त्रिपाठी" is printed on the document but was not used: it reads as "Ramesh Tripathi", which does not match "Ananya Tripathi"',
+      ]);
+    });
+
+    it("falls back and flags when the printed native name cannot be checked", async () => {
+      useReading(withNative());
+      vi.mocked(sarvam.transliterateName).mockImplementation(async (p) => {
+        if (p.targetLanguageCode === "en-IN") throw new Error("down");
+        return "கார்திக் ராவ்";
+      });
+      const body = await (await POST(buildRequest())).json();
+      expect(body.status).toBe("flagged");
+      expect(body.fullNameNative).toBe("கார்திக் ராவ்");
+      expect(body.flagReasons).toEqual([
+        `Native name "${DOC_NATIVE}" is printed on the document but was not used: it could not be checked against the English name`,
+      ]);
     });
 
     it("accepts a client native name that equals the printed one", async () => {
       useReading(withNative());
       const body = await (await POST(buildRequest({ spokenDraft: SPOKEN }))).json();
       expect(body).toMatchObject({ status: "pending", fullNameNative: DOC_NATIVE, flagReasons: [] });
-      expect(sarvam.transliterateName).not.toHaveBeenCalled();
+      expect(toNativeCalls()).toHaveLength(0);
     });
 
     it("flags a client native name that differs from the printed one", async () => {
@@ -409,7 +579,7 @@ describe("POST /api/doc-intake decisions", () => {
       const body = await (await POST(buildRequest({ spokenDraft: draft }))).json();
       expect(body.status).toBe("flagged");
       expect(body.fullNameNative).toBe("கார்திக் ராவ்");
-      expect(sarvam.transliterateName).toHaveBeenCalledTimes(1);
+      expect(toNativeCalls()).toHaveLength(1);
     });
 
     it("makes an English name from a native-only document and flags it", async () => {
@@ -484,11 +654,35 @@ describe("POST /api/doc-intake decisions", () => {
     vi.mocked(sarvam.chatComplete).mockResolvedValue(partial);
     const draft = { ...SPOKEN, fields: { Role: "Mentor", isAdmin: "true", status: "valid" } };
     const body = await (await POST(buildRequest({ spokenDraft: draft }))).json();
-    expect(body.status).toBe("pending");
     expect(JSON.parse(String(insertCalls(db)[0][1]?.[5]))).toEqual({
       college: "IIT Madras",
       role: "Mentor",
     });
+    // The role is only the participant's word, so the card is not left pending.
+    expect(body.status).toBe("flagged");
+    expect(body.flagReasons).toEqual([
+      "role was given by the participant and is not on the document",
+    ]);
+  });
+
+  it("flags the card when the document name slot had to be split", async () => {
+    mockDb();
+    const reading = JSON.stringify({
+      fullNameEn: "கார்த்திக் ராவ் / Kartik Rao",
+      fields: { college: "IIT Madras", role: "Mentor" },
+    });
+    mockSecondModel(reading);
+    vi.mocked(sarvam.chatComplete).mockResolvedValue(reading);
+    mockTransliteration("Karthik Rao", "கார்திக் ராவ்");
+    const body = await (await POST(buildRequest())).json();
+    expect(body).toMatchObject({
+      status: "flagged",
+      fullNameEn: "Kartik Rao",
+      fullNameNative: "கார்த்திக் ராவ்",
+    });
+    expect(body.flagReasons).toEqual([
+      'Document name was read as "கார்த்திக் ராவ் / Kartik Rao" and had to be split or trimmed, please check the name',
+    ]);
   });
 
   it("flags the Prism middle band and keeps the holder's spelling", async () => {

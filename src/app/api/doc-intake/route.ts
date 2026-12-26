@@ -53,12 +53,18 @@ function fail(
   return NextResponse.json({ error, code }, { status, headers });
 }
 
-function parseSpokenDraft(raw: FormDataEntryValue | null): SpokenDraft | null | "invalid" {
+type SpokenDraftProblem = "invalid" | "no-english-name";
+
+function parseSpokenDraft(raw: FormDataEntryValue | null): SpokenDraft | null | SpokenDraftProblem {
   if (raw === null || raw === "") return null;
   if (typeof raw !== "string") return "invalid";
   try {
     const parsed = SpokenDraftSchema.safeParse(JSON.parse(raw));
-    return parsed.success ? parsed.data : "invalid";
+    if (!parsed.success) return "invalid";
+    // The English name is compared with the document and printed on the
+    // card, so a draft must carry one, in Latin letters.
+    if (!/\p{Script=Latin}/u.test(parsed.data.fullNameEn)) return "no-english-name";
+    return parsed.data;
   } catch {
     return "invalid";
   }
@@ -113,6 +119,13 @@ export async function POST(
   }
 
   const spokenDraft = parseSpokenDraft(form.get("spokenDraft"));
+  if (spokenDraft === "no-english-name") {
+    return fail(
+      400,
+      "spokenDraft.fullNameEn must be the name written in English letters",
+      "BAD_SPOKEN_DRAFT"
+    );
+  }
   if (spokenDraft === "invalid") {
     return fail(400, "spokenDraft must be JSON with fullNameEn, fullNameNative and fields", "BAD_SPOKEN_DRAFT");
   }

@@ -18,10 +18,13 @@ import {
   cleanName,
   compareReadings,
   decideStatus,
+  isEntirelyInScript,
   mergeFields,
+  nameSimilarity,
   parseDocReading,
   prismFlagReason,
   sanitiseNameForPrism,
+  scriptNameOf,
   type DocReading,
 } from "./doc-fields";
 
@@ -32,6 +35,12 @@ export const ALLOWED_DOC_TYPES = ["application/pdf", "image/png", "image/jpeg"] 
  * can sit behind one address, so this is well above one person's needs.
  */
 export const DOC_INTAKE_RATE_LIMIT = 20;
+
+/**
+ * A native name printed on the document is used only if, turned into English
+ * letters, it is at least this similar to the document's English name.
+ */
+export const PRINTED_NATIVE_MIN_SIMILARITY = 0.6;
 
 export const SECOND_CHECK_FAILED_REASON =
   "Second model check could not run, fields were read by one model only";
@@ -231,7 +240,7 @@ export async function runDocIntake(
     const spokenForPrism = sanitiseNameForPrism(spokenName);
     const documentName = first.fullNameEn;
     const documentNative = first.fullNameNative;
-    const flagReasons: string[] = [];
+    const flagReasons: string[] = [...(first.nameNotes ?? [])];
 
     // The holder's own spelling wins. A differing document only adds a flag.
     let fullNameEn = spokenName || documentName;
@@ -263,11 +272,21 @@ export async function runDocIntake(
     }
 
     const comparesNames = Boolean(spokenForPrism && documentName);
-    const [prism, second] = await Promise.allSettled([
+    const nativeInScript = isEntirelyInScript(documentNative, input.languageCode);
+    const [prism, second, nativeAsEnglish] = await Promise.allSettled([
       comparesNames
         ? deps.verifyMatchWithPrism({ spokenName: spokenForPrism, documentName })
         : Promise.resolve(null),
       deps.secondOpinionComplete({ messages }),
+      // Read the printed native name back into English letters, to check it
+      // is the same name as the English one and not someone else's.
+      nativeInScript && documentName
+        ? deps.transliterateName({
+            input: documentNative,
+            sourceLanguageCode: input.languageCode,
+            targetLanguageCode: "en-IN",
+          })
+        : Promise.resolve(null),
     ]);
 
     let prismConfidence: number | null = null;
@@ -299,12 +318,36 @@ export async function runDocIntake(
     flagReasons.push(...secondReasons, ...merged.reasons);
 
     // The native name is never taken from the client unchecked. The check
-    // is the spelling printed on the document when the document is about the
-    // same person, else a machine transliteration of the name we kept. A
-    // native name sent by the client is the holder's version, so it is kept,
-    // but only an exact match avoids a flag.
+    // is the spelling printed on the document when that spelling can be
+    // trusted, else a machine transliteration of the name we kept. A native
+    // name sent by the client is the holder's version, so it is kept, but
+    // only an exact match avoids a flag.
     const suppliedNative = spokenName ? cleanName(spoken?.fullNameNative ?? "") : "";
-    const printedNative = namesAgree ? documentNative : "";
+    let printedNative = "";
+    if (documentNative && namesAgree) {
+      // Trusted only if it is in the card's script and is the same name as
+      // the document's English name. With no English name on the document,
+      // the English name was made from it above, so the tie already holds.
+      let notUsed = "";
+      if (!nativeInScript) {
+        notUsed = `it is not in ${scriptNameOf(input.languageCode)} script`;
+      } else if (documentName) {
+        const asEnglish =
+          nativeAsEnglish.status === "fulfilled" ? cleanName(nativeAsEnglish.value ?? "") : "";
+        if (!asEnglish) {
+          notUsed = "it could not be checked against the English name";
+        } else if (nameSimilarity(asEnglish, documentName) < PRINTED_NATIVE_MIN_SIMILARITY) {
+          notUsed = `it reads as "${asEnglish}", which does not match "${documentName}"`;
+        }
+      }
+      if (notUsed) {
+        flagReasons.push(
+          `Native name "${documentNative}" is printed on the document but was not used: ${notUsed}`
+        );
+      } else {
+        printedNative = documentNative;
+      }
+    }
     let reference = printedNative;
     if (!reference) {
       try {

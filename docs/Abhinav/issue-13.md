@@ -3,7 +3,7 @@
 - Issue: [#13](https://github.com/TheVicky1/PRAMAAN/issues/13)
 - PR: #43
 - Assignee: Abhinav Singh (`@OfficialAbhinavSingh`)
-- Status: built, unit tested, and run live on 26 Dec 2026 against the real Sarvam API and a local Postgres.
+- Status: built, unit tested, and run live on 26 Dec 2026 against the real Sarvam API and a local Postgres. The review fixes of 27 Dec (section 7) are unit tested only and have not been run live.
 - Depends on: PR #41 (`fix/sarvam-wrappers`). This branch is rebased on it and needs it merged first.
 
 ## 1. What Was Solved
@@ -27,25 +27,26 @@ A card with one or more flag reasons is saved as `flagged`, so an organiser look
 | `src/lib/intake/doc-intake.ts` | The pipeline, `saveCard`, `releaseUpload` |
 | `src/lib/intake/doc-fields.ts` | Pure helpers: tolerant JSON parsing, name handling, comparison, flag reasons, status |
 | `src/lib/intake/guards.ts` | Shared size and rate limit guards (same file as the other intake branches) |
+| `tests/intake-guards.test.ts` | Shared tests for the guards, 8 tests (same file on the other intake branches) |
 | `src/lib/sarvam/token-factory.ts` | New wrapper for the second model |
-| `tests/issue-13-doc-fields.test.ts` | 15 unit tests |
-| `tests/issue-13-doc-intake-route.test.ts` | 38 route and pipeline tests |
-| `.env.example` | Adds `SARVAM_SECOND_MODEL` |
+| `tests/issue-13-doc-fields.test.ts` | 29 unit tests |
+| `tests/issue-13-doc-intake-route.test.ts` | 49 route and pipeline tests |
+| `.env.example` | Adds `SARVAM_SECOND_MODEL` and the shared `PRAMAAN_PROXY_HOPS` block |
 
 ## 3. Approach & How It Was Solved
 
-Request: multipart form with `document` (file), `eventId` (uuid), `languageCode` (one of the 10 codes), and optional `spokenDraft` (JSON string: `fullNameEn`, `fullNameNative`, `fields`).
+Request: multipart form with `document` (file), `eventId` (uuid), `languageCode` (one of the 10 codes), and optional `spokenDraft` (JSON string: `fullNameEn`, `fullNameNative`, `fields`). When a `spokenDraft` is sent, its `fullNameEn` must contain Latin letters, otherwise the request is refused with 400.
 
 Response: `201` with exactly `DocIntakeResponse`. Errors are `ApiErrorResponse` with a `code`.
 
 Steps, in order:
 
-1. Guards, before the body is read: a missing or non-numeric Content-Length gives 411, one over the limit gives 413, then the rate limit of 20 uploads per minute per IP (429 with `Retry-After`). The key is the route and the IP only, so a client cannot get a fresh allowance by changing `eventId`. After the form is read: file size (413), type (415), form fields (400). The first bytes must match the declared type (415).
+1. Guards, before the body is read: a missing or non-numeric Content-Length gives 411, one over the limit gives 413, then the rate limit of 20 uploads per minute per address (429 with `Retry-After`). The key is the route and the address only, so a client cannot get a fresh allowance by changing `eventId`. The address is the rightmost entry of `x-forwarded-for`, the one our own proxy appended; entries further left can be typed by the client and are ignored. `PRAMAAN_PROXY_HOPS` moves the pick further left when more than one proxy sits in front of the app. The right value for Render has not been checked. After the form is read: file size (413), type (415), form fields (400). The first bytes must match the declared type (415).
 2. Load the event's `theme_config.fields`. 404 if the event does not exist. `name` is dropped from the list because the name travels as `fullNameEn`.
 3. `extractDocument` in page text mode, with the participant's `languageCode`. The upload is wiped right after this call returns or throws.
-4. 105B (`chatComplete`) turns the text into `{fullNameEn, fullNameNative, fields}`. The parser accepts code fences and prose around the JSON, keeps only the event's fields, and caps each value at 200 characters.
+4. 105B (`chatComplete`) turns the text into `{fullNameEn, fullNameNative, fields}`. The parser accepts code fences and prose around the JSON, keeps only the event's fields, and caps each value at 200 characters. Name slots are sorted by script, see "Reading the name slots".
 5. In parallel: `verifyMatchWithPrism` (only when both a spoken name and a document name exist) and the Token Factory model with the same prompt. The spoken name comes from the client, so quotes, control characters and line breaks are removed and it is capped at 120 characters first.
-6. Spelling floor. Prism alone cannot clear a name. If the edit-distance similarity of the two names (lowercase, letters only) is below 0.5, an `auto_match` is treated as needs review and the card is flagged. "Karthik" vs "Kartik" scores 0.86 and passes. "Karthik" vs "Suresh" does not.
+6. Spelling floor. Prism alone cannot clear a name, because the spoken name comes from the client. An `auto_match` is treated as needs review, and the card is flagged, in two cases. One: the longer name has more than 1.3 times the letters and digits of the shorter, which catches added words ("Kartik Rao Organiser", "Ananya Tripathi (STAFF 1)"). Two: the edit-distance similarity (lowercase, letters and digits) is 0.5 or lower. "Karthik" vs "Kartik" scores 0.86 and passes. "Karthik" vs "Suresh" does not. A holder who speaks only a first name against a full name on the document is flagged by the length rule too.
 7. Names. The holder's spoken name is kept when there is one. The document name is never swapped in silently; a difference only adds a flag reason. With no spoken draft, the document name is used.
 8. Native name, see below.
 9. `saveCard` inserts into `cards` with `prism_confidence` and `flag_reasons`.
@@ -62,14 +63,33 @@ So each stage has one job:
 
 The two language-model readings are compared. Both rest on the same OCR text, so an OCR misread would not be caught by this check. Running a second Document AI job in field mode as a third reading would catch some of those, at double the page cost. That is left out for now.
 
+### Reading the name slots
+
+Models do not always put the right spelling in the right slot. They copy a bilingual line such as "अनन्या त्रिपाठी - Ananya Tripathi" into one slot, or put the native spelling in the English slot. So the parser does not trust the slot. It walks the text and groups it by script (Latin or not), whatever sits between the two spellings: a slash, a dash, a comma, brackets or just a space.
+
+- A Latin initial inside a native name stays with the native name: "S. முருகேசன்".
+- A Latin name around a bracketed native spelling stays whole: "Mohammed (मोहम्मद) Rafi" gives "Mohammed Rafi".
+- A relation in brackets or after the name ("D/o", "S/o", "W/o", "C/o", "son of", "daughter of", "wife of") is dropped and never read as the name.
+- Of two names in the same script separated by `/` or `,`, the first is taken.
+- "N/A", "NA", "none", "null", "-" and "unknown" count as no name.
+
+Whenever a slot had to be split or trimmed, the card is flagged with what was read, so the organiser checks the name.
+
+All names, from the client and from the models, go through one cleaner. It removes control characters, line breaks and invisible format characters (bidi controls, BOM, soft hyphen). It keeps ZWJ and ZWNJ, because they are part of the spelling in Malayalam (chillu letters), Bengali and other scripts.
+
 ### Native-script name
 
 The native name is never taken from the client unchecked. The reference it is checked against is chosen like this:
 
-1. If the document prints the name in native script, and the document is about the same person (no spoken name, or the name check passed), the printed spelling is the reference. No transliteration call is made.
-2. Otherwise the server transliterates the English name it kept.
+1. The spelling printed on the document, but only when all of these hold:
+   - the document is about the same person (no spoken name, or the name check passed);
+   - the printed name is entirely in the script of the card's language (Devanagari for Hindi and Marathi, Tamil, Telugu, Kannada, Malayalam, Bengali, Gujarati, Gurmukhi, Odia);
+   - turned into English letters by `transliterateName`, it is at least 0.6 similar to the document's English name. This ties the two spellings together, so a signatory's or a parent's native name next to the holder's English name is not picked up.
+2. Otherwise the server transliterates the English name it kept. If a printed native name was passed over, the card is flagged with what was printed and why: `Native name "X" is printed on the document but was not used: it is not in Tamil script`.
 
 If the client sent a native name, it is kept because it is the holder's version, but the card is flagged unless it equals the reference after trimming and Unicode NFC normalisation. If the client sent none, the reference is used.
+
+The 0.6 tie is a weak check when two people share a long surname: a parent's name can still pass it. It was chosen to let honest spelling differences through. It has not been tuned on real documents.
 
 Machine transliteration gets names wrong. Live, `transliterateName` turned "Subhashree Panda" into "ସୁଭାଷ୍ରୀ ପାଣ୍ଡେ" (a different surname) while the letter prints "ସୁଭଶ୍ରୀ ପଣ୍ଡା". So a flag against a transliteration does not mean the participant is wrong. The reason text says so: `... differs from the machine transliteration "Y". Either one may be wrong, please check the spelling`. Expect these flags for correct names whenever the document has no native spelling.
 
@@ -86,15 +106,18 @@ Plain sentences for the organiser queue, for example:
 - `Second model check could not run, fields were read by one model only`
 - `Spoken college "IIT Bombay" differs from document "IIT Madras"`
 - `Missing required field: role`
+- `role was given by the participant and is not on the document`
+- `Document name was read as "X" and had to be split or trimmed, please check the name`
+- `Native name "X" is printed on the document but was not used: it reads as "Y", which does not match "Z"`
 - `Native name "X" was supplied by the participant and differs from "Y" printed on the document`
 
-Two readings count as the same when they match after removing case, whitespace and punctuation. `prismConfidence` is Prism's own number. It is `null` when Prism was skipped or failed; the route never makes one up.
+Two readings count as the same when they match after ignoring case, spaces, dots, commas and quotes. Every other sign counts, so "A+" and "A-" differ. Values of three characters or fewer (grades, blood groups) are compared exactly, bar case and outer spaces. `prismConfidence` is Prism's own number. It is `null` when Prism was skipped or failed; the route never makes one up.
 
 Token Factory: `POST /v2/chat/completions` with the model id from `SARVAM_SECOND_MODEL` (default `gemma4`), `reasoning_effort: "low"`, `max_tokens: 2048`, 30 s timeout, no retry.
 
 ### Document retention
 
-Our side: the upload is read into memory once. It is never written to disk, never stored in the database, and never logged. `releaseUpload` overwrites the buffer with zeros and drops the reference. It runs in a `finally` right after extraction, again in a `finally` around the whole pipeline, and again in the route. No temp file is used. We delete our copy at once.
+Our side: the upload is read into one buffer. `releaseUpload` overwrites that buffer with zeros and drops the reference. It runs in a `finally` right after extraction, again in a `finally` around the whole pipeline, and again in the route, including on the early 415 return. Nothing reaches disk, the database or the logs, and no temp file is used. Two other copies exist in memory that we cannot zero: the `File` from the parsed form, and the `Blob` the wrapper builds to send to Sarvam. They live until the garbage collector frees them.
 
 The extracted full text is also not stored, logged or returned. Only the capped field values reach the card.
 
@@ -111,9 +134,10 @@ This route saves a card at intake. The voice route does not. If the draft token 
 | Content-Length missing or not a number | 411, body not read |
 | File over 5 MB, or Content-Length over the limit | 413 |
 | Type other than PDF, PNG, JPEG, or bytes that do not match the type | 415 |
-| Bad `languageCode`, `eventId`, `spokenDraft`, or no file | 400 |
+| Bad `languageCode`, `eventId`, `spokenDraft`, no file, or an empty file | 400 |
+| `spokenDraft.fullNameEn` empty or with no Latin letter | 400 `BAD_SPOKEN_DRAFT` |
 | Unknown event | 404, no Sarvam call |
-| More than 20 uploads a minute from one IP, any event | 429 with `Retry-After`, form not read |
+| More than 20 uploads a minute from one address, any event | 429 with `Retry-After`, form not read |
 | Document AI fails | 502, nothing saved |
 | Document AI or 105B times out | 504, nothing saved |
 | Document has no readable text | 422 `DOCUMENT_UNREADABLE` |
@@ -122,7 +146,10 @@ This route saves a card at intake. The voice route does not. If the draft token 
 | Prism fails or returns no number | Card saved as `flagged`, reason says the name check could not run, `prismConfidence` null |
 | Prism says match but the spellings are far apart | Card `flagged`, both spellings in the reason |
 | Second model fails, returns nothing, or returns no JSON | Card saved as `flagged`, reason says the second check could not run |
-| A model puts the native spelling in the English slot, or both spellings in one slot | Sorted by script; native script never lands in `fullNameEn` |
+| A model puts the native spelling in the English slot | Moved; native script never lands in `fullNameEn` |
+| A model puts both spellings, a relation, or two names in one slot | Sorted by script, card `flagged` with what was read |
+| Printed native name in another script, or not matching the English name, or the check call fails | Not used; English name transliterated instead; card `flagged` |
+| A field value only the participant gave | Kept, card `flagged` |
 | Document prints a native name only | English name machine-made from it, card `flagged` |
 | Client native name differs from the reference | Client version kept, card `flagged` |
 | Transliteration fails | Client native name if sent, else the English name; card `flagged` |
@@ -132,7 +159,28 @@ This route saves a card at intake. The voice route does not. If the draft token 
 
 The holder's file name is not sent to Sarvam. A fixed name such as `document.pdf` is used.
 
-The rate limiter is in memory, so it counts per server instance. Requests with no `x-forwarded-for` share one bucket.
+The rate limiter is in memory, so it counts per server instance. Requests with no `x-forwarded-for` share one bucket. Expired keys are pruned and the map is capped at 20,000 keys.
+
+Every error the route can return:
+
+| HTTP | Code | When |
+| :--- | :--- | :--- |
+| 400 | `BAD_FORM` | Body is not multipart form data |
+| 400 | `DOCUMENT_REQUIRED` | No file, or an empty file |
+| 400 | `BAD_LANGUAGE` | `languageCode` is not one of the 10 |
+| 400 | `BAD_EVENT_ID` | `eventId` is not a uuid |
+| 400 | `BAD_SPOKEN_DRAFT` | `spokenDraft` is not valid JSON of the right shape, or its English name has no Latin letter |
+| 404 | `EVENT_NOT_FOUND` | No such event |
+| 411 | `LENGTH_REQUIRED` | Content-Length missing or not a number |
+| 413 | `FILE_TOO_LARGE` | Over 5 MB |
+| 415 | `UNSUPPORTED_TYPE` | Type not allowed, or bytes do not match the type |
+| 422 | `DOCUMENT_UNREADABLE` | Document AI found no text |
+| 422 | `NAME_NOT_FOUND` | No name on the document and none spoken |
+| 429 | `RATE_LIMITED` | Too many uploads, with `Retry-After` |
+| 500 | `DOC_INTAKE_FAILED` | Database or unexpected error |
+| 500 | `UPLOAD_RELEASED` | Internal guard; should not happen |
+| 502 | `DOC_AI_FAILED`, `STRUCTURE_FAILED` | Document AI or 105B failed, or 105B returned no JSON |
+| 504 | `DOC_AI_FAILED`, `STRUCTURE_FAILED` | Document AI or 105B timed out |
 
 ## 5. Downstream Usage Notes
 
@@ -147,7 +195,7 @@ The rate limiter is in memory, so it counts per server instance. Requests with n
 
 - `npm run lint`: passed, no errors
 - `npm run typecheck`: passed
-- `npm test`: 7 files, 93 tests passed (53 for this issue: 15 in `issue-13-doc-fields`, 38 in `issue-13-doc-intake-route`)
+- `npm test`: 8 files, 131 tests passed (78 for this issue: 29 in `issue-13-doc-fields`, 49 in `issue-13-doc-intake-route`; plus 8 shared guard tests)
 - `npm run build`: passed, `/api/doc-intake` listed as a dynamic route
 
 In the unit tests `@/lib/sarvam` is module-mocked, the Token Factory wrapper runs against a mocked `fetch`, and `dbQuery` is a spy.
@@ -155,6 +203,8 @@ In the unit tests `@/lib/sarvam` is module-mocked, the Token Factory wrapper run
 Retention tests: the upload is zeroed and dropped when extraction throws and when the event lookup throws; it is already zeroed by the time 105B is called; the SQL insert parameters and the response contain no buffer, no file bytes (raw or base64) and no extracted text. Removing the two lines in `releaseUpload` makes three of these tests fail.
 
 ### Live run, 26 Dec 2026
+
+This run was made before the review fixes of 27 Dec in section 7. Those fixes change what some of these runs would return today, and they were not re-run live. In particular, a document with a printed native name now costs one more `transliterateName` call, and whether that check passes for the Hindi, Tamil and Odia sample names is not yet known from a live call.
 
 Setup: `next dev` on port 3422, the real Sarvam API, a local throwaway Postgres with the project schema, one event with fields `["name", "college", "roll_number"]`. Requests sent with curl.
 
@@ -217,6 +267,26 @@ Both fixes have tests that failed first.
 - A document that prints the name in native script only. The path is unit tested, not run live.
 - The Prism middle band (0.40 to 0.79) on real names. Live values were 0.95 to 0.98 for the same person and 0.02 for a different one, so the needs-review band was only exercised with mocks.
 - Live failures: Document AI timeout, Prism down, second model down. These are covered with mocks only.
-- The 429 path and the rate limiter behind Render's proxy, and whether Render always sends Content-Length through.
+- The 429 path and the rate limiter behind Render's proxy: whether Render always sends Content-Length through, and how many entries Render adds to `x-forwarded-for` (the right `PRAMAAN_PROXY_HOPS`).
 - A different `SARVAM_SECOND_MODEL`. Only `gemma4` was run.
 - The Render Postgres. The run used a local Postgres with the same schema.
+- Everything in section 7. No Sarvam call was made for those changes.
+
+## 7. Review fixes, 27 Dec 2026 (unit tested, not run live)
+
+- Rate limit key uses the proxy-added `x-forwarded-for` entry; the shared guards file and its test were replaced with the team copy.
+- Printed native name is used only when it is in the card's script and ties to the English name.
+- ZWJ and ZWNJ are kept in names; one cleaner for client and document names.
+- Field comparison keeps `+`, `-` and other signs; short values are compared exactly.
+- A field only the participant gave is flagged.
+- Name slots are sorted by walking the text by script; a split or trim is flagged.
+- The spelling floor also checks length, keeps digits, and treats exactly 0.5 as too low.
+- A `spokenDraft` whose English name has no Latin letter is refused.
+
+## 8. Open points
+
+- Field plausibility with Prism is not done. The issue asks Prism to check that the fields are plausible as well as comparing the names. This route only sends the name pair to Prism. Field checks today are the second model's reading and the comparison with the spoken draft.
+- Both language models read the same OCR text, so an OCR misread is not caught.
+- The native-name tie (0.6) and the spelling floor (0.5, length 1.3) are untuned on real documents.
+- The right `PRAMAAN_PROXY_HOPS` for Render is unchecked.
+- `.env.example` is also changed on the other intake branches. The `PRAMAAN_PROXY_HOPS` block is identical on all three; the branch that merges later must rebase and keep every block once.

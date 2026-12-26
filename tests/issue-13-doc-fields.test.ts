@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 import {
   MAX_FIELD_CHARS,
   buildExtractionMessages,
+  cleanName,
+  isEntirelyInScript,
   cardFieldNames,
   compareReadings,
   decideStatus,
@@ -12,16 +14,32 @@ import {
   prismFlagReason,
   sameValue,
   sanitiseNameForPrism,
+  splitNameSlot,
 } from "@/lib/intake/doc-fields";
 
 const FIELDS = ["college", "role"];
 
 describe("doc intake field normalisation", () => {
-  it("ignores case, whitespace and punctuation when comparing", () => {
+  it("ignores case, spaces, dots, commas and quotes when comparing", () => {
     expect(normaliseForCompare("  St. Xavier's  College ")).toBe("stxavierscollege");
-    expect(sameValue("IIT-Madras", "iit madras")).toBe(true);
+    expect(sameValue("IIT Madras, Chennai", "iit madras chennai")).toBe(true);
     expect(sameValue("Karthik", "Kartik")).toBe(false);
     expect(sameValue("கார்த்திக்", "கார்த்திக் ")).toBe(true);
+  });
+
+  it("keeps plus, minus and other signs significant", () => {
+    expect(sameValue("A+", "A-")).toBe(false);
+    expect(sameValue("O+", "O")).toBe(false);
+    expect(sameValue("B.Tech (CSE-A)", "B.Tech (CSE-B)")).toBe(false);
+    expect(sameValue("Batch 2026-27", "Batch 2026 27")).toBe(false);
+    expect(sameValue("C++ Club", "C Club")).toBe(false);
+  });
+
+  it("compares values of three characters or fewer exactly, bar case and outer spaces", () => {
+    expect(sameValue(" a+ ", "A+")).toBe(true);
+    expect(sameValue("A.", "A")).toBe(false);
+    expect(sameValue("O", "O.")).toBe(false);
+    expect(sameValue("II", "I I")).toBe(false);
   });
 
   it("drops the name and duplicates from the event field list", () => {
@@ -44,6 +62,7 @@ describe("parseDocReading", () => {
     expect(parseDocReading(raw, FIELDS)).toEqual({
       fullNameEn: "Kartik Rao",
       fullNameNative: "",
+      nameNotes: [],
       fields: { college: "IIT Madras" },
     });
   });
@@ -95,6 +114,120 @@ describe("parseDocReading", () => {
     expect(parseDocReading("I could not read this.", FIELDS)).toBeNull();
     expect(parseDocReading('{"fullNameEn": "Asha", ', FIELDS)).toBeNull();
     expect(parseDocReading("[1, 2]", FIELDS)).toBeNull();
+  });
+});
+
+describe("name cleaning", () => {
+  const ZWJ = "\u200d";
+  const ZWNJ = "\u200c";
+
+  it("keeps ZWJ and ZWNJ, which spell Malayalam chillu and Bengali names", () => {
+    const rajan = `രാജന്${ZWJ}`;
+    expect(cleanName(` ${rajan} `)).toBe(rajan);
+    const midWord = `শ্রী${ZWNJ}মতী`;
+    expect(cleanName(midWord)).toBe(midWord);
+    const reading = parseDocReading(JSON.stringify({ fullNameEn: "Rajan", fullNameNative: rajan }), []);
+    expect(reading?.fullNameNative).toBe(rajan);
+    expect(reading?.nameNotes).toEqual([]);
+  });
+
+  it("strips bidi controls, BOM and soft hyphens, and turns control characters into spaces", () => {
+    expect(cleanName("\u202eAsha\u202c \ufeffRao\u00ad")).toBe("Asha Rao");
+    expect(cleanName("Asha\u0000\nRao\u2028x")).toBe("Asha Rao x");
+    expect(cleanName("Kar\u00adthik")).toBe("Karthik");
+  });
+
+  it("knows the script of each card language", () => {
+    expect(isEntirelyInScript("अनन्या त्रिपाठी", "hi-IN")).toBe(true);
+    expect(isEntirelyInScript("अनन्या त्रिपाठी", "mr-IN")).toBe(true);
+    expect(isEntirelyInScript("अनन्या त्रिपाठी", "ta-IN")).toBe(false);
+    expect(isEntirelyInScript("ସୁଭଶ୍ରୀ ପଣ୍ଡା", "od-IN")).toBe(true);
+    expect(isEntirelyInScript("ਗੁਰਪ੍ਰੀਤ", "pa-IN")).toBe(true);
+    expect(isEntirelyInScript("S. முருகேசன்", "ta-IN")).toBe(false);
+    expect(isEntirelyInScript("", "ta-IN")).toBe(false);
+  });
+});
+
+describe("splitNameSlot", () => {
+  it("keeps a Latin initial inside a native name with the native name", () => {
+    expect(splitNameSlot("S. முருகேசன்")).toEqual({ latin: "", native: "S. முருகேசன்", changed: false });
+    expect(splitNameSlot("K. S. முருகேசன்").native).toBe("K. S. முருகேசன்");
+  });
+
+  it("separates two spellings joined by a dash, a space or a comma", () => {
+    for (const slot of [
+      "अनन्या त्रिपाठी - Ananya Tripathi",
+      "अनन्या त्रिपाठी Ananya Tripathi",
+      "अनन्या त्रिपाठी, Ananya Tripathi",
+      "अनन्या त्रिपाठी / Ananya Tripathi",
+    ]) {
+      expect(splitNameSlot(slot)).toEqual({
+        latin: "Ananya Tripathi",
+        native: "अनन्या त्रिपाठी",
+        changed: true,
+      });
+    }
+  });
+
+  it("keeps the whole Latin name around a bracketed native spelling", () => {
+    expect(splitNameSlot("Mohammed (मोहम्मद) Rafi")).toEqual({
+      latin: "Mohammed Rafi",
+      native: "मोहम्मद",
+      changed: true,
+    });
+  });
+
+  it("drops a bracketed relation and never reads it as the name", () => {
+    expect(splitNameSlot("अनन्या त्रिपाठी (D/o Ramesh Tripathi)")).toEqual({
+      latin: "",
+      native: "अनन्या त्रिपाठी",
+      changed: true,
+    });
+    expect(splitNameSlot("Ananya Tripathi (daughter of Ramesh Tripathi)").latin).toBe("Ananya Tripathi");
+    expect(splitNameSlot("Ananya Tripathi S/o Ramesh").latin).toBe("Ananya Tripathi");
+  });
+
+  it("takes the first of two native names and reports the change", () => {
+    expect(splitNameSlot("अनन्या त्रिपाठी / रमेश त्रिपाठी")).toEqual({
+      latin: "",
+      native: "अनन्या त्रिपाठी",
+      changed: true,
+    });
+    expect(splitNameSlot("अनन्या त्रिपाठी, रमेश त्रिपाठी").native).toBe("अनन्या त्रिपाठी");
+  });
+
+  it("reads placeholder replies as no name", () => {
+    for (const slot of ["N/A", "NA", "n.a.", "none", "null", "-", "--", "Unknown", " "]) {
+      expect(splitNameSlot(slot)).toEqual({ latin: "", native: "", changed: false });
+    }
+  });
+
+  it("leaves a plain name in one script untouched", () => {
+    expect(splitNameSlot("Karthik (Kartik) Rao / K. Rao")).toEqual({
+      latin: "Karthik (Kartik) Rao / K. Rao",
+      native: "",
+      changed: false,
+    });
+    expect(splitNameSlot("अनन्या त्रिपाठी")).toEqual({ latin: "", native: "अनन्या त्रिपाठी", changed: false });
+  });
+
+  it("adds a note to the reading whenever a slot was split or trimmed", () => {
+    const split = parseDocReading(
+      JSON.stringify({ fullNameEn: "अनन्या त्रिपाठी - Ananya Tripathi" }),
+      []
+    );
+    expect(split).toMatchObject({ fullNameEn: "Ananya Tripathi", fullNameNative: "अनन्या त्रिपाठी" });
+    expect(split?.nameNotes).toEqual([
+      'Document name was read as "अनन्या त्रिपाठी - Ananya Tripathi" and had to be split or trimmed, please check the name',
+    ]);
+    const relation = parseDocReading(
+      JSON.stringify({ fullNameEn: "", fullNameNative: "अनन्या त्रिपाठी (D/o Ramesh Tripathi)" }),
+      []
+    );
+    expect(relation).toMatchObject({ fullNameEn: "", fullNameNative: "अनन्या त्रिपाठी" });
+    expect(relation?.nameNotes).toHaveLength(1);
+    const none = parseDocReading(JSON.stringify({ fullNameEn: "N/A", fullNameNative: "unknown" }), []);
+    expect(none).toMatchObject({ fullNameEn: "", fullNameNative: "", nameNotes: [] });
   });
 });
 
@@ -153,14 +286,16 @@ describe("flag reasons and status", () => {
     ]);
     expect(mergeFields({ college: "IIT Madras" }, { role: "Mentor" }, FIELDS)).toEqual({
       fields: { college: "IIT Madras", role: "Mentor" },
-      reasons: [],
+      reasons: ["role was given by the participant and is not on the document"],
     });
+    expect(mergeFields({ college: "IIT Madras", role: "Mentor" }, { role: "mentor." }, FIELDS).reasons).toEqual([]);
   });
 
   it("scores close spellings above the 0.5 floor and different names below it", () => {
     expect(nameSimilarity("Karthik", "Kartik")).toBeGreaterThan(0.8);
     expect(nameSimilarity("KARTHIK  rao", "karthik-rao")).toBe(1);
     expect(nameSimilarity("Karthik", "Suresh")).toBeLessThan(0.5);
+    expect(nameSimilarity("Asha 2", "Asha 3")).toBeLessThan(1);
     expect(nameSimilarity("", "Suresh")).toBe(0);
     expect(nameSimilarity("கார்த்திக்", "கார்திக்")).toBeGreaterThan(0.5);
   });
@@ -171,6 +306,20 @@ describe("flag reasons and status", () => {
       'Prism confidence 0.97, but spoken "Karthik" and document "Suresh" are spelled too differently to accept without review'
     );
     expect(prismFlagReason(auto, "Karthik", "Kartik")).toBeNull();
+    // Exactly 0.5 is not enough.
+    expect(nameSimilarity("abcd", "abxy")).toBe(0.5);
+    expect(prismFlagReason(auto, "abcd", "abxy")).toContain("spelled too differently");
+  });
+
+  it("downgrades an auto_match when one name carries extra words", () => {
+    const auto = { isMatch: true, probability: 0.97, verdict: "auto_match" as const };
+    for (const spoken of ["Ananya Tripathi (STAFF 1)", "Kartik Rao Organiser"]) {
+      const documentName = spoken.startsWith("Ananya") ? "Ananya Tripathi" : "Kartik Rao";
+      expect(prismFlagReason(auto, spoken, documentName)).toBe(
+        `Prism confidence 0.97, but spoken "${spoken}" and document "${documentName}" differ too much in length to accept without review`
+      );
+    }
+    expect(prismFlagReason(auto, "Kartik Subramaniam", "Karthik Subramanian")).toBeNull();
   });
 
   it("strips quotes, control characters and newlines from a name and caps it", () => {
