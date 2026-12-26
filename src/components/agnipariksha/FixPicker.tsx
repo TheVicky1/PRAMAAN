@@ -36,6 +36,8 @@ export function FixPicker({
     setLoading(true);
     setError(null);
     setSuggestions([]);
+    // Every new clip has to be played, even for a spelling heard before.
+    setHeard(new Set());
     try {
       const data = await callJudge<{ suggestions: Suggestion[] }>(token, "respell", {
         json: { resultId, tried: tried.current.slice(-15) },
