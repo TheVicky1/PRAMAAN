@@ -1,4 +1,4 @@
-import { sarvamFetchJson } from "./client";
+import { SarvamApiError, sarvamFetchJson } from "./client";
 
 export type PrismVerdict = "auto_match" | "needs_review" | "mismatch";
 
@@ -10,11 +10,11 @@ export interface PrismMatchResult {
 }
 
 interface PrismApiResponse {
-  answer?: boolean | string;
-  probability?: number;
-  confidence?: number;
-  reason?: string;
+  answers?: Record<string, { type?: string; noul?: number }>;
 }
+
+const PRISM_ENDPOINT = "/v2/systemone";
+const QUESTION_KEY = "same_person";
 
 /**
  * Classifies Prism probability into a 3-band decision:
@@ -35,35 +35,57 @@ export function classifyPrismBand(
   return "mismatch";
 }
 
+/** Names go into the `state` text one per line, so they must stay on one line. */
+function oneLine(value: string): string {
+  return value.replace(/[\u0000-\u001f\u007f]+/g, " ").trim().slice(0, 200);
+}
+
 /**
- * Calls Sarvam Prism (`/v2/systemone`) for text-only yes/no verification
- * with probability (e.g., does spoken name match document name?).
+ * Asks Sarvam Prism (`/v2/systemone`) whether a spoken name and a document
+ * name are the same person's name. Prism answers a `noul` question with one
+ * number, the probability of "yes". That number is returned as it is; if
+ * Prism gives none this throws, so a missing answer is never read as a match.
+ * Prism gives no reason text, so `reason` is only set from `context`.
  */
 export async function verifyMatchWithPrism(params: {
   spokenName: string;
   documentName: string;
   context?: string;
 }): Promise<PrismMatchResult> {
-  const data = await sarvamFetchJson<PrismApiResponse>("/v2/systemone", {
+  const stateLines = [
+    `Spoken name: ${oneLine(params.spokenName)}`,
+    `Name on document: ${oneLine(params.documentName)}`,
+  ];
+  if (params.context?.trim()) {
+    stateLines.push(`Context: ${oneLine(params.context)}`);
+  }
+
+  const data = await sarvamFetchJson<PrismApiResponse>(PRISM_ENDPOINT, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({
-      question: `Do the spoken name "${params.spokenName}" and document name "${params.documentName}" refer to the same person?`,
-      context: params.context ?? "",
+      model: "sarvam-prism",
+      state: stateLines.join("\n"),
+      questions: {
+        [QUESTION_KEY]: {
+          type: "noul",
+          instructions:
+            "Are the spoken name and the name on the document the same person's name, allowing for spelling variants of Indian names?",
+        },
+      },
     }),
   });
 
-  const isMatch =
-    typeof data.answer === "boolean"
-      ? data.answer
-      : String(data.answer ?? "").toLowerCase().startsWith("y");
-  const probability = Number(data.probability ?? data.confidence ?? (isMatch ? 0.85 : 0.2));
-  const clampedProb = Math.max(0, Math.min(1, Number.isFinite(probability) ? probability : 0.5));
+  const noul = data?.answers?.[QUESTION_KEY]?.noul;
+  if (typeof noul !== "number" || !Number.isFinite(noul)) {
+    throw new SarvamApiError("Prism returned no probability.", 502, PRISM_ENDPOINT);
+  }
+  const probability = Math.max(0, Math.min(1, noul));
+  const isMatch = probability >= 0.5;
 
   return {
     isMatch,
-    probability: clampedProb,
-    verdict: classifyPrismBand(isMatch, clampedProb),
-    reason: data.reason,
+    probability,
+    verdict: classifyPrismBand(isMatch, probability),
   };
 }

@@ -1,4 +1,4 @@
-import { resolveSarvamLanguageCode, type LanguageCode } from "@/types/pramaan";
+import type { LanguageCode } from "@/types/pramaan";
 import { sarvamFetchJson } from "./client";
 
 export interface TranscribeSpeechParams {
@@ -23,12 +23,14 @@ interface SaarasApiResponse {
 
 /**
  * Transcribes spoken audio using Sarvam Saaras (`saaras:v4`).
- * Automatically maps Odia `od-IN` -> `or-IN` for STT endpoints.
+ * The REST endpoint takes Odia as `od-IN` and answers 400 to `or-IN`
+ * (checked against the live API, 26 Dec 2026). `or-IN` is only for
+ * realtime STT and Dictate, so the code is sent as it is.
  */
 export async function transcribeSpeech(
   params: TranscribeSpeechParams
 ): Promise<TranscribeSpeechResult> {
-  const sttLang = resolveSarvamLanguageCode(params.languageCode, "stt");
+  const sttLang = params.languageCode;
   const form = new FormData();
   const blob = new Blob([new Uint8Array(params.audioBuffer)], {
     type: params.mimeType,
