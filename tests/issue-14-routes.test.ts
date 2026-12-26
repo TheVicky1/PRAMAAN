@@ -97,13 +97,15 @@ describe("POST /api/dictate-roster", () => {
     expect(dbMock).not.toHaveBeenCalled();
   });
 
-  it("returns 404 for an unknown event and 403 for another organiser's event", async () => {
+  it("returns 404 for an unknown event and for another organiser's event", async () => {
     signIn();
     dbMock.mockResolvedValueOnce(dbResult([]));
     expect((await dictateRoster(post("/api/dictate-roster", parts()))).status).toBe(404);
 
     dbMock.mockResolvedValueOnce(dbResult([{ organiser_id: OTHER_ORG_ID, theme_config: {} }]));
-    expect((await dictateRoster(post("/api/dictate-roster", parts()))).status).toBe(403);
+    const other = await dictateRoster(post("/api/dictate-roster", parts()));
+    expect(other.status).toBe(404);
+    expect(await other.json()).toEqual({ error: "Event not found" });
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
@@ -191,6 +193,49 @@ describe("POST /api/dictate-roster", () => {
     ]);
     expect(dbMock).toHaveBeenCalledTimes(1);
     expect(String(dbMock.mock.calls[0][0])).toMatch(/^SELECT/);
+  });
+
+  it("asks the model again when its first reply is unusable, and reports dropped rows", async () => {
+    signIn();
+    ownEvent();
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    const replies = [
+      "",
+      JSON.stringify({ rows: [{ fullNameEn: "Thenmozhi Selvaraj", role: "Mentor" }, { role: "Mentor" }] }),
+    ];
+    fetchMock.mockImplementation(async (url: string) =>
+      url.endsWith("/v2/dictate")
+        ? jsonResponse({ transcript: RAW, text: CLEANED })
+        : jsonResponse({ choices: [{ message: { content: replies.shift() } }] })
+    );
+
+    const res = await dictateRoster(post("/api/dictate-roster", parts()));
+    expect(res.status).toBe(200);
+    const body = await res.json();
+    expect(body.rows).toHaveLength(1);
+    expect(body.droppedRows).toBe(1);
+    expect(urlsCalled(fetchMock)).toEqual([
+      "POST https://api.sarvam.ai/v2/dictate",
+      "POST https://api.sarvam.ai/v2/chat/completions",
+      "POST https://api.sarvam.ai/v2/chat/completions",
+    ]);
+    expect(warn.mock.calls[0].join(" ")).toContain("reply length 0");
+  });
+
+  it("maps a Dictate 413 to AUDIO_REJECTED and a missing key to 503 NOT_CONFIGURED", async () => {
+    signIn();
+    ownEvent();
+    fetchMock.mockResolvedValue(jsonResponse({ error: { code: "invalid_request_error" } }, 413));
+    const tooBig = await dictateRoster(post("/api/dictate-roster", parts()));
+    expect(tooBig.status).toBe(400);
+    expect((await tooBig.json()).code).toBe("AUDIO_REJECTED");
+
+    delete process.env.SARVAM_API_KEY;
+    fetchMock.mockClear();
+    const unconfigured = await dictateRoster(post("/api/dictate-roster", parts()));
+    expect(unconfigured.status).toBe(503);
+    expect((await unconfigured.json()).code).toBe("NOT_CONFIGURED");
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 
   it("sends or-IN to Dictate for an Odia roster", async () => {
@@ -329,6 +374,42 @@ describe("POST /api/voice-clone", () => {
     expect(dbMock).not.toHaveBeenCalled();
   });
 
+  it("only lets valid and pending cards take a voice", async () => {
+    for (const status of ["flagged", "expired"]) {
+      dbMock.mockResolvedValueOnce(dbResult([card({ status })]));
+      const res = await voiceClone(post("/api/voice-clone", parts()));
+      expect(res.status).toBe(409);
+      expect((await res.json()).code).toBe("CARD_NOT_ELIGIBLE");
+    }
+    expect(fetchMock).not.toHaveBeenCalled();
+
+    dbMock
+      .mockResolvedValueOnce(dbResult([card({ status: "pending" })]))
+      .mockResolvedValueOnce(dbResult([{ previous: null }]));
+    fetchMock.mockResolvedValue(created());
+    expect((await voiceClone(post("/api/voice-clone", parts()))).status).toBe(201);
+    expect(String(dbMock.mock.calls.at(-1)?.[0])).toContain("status IN ('valid', 'pending')");
+  });
+
+  it("returns 503 NOT_CONFIGURED when the Sarvam key is missing", async () => {
+    delete process.env.SARVAM_API_KEY;
+    dbMock.mockResolvedValueOnce(dbResult([card()]));
+    const res = await voiceClone(post("/api/voice-clone", parts()));
+    expect(res.status).toBe(503);
+    expect((await res.json()).code).toBe("NOT_CONFIGURED");
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("cannot dodge the rate limit by typing a different first x-forwarded-for entry", async () => {
+    dbMock.mockResolvedValue(dbResult([]));
+    for (let i = 0; i < 10; i++) {
+      const res = await voiceClone(post("/api/voice-clone", parts(), `10.9.9.${i}, 203.0.113.7`));
+      expect(res.status).toBe(404);
+    }
+    const limited = await voiceClone(post("/api/voice-clone", parts(), "10.9.9.99, 203.0.113.7"));
+    expect(limited.status).toBe(429);
+  });
+
   it("returns 404 for an unknown card and 409 for a revoked card, without creating a voice", async () => {
     dbMock.mockResolvedValueOnce(dbResult([]));
     expect((await voiceClone(post("/api/voice-clone", parts()))).status).toBe(404);
@@ -390,8 +471,69 @@ describe("POST /api/voice-clone", () => {
     expect(res.status).toBe(422);
     const body = await res.json();
     expect(body.code).toBe("SAMPLE_REJECTED");
-    expect(body.error).toBe("Reference audio failed quality checks. Clip is shorter than 5 seconds.");
+    expect(body.error).toBe("The sample could not be used. Clip is shorter than 5 seconds.");
     expect(dbMock).toHaveBeenCalledTimes(1);
+  });
+
+  it("passes on only capped failure reasons, never Sarvam's message or body", async () => {
+    dbMock.mockResolvedValueOnce(dbResult([card()]));
+    fetchMock.mockResolvedValue(
+      new Response(
+        JSON.stringify({
+          error: {
+            code: "VALIDATION_FAILED",
+            message: "internal-detail",
+            failure_reasons: ["r1", "r2", "r3", "r4", "x".repeat(210), "r6", "r7"],
+          },
+        }).slice(0, 480),
+        { status: 422 }
+      )
+    );
+    const cut = await voiceClone(post("/api/voice-clone", parts()));
+    expect(cut.status).toBe(422);
+    expect((await cut.json()).error).not.toContain("internal-detail");
+
+    const { SarvamApiError } = await import("@/lib/sarvam");
+    const { SarvamVoiceError } = await import("@/lib/sarvam/voices");
+    const voices = await import("@/lib/sarvam/voices");
+    dbMock.mockResolvedValueOnce(dbResult([card()]));
+    vi.spyOn(voices, "createVoice").mockRejectedValueOnce(
+      new SarvamVoiceError(
+        new SarvamApiError(
+          "failed",
+          422,
+          "/voices/create",
+          JSON.stringify({
+            error: {
+              code: "VALIDATION_FAILED",
+              message: "internal-detail",
+              failure_reasons: ["r1", "r2", "r3", "r4", "x".repeat(210), "r6", "r7"],
+            },
+          })
+        )
+      )
+    );
+    const res = await voiceClone(post("/api/voice-clone", parts()));
+    expect(res.status).toBe(422);
+    const message = (await res.json()).error as string;
+    expect(message).toBe(`The sample could not be used. r1 r2 r3 r4 ${"x".repeat(200)}`);
+  });
+
+  it("returns 502 for a 422 with another code or a body that cannot be read", async () => {
+    dbMock.mockResolvedValue(dbResult([card()]));
+    const bodies = [
+      JSON.stringify({ error: { code: "INVALID_REQUEST", message: "name is required" } }),
+      JSON.stringify({ error: { code: "unprocessable_entity_error", message: "nope" } }),
+      "<html>Unprocessable</html>",
+    ];
+    for (const body of bodies) {
+      fetchMock.mockResolvedValueOnce(new Response(body, { status: 422 }));
+      const res = await voiceClone(post("/api/voice-clone", parts()));
+      expect(res.status).toBe(502);
+      const json = await res.json();
+      expect(json.code).toBe("SARVAM_ERROR");
+      expect(json.error).not.toContain("name is required");
+    }
   });
 
   it("turns 403 TIER_LIMIT_REACHED into 503 with a plain message", async () => {
@@ -430,12 +572,70 @@ describe("POST /api/voice-clone", () => {
     ]);
   });
 
-  it("deletes the new voice when the card was revoked between the read and the update", async () => {
-    dbMock.mockResolvedValueOnce(dbResult([card()])).mockResolvedValueOnce(dbResult([], 0));
-    fetchMock.mockResolvedValueOnce(created()).mockResolvedValueOnce(jsonResponse({ status: "success" }));
+  it("still answers SAVE_FAILED when the cleanup delete itself fails", async () => {
+    dbMock
+      .mockResolvedValueOnce(dbResult([card()]))
+      .mockRejectedValueOnce(new Error("connection reset"))
+      .mockRejectedValueOnce(new Error("connection reset"));
+    fetchMock
+      .mockResolvedValueOnce(created())
+      .mockResolvedValue(jsonResponse({ error: { code: "internal_server_error" } }, 500));
 
-    expect((await voiceClone(post("/api/voice-clone", parts()))).status).toBe(500);
-    expect(urlsCalled(fetchMock)[1]).toBe("DELETE https://api.sarvam.ai/voices/delete/svc-new");
+    const res = await voiceClone(post("/api/voice-clone", parts()));
+    expect(res.status).toBe(500);
+    expect((await res.json()).code).toBe("SAVE_FAILED");
+  });
+
+  it("keeps the voice when the update threw but the card already points at it", async () => {
+    dbMock
+      .mockResolvedValueOnce(dbResult([card()]))
+      .mockRejectedValueOnce(new Error("connection lost after commit"))
+      .mockResolvedValueOnce(dbResult([{ status: "valid", cloned_voice_id: "svc-new" }]));
+    fetchMock.mockResolvedValue(created());
+
+    const res = await voiceClone(post("/api/voice-clone", parts()));
+    expect(res.status).toBe(201);
+    expect(urlsCalled(fetchMock)).toEqual(["POST https://api.sarvam.ai/voices/create"]);
+  });
+
+  it("deletes the new voice and answers 409 or 404 when the card changed before the update", async () => {
+    const cases: Array<[unknown[], number, string]> = [
+      [[{ status: "revoked", cloned_voice_id: null }], 409, "CARD_REVOKED"],
+      [[{ status: "flagged", cloned_voice_id: null }], 409, "CARD_NOT_ELIGIBLE"],
+      [[], 404, "CARD_NOT_FOUND"],
+    ];
+    for (const [reread, status, code] of cases) {
+      fetchMock.mockReset();
+      dbMock
+        .mockResolvedValueOnce(dbResult([card()]))
+        .mockResolvedValueOnce(dbResult([], 0))
+        .mockResolvedValueOnce(dbResult(reread));
+      fetchMock.mockResolvedValueOnce(created()).mockResolvedValueOnce(new Response(null, { status: 204 }));
+
+      const res = await voiceClone(post("/api/voice-clone", parts()));
+      expect(res.status).toBe(status);
+      expect((await res.json()).code).toBe(code);
+      expect(urlsCalled(fetchMock)[1]).toBe("DELETE https://api.sarvam.ai/voices/delete/svc-new");
+    }
+  });
+
+  it("still answers 201 when deleting the previous voice fails, and skips it when it is the same id", async () => {
+    dbMock
+      .mockResolvedValueOnce(dbResult([card()]))
+      .mockResolvedValueOnce(dbResult([{ previous: "svc-old" }]));
+    fetchMock
+      .mockResolvedValueOnce(created())
+      .mockResolvedValue(jsonResponse({ error: { code: "internal_server_error" } }, 500));
+    expect((await voiceClone(post("/api/voice-clone", parts()))).status).toBe(201);
+    expect(urlsCalled(fetchMock)[1]).toBe("DELETE https://api.sarvam.ai/voices/delete/svc-old");
+
+    fetchMock.mockReset();
+    dbMock
+      .mockResolvedValueOnce(dbResult([card()]))
+      .mockResolvedValueOnce(dbResult([{ previous: "svc-new" }]));
+    fetchMock.mockResolvedValue(created());
+    expect((await voiceClone(post("/api/voice-clone", parts()))).status).toBe(201);
+    expect(urlsCalled(fetchMock)).toEqual(["POST https://api.sarvam.ai/voices/create"]);
   });
 
   it("rate limits per IP whatever card id is sent, before the form is read", async () => {

@@ -34,6 +34,9 @@ const SAMPLE_TYPES = [
   "audio/aac",
 ] as const;
 
+const MAX_REASONS = 5;
+const MAX_REASON_CHARS = 200;
+
 const UNSUPPORTED_SAMPLE_MESSAGE =
   "Unsupported sample format. Accepted types: WAV, MP3, FLAC, OPUS, AAC. Browser WebM recordings must be converted to WAV first.";
 
@@ -53,12 +56,19 @@ function fail(
 
 function sarvamFailure(err: SarvamApiError): NextResponse<ApiErrorResponse> {
   const voiceError = err instanceof SarvamVoiceError ? err : null;
-  if (err.status === 422 && voiceError?.code !== "INVALID_REQUEST") {
-    const reasons = voiceError?.failureReasons.join(" ") ?? "";
-    const message =
-      [voiceError?.apiMessage, reasons].filter(Boolean).join(" ") ||
-      "The sample could not be used. Record 10 to 15 seconds of clear speech in a quiet place.";
-    return fail(422, message, "SAMPLE_REJECTED");
+  if (err.status === 422 && voiceError?.code === "VALIDATION_FAILED") {
+    // Only Sarvam's failure reasons are passed on, capped. Its message and
+    // the rest of its body stay on the server.
+    const reasons = voiceError.failureReasons
+      .slice(0, MAX_REASONS)
+      .map((reason) => Array.from(reason.trim()).slice(0, MAX_REASON_CHARS).join(""))
+      .filter(Boolean)
+      .join(" ");
+    return fail(
+      422,
+      `The sample could not be used. ${reasons || "Record 10 to 15 seconds of clear speech in a quiet place."}`,
+      "SAMPLE_REJECTED"
+    );
   }
   if (err.status === 403 && voiceError?.code === "TIER_LIMIT_REACHED") {
     return fail(
@@ -130,7 +140,7 @@ export async function POST(request: Request): Promise<NextResponse> {
   } catch (err) {
     if (err instanceof VoiceCloneError) {
       const status =
-        err.code === "CARD_NOT_FOUND" ? 404 : err.code === "CARD_REVOKED" ? 409 : 500;
+        err.code === "CARD_NOT_FOUND" ? 404 : err.code === "SAVE_FAILED" ? 500 : 409;
       return fail(status, err.message, err.code);
     }
     if (err instanceof SarvamApiError) {

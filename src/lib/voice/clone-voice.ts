@@ -10,7 +10,14 @@ export function hasExplicitConsent(value: unknown): boolean {
   return value === "true";
 }
 
-export type CloneFailure = "CARD_NOT_FOUND" | "CARD_REVOKED" | "SAVE_FAILED";
+export type CloneFailure =
+  | "CARD_NOT_FOUND"
+  | "CARD_REVOKED"
+  | "CARD_NOT_ELIGIBLE"
+  | "SAVE_FAILED";
+
+/** Only cards in these states may take a cloned voice. */
+export const CLONEABLE_STATUSES: readonly CardStatus[] = ["valid", "pending"];
 
 export class VoiceCloneError extends Error {
   readonly code: CloneFailure;
@@ -41,14 +48,35 @@ interface CardVoiceRow {
   language_code: string;
 }
 
+interface CardNowRow {
+  status: CardStatus;
+  cloned_voice_id: string | null;
+}
+
 // Sets the new voice id and returns the id it replaced, in one statement. The
 // row lock makes overlapping requests for one card run one after the other,
 // so each one sees the voice the previous one stored and can delete it.
 const SWAP_VOICE_SQL = `UPDATE cards c SET cloned_voice_id = $1
    FROM (SELECT id, cloned_voice_id AS previous FROM cards
-         WHERE id = $2 AND status <> 'revoked' FOR UPDATE) old
+         WHERE id = $2 AND status IN ('valid', 'pending') FOR UPDATE) old
    WHERE c.id = old.id
    RETURNING old.previous`;
+
+/** Throws the refusal for a card that is missing or in the wrong state. */
+function assertCloneable(card: { status: CardStatus } | undefined): void {
+  if (!card) {
+    throw new VoiceCloneError("CARD_NOT_FOUND", "Card not found");
+  }
+  if (card.status === "revoked") {
+    throw new VoiceCloneError("CARD_REVOKED", "This card is revoked. A voice cannot be added to it.");
+  }
+  if (!CLONEABLE_STATUSES.includes(card.status)) {
+    throw new VoiceCloneError(
+      "CARD_NOT_ELIGIBLE",
+      `This card is ${card.status}. A voice can be added only to a valid or pending card.`
+    );
+  }
+}
 
 export function voiceNameForCard(cardId: string): string {
   return `pramaan-card-${cardId}`;
@@ -68,12 +96,7 @@ export async function cloneVoiceForCard(
     [input.cardId]
   );
   const card = found.rows[0];
-  if (!card) {
-    throw new VoiceCloneError("CARD_NOT_FOUND", "Card not found");
-  }
-  if (card.status === "revoked") {
-    throw new VoiceCloneError("CARD_REVOKED", "This card is revoked. A voice cannot be added to it.");
-  }
+  assertCloneable(card);
 
   const voice = await deps.create({
     sample: input.sample,
@@ -82,26 +105,56 @@ export async function cloneVoiceForCard(
     language: card.language_code,
   });
 
-  let saved = false;
-  let previousVoiceId: string | null = null;
-  try {
-    const updated = await deps.query<{ previous: string | null }>(SWAP_VOICE_SQL, [
-      voice.voiceId,
-      card.id,
-    ]);
-    saved = (updated.rowCount ?? 0) > 0;
-    previousVoiceId = updated.rows[0]?.previous ?? null;
-  } catch {
-    saved = false;
-  }
-
-  if (!saved) {
+  // Reads the card again after a swap that did not clearly succeed.
+  const reread = async (): Promise<CardNowRow | undefined | "unknown"> => {
+    try {
+      const now = await deps.query<CardNowRow>(
+        `SELECT status, cloned_voice_id FROM cards WHERE id = $1`,
+        [card.id]
+      );
+      return now.rows[0];
+    } catch {
+      return "unknown";
+    }
+  };
+  const discardNewVoice = async (): Promise<void> => {
     try {
       await deps.remove(voice.voiceId);
     } catch {
       console.error("voice-clone: cleanup failed, voice left at Sarvam", voice.voiceId);
     }
-    throw new VoiceCloneError("SAVE_FAILED", "The voice could not be saved on the card. Try again.");
+  };
+  const saveFailed = () =>
+    new VoiceCloneError("SAVE_FAILED", "The voice could not be saved on the card. Try again.");
+
+  let previousVoiceId: string | null = null;
+  let swapped: { rowCount: number | null; rows: Array<{ previous: string | null }> } | null = null;
+  try {
+    swapped = await deps.query<{ previous: string | null }>(SWAP_VOICE_SQL, [
+      voice.voiceId,
+      card.id,
+    ]);
+  } catch {
+    swapped = null;
+  }
+
+  if (swapped === null) {
+    // The update threw. It may still have been committed (a lost reply), so
+    // look before deleting: a card that points at the new voice keeps it.
+    const now = await reread();
+    if (now === "unknown" || now?.cloned_voice_id !== voice.voiceId) {
+      await discardNewVoice();
+      throw saveFailed();
+    }
+  } else if ((swapped.rowCount ?? 0) === 0) {
+    // No row matched: the card was deleted or changed state after the first
+    // read. Say which, not a plain server error.
+    await discardNewVoice();
+    const now = await reread();
+    if (now !== "unknown") assertCloneable(now);
+    throw saveFailed();
+  } else {
+    previousVoiceId = swapped.rows[0]?.previous ?? null;
   }
 
   if (previousVoiceId && previousVoiceId !== voice.voiceId) {
