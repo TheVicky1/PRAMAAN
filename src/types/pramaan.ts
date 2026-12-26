@@ -204,14 +204,26 @@ export interface AgniparikshaStepStats {
   total: number;
   autoPassed: number;
   ownerPassed: number;
+  /** Results their owner has checked so far. The owner rate is ownerPassed / ownerJudged. */
+  ownerJudged: number;
+}
+
+export interface AgniparikshaLanguageStats extends AgniparikshaStepStats {
+  languageCode: LanguageCode;
 }
 
 export interface AgniparikshaStatsResponse {
+  /** Names with at least one result. */
   totalItems: number;
-  gapNumberPercent: number;
+  /** Null until an owner rejects a clip. Show "Not enough data yet", never 0%. */
+  gapNumberPercent: number | null;
   byStep: AgniparikshaStepStats[];
+  /** One row for each language and step that has results. */
+  byLanguage: AgniparikshaLanguageStats[];
   consentedExamples: Array<{
     originalName: string;
+    /** The owner's own spelling in their script. */
+    expectedNative: string;
     languageCode: LanguageCode;
     step: AgniparikshaStep;
     modelOutput: string;

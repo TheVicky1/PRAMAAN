@@ -37,8 +37,8 @@
 
 ## Phase 4: Agnipariksha — Indian Name Trial Suite (Dec 27–28)
 - [ ] Consent-first Volunteer Submission Portal (`/agnipariksha/submit`) (Harshita, `#18`)
-- [ ] 4-Step Batch Runner (`Hear`, `Read`, `Write`, `Say`) + `105B` respelling proposer (Mahak, `#22`)
-- [ ] Owner Judgment UI (`/agnipariksha/judge` — *"That is my name"*) + Gap Number calculation (Mahak, `#22`)
+- [x] 4-Step Batch Runner (`Hear`, `Read`, `Write`, `Say`) + `105B` respelling proposer (Mahak, `#22`)
+- [x] Owner Judgment UI (`/agnipariksha/judge` — *"That is my name"*) + Gap Number calculation (Mahak, `#22`)
 - [ ] Public Scoreboard (`/agnipariksha`) + Sarvam Feedback Report export (Mahak, `#23`)
 - [ ] Confirm accepted respellings populate `pronunciation_fixes` and improve PRAMAAN read-back (Abhinav + Mahak)
 
