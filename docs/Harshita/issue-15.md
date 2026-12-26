@@ -1,7 +1,7 @@
 # Issue #15: Marketing Page Sections & Platform App Shell
 
 - **Issue:** [#15](https://github.com/TheVicky1/PRAMAAN/issues/15)
-- **PR:** _add link after raising_
+- **PR:** [#45](https://github.com/TheVicky1/PRAMAAN/pull/45)
 - **Assignee:** Harshita Gupta (`@CodedStars-hub`)
 - **Labels:** `priority:P0`, `area:frontend`, `owner:Harshita`
 - **Status:** Implemented, awaiting review

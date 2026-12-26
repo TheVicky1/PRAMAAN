@@ -43,7 +43,7 @@ export async function chatComplete(
     }
   );
 
-  return (data.choices?.[0]?.message?.content ?? "").trim();
+  return (data?.choices?.[0]?.message?.content ?? "").trim();
 }
 
 export interface StructuredFieldsResult {

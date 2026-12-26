@@ -293,8 +293,8 @@ All canonical specifications, architecture diagrams, checklists, and contributor
 | :--- | :--- | :--- | :--- |
 | **Vicky Patel** | [`@TheVicky1`](https://github.com/TheVicky1) | Backend, Render Postgres & Infra, Auth, Sarvam Core SDK, Cowork MCP | `#8`, `#9`, `#10`, `#11` |
 | **Abhinav Singh** | [`@OfficialAbhinavSingh`](https://github.com/OfficialAbhinavSingh) | Tough Backend Pipelines (Voice/Doc/Prism/Token Factory/Clone) & Marketing Page Lead | `#12`, `#13`, `#14`, `#20` |
-| **Harshita Gupta** | [`@CodedStars-hub`](https://github.com/CodedStars-hub) | Organiser/Participant/Verify UI, Dual-Script Card & Social Kit, Marketing Sections | `#15`, `#16`, `#17`, `#21` |
-| **Mahak Agarwal** | [`@mahakagarwal7`](https://github.com/mahakagarwal7) | Agnipariksha Name Trial Suite, Public Scoreboard, Voice Agents & 10-Language QA | `#18`, `#19`, `#22`, `#23` |
+| **Harshita Gupta** | [`@CodedStars-hub`](https://github.com/CodedStars-hub) | Organiser/Participant/Verify UI, Dual-Script Card & Social Kit, Agnipariksha Submit, Marketing Sections | `#15`, `#16`, `#17`, `#18`, `#21` |
+| **Mahak Agarwal** | [`@mahakagarwal7`](https://github.com/mahakagarwal7) | Agnipariksha Runner & Scoreboard, Voice Agents & 10-Language QA | `#19`, `#22`, `#23` |
 
 > **Contributing:** Every teammate follows **[RULESET_ISSUE.md](docs/archive/RULESET_ISSUE.md)**—branch from `main`, use Conventional Commit PR titles, keep CI green, and log each completed issue in `docs/<Name>/issue-<N>.md`.
 

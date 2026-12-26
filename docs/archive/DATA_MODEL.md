@@ -93,7 +93,9 @@ Stores ground-truth name/place items (~12 per volunteer).
 | `expected_en` | `text` | `NOT NULL` | Owner's canonical English spelling |
 | `expected_native` | `text` | `NOT NULL` | Owner's canonical native-script spelling |
 | `audio_url` | `text` | `NULL` | Owner's spoken recording |
-| `doc_image_url` | `text` | `NULL` | Sample printed/consented document image |
+| `doc_image_url` | `text` | `NULL` | Unused: the Read photo is checked and never stored |
+| `audio_data` | `bytea` | `NULL` | Owner's recording, used by the Hear step |
+| `audio_mime` | `text` | `NULL` | Type of `audio_data`, for example `audio/webm` |
 
 ### 6. `agnipariksha_results`
 Stores per-step model outputs, automated checks, owner judgments, and 105B respelling fixes.
@@ -108,6 +110,9 @@ Stores per-step model outputs, automated checks, owner judgments, and 105B respe
 | `owner_passed` | `boolean` | `NULL` | Owner judgment ("That is my name") |
 | `suggested_respelling` | `text` | `NULL` | 105B-proposed phonetic respelling |
 | `respelling_accepted` | `boolean` | `NOT NULL DEFAULT false` | Confirmed by owner's ear |
+| `round_trip_output` | `text` | `NULL` | Write only: the native output transliterated back to English |
+| `audio_data` | `bytea` | `NULL` | Say only: the exact Bulbul clip the owner judges |
+| `audio_mime` | `text` | `NULL` | Type of `audio_data` |
 | `created_at` | `timestamptz` | `NOT NULL DEFAULT now()` | Evaluation timestamp |
 
 ### 7. `pronunciation_fixes`
@@ -128,5 +133,5 @@ Closed-loop pronunciation dictionary bridging Agnipariksha findings into PRAMAAN
 - `idx_cards_event_status` on `cards (event_id, status)` — Fast Review Queue filtering in `/app/organiser`.
 - `idx_events_organiser` on `events (organiser_id)` — Fast organiser event listing.
 - `idx_agnipariksha_items_volunteer` on `agnipariksha_items (volunteer_id)` — Fast volunteer item lookup.
-- `idx_agnipariksha_results_item_step` on `agnipariksha_results (item_id, step)` — Fast scoreboard aggregation.
+- `uq_agnipariksha_results_item_step` (unique) on `agnipariksha_results (item_id, step)` — One result per item and step; reruns cannot double count.
 - `idx_pronunciation_fixes_lookup` on `pronunciation_fixes (lower(original_name), language_code)` — Sub-millisecond live TTS respelling lookup.

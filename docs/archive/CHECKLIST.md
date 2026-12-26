@@ -20,8 +20,8 @@
   - [ ] 40 team/family names via Hear/Write/Say (measure rejection rate)
 
 ## Phase 2: Wrapper / Marketing Landing Page (Dec 26–27)
-- [ ] Navbar + Hero section with **"Enter PRAMAAN →"** CTA (Abhinav, `#20`)
-- [ ] Problem, personal story slot, 6-step interactive walkthrough, 11-Sarvam-product grid + Removal Test callout (Abhinav, `#20`)
+- [x] Navbar + Hero section with **"Enter PRAMAAN →"** CTA (Abhinav, `#20`)
+- [x] Problem, personal story slot, 6-step interactive walkthrough, 11-Sarvam-product grid + Removal Test callout (Abhinav, `#20`)
 - [ ] 10-language dual-script interactive showcase (Harshita, `#15`)
 - [ ] Safety/privacy section, Agnipariksha teaser, FAQ, Footer + Platform App Shell `/app` (Harshita, `#15`)
 
@@ -36,7 +36,7 @@
 - [ ] Public Event Page (`/event/[eventId]`) + Ready-to-Post Social Kit (LinkedIn, X, WhatsApp + privacy-safe share image omitting ID/QR) (Harshita, `#21`)
 
 ## Phase 4: Agnipariksha — Indian Name Trial Suite (Dec 27–28)
-- [ ] Consent-first Volunteer Submission Portal (`/agnipariksha/submit`) (Mahak, `#18`)
+- [ ] Consent-first Volunteer Submission Portal (`/agnipariksha/submit`) (Harshita, `#18`)
 - [ ] 4-Step Batch Runner (`Hear`, `Read`, `Write`, `Say`) + `105B` respelling proposer (Mahak, `#22`)
 - [ ] Owner Judgment UI (`/agnipariksha/judge` — *"That is my name"*) + Gap Number calculation (Mahak, `#22`)
 - [ ] Public Scoreboard (`/agnipariksha`) + Sarvam Feedback Report export (Mahak, `#23`)
