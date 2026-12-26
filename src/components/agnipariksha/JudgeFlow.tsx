@@ -217,7 +217,8 @@ export function JudgeFlow({
           onChange={(change) =>
             setItems((now) => now.map((i) => (i.resultId === item.resultId ? { ...i, ...change } : i)))
           }
-          onNext={() => setIndex((n) => n + 1)}
+          // A slow reply must not move on from a card that is no longer open.
+          onNext={() => setIndex((now) => (now === index ? index + 1 : now))}
         />
       ) : (
         <>
