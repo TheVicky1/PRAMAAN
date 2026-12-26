@@ -22,7 +22,7 @@ export function OnePersonBadge({ name, alsoWritten }: Props) {
               </ul>
             </>
           ) : (
-            <p className="mt-4 text-ink-soft">This is the only spelling I use.</p>
+            <p className="mt-4 text-ink-soft">No other spelling added.</p>
           )}
         </div>
       </div>
