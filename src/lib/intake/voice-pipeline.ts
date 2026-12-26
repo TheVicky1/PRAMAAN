@@ -65,33 +65,6 @@ const MAX_FIELD_VALUE_CHARS = 200;
 const TRANSLATE_PIECE_MAX_CHARS = 900;
 const MAX_CAPTION_BODY_CHARS = 240;
 
-// One v4-flash persona per language. Ids come from the Sarvam docs. Kannada
-// and Bengali ids are not in the pages we saved, so they use the Hindi persona
-// until someone picks one. PRAMAAN_TTS_SPEAKERS (JSON map) overrides any entry.
-const DEFAULT_SPEAKERS: Record<LanguageCode, string> = {
-  "hi-IN": "aparna_hi_customer",
-  "ta-IN": "gokul_ta_narration",
-  "te-IN": "kavitha_te_conversation",
-  "kn-IN": "aparna_hi_customer",
-  "ml-IN": "sreejith_ml_customer",
-  "bn-IN": "aparna_hi_customer",
-  "mr-IN": "neha_mr_narration",
-  "gu-IN": "pooja_gu_customer",
-  "pa-IN": "anand_pa_customer",
-  "od-IN": "ipsita_or_customer",
-};
-
-export function speakerFor(languageCode: LanguageCode): string {
-  try {
-    const overrides = JSON.parse(process.env.PRAMAAN_TTS_SPEAKERS ?? "{}") as Record<string, unknown>;
-    const value = overrides[languageCode];
-    if (typeof value === "string" && value.trim()) return value.trim();
-  } catch {
-    // A broken override must not break read-back.
-  }
-  return DEFAULT_SPEAKERS[languageCode];
-}
-
 // ---------- pure helpers ----------
 
 export function isNameField(field: string): boolean {
@@ -154,6 +127,20 @@ export function readBackTemplateEn(fields: Record<string, string>): { lead: stri
     lead: "Please listen and check your card. Name:",
     tail: [...details, "If anything is wrong, say the correction."],
   };
+}
+
+/** Joins short sentences into as few pieces as fit under the translate limit. */
+export function chunkSentences(sentences: string[], maxChars: number = TRANSLATE_PIECE_MAX_CHARS): string[] {
+  const chunks: string[] = [];
+  for (const sentence of sentences) {
+    const last = chunks[chunks.length - 1];
+    if (last !== undefined && last.length + 1 + sentence.length <= maxChars) {
+      chunks[chunks.length - 1] = `${last} ${sentence}`;
+    } else {
+      chunks.push(sentence);
+    }
+  }
+  return chunks;
 }
 
 /**
@@ -226,6 +213,19 @@ export function spokenName(
         word
     )
     .join(" ");
+}
+
+/**
+ * Checks a name the model says it copied from the transcript. It is used only
+ * if it is in the transcript letter for letter, is not in Latin letters, and
+ * has as many words as the English name. Otherwise null.
+ */
+export function pickNativeName(candidate: string, transcript: string, fullNameEn: string): string | null {
+  const name = clean(candidate).replace(/^["'`\s]+|["'`\s.,।॥]+$/g, "");
+  if (!name || /\p{Script=Latin}/u.test(name) || !/\p{L}/u.test(name)) return null;
+  if (!transcript.includes(name)) return null;
+  if (name.split(" ").length !== clean(fullNameEn).split(" ").length) return null;
+  return name;
 }
 
 export interface EventInfo {
@@ -388,13 +388,30 @@ async function toNative(text: string, languageCode: LanguageCode, deps: VoiceDep
   }
 }
 
+// Fixed sentences are the same for every holder, so each is translated once
+// per language and kept for the life of the process. Failures are not kept.
+const fixedTranslations = new Map<string, string>();
+
+async function fixedToNative(text: string, languageCode: LanguageCode, deps: VoiceDeps): Promise<string> {
+  const key = `${languageCode}:${text}`;
+  const cached = fixedTranslations.get(key);
+  if (cached) return cached;
+  const out = await toNative(text, languageCode, deps);
+  if (out !== text) fixedTranslations.set(key, out);
+  return out;
+}
+
+/** Test helper. */
+export function resetTranslationCache(): void {
+  fixedTranslations.clear();
+}
+
 async function speak(text: string, languageCode: LanguageCode, deps: VoiceDeps): Promise<string | null> {
   if (!text) return null;
   try {
     const result = await deps.synthesizeSpeech({
       text: text.slice(0, READ_BACK_MAX_CHARS),
       languageCode,
-      speaker: speakerFor(languageCode),
     });
     return result.audioBase64 || null;
   } catch {
@@ -426,13 +443,13 @@ export async function buildReadBack(
 ): Promise<{ text: string; audioBase64: string | null }> {
   const lang = draft.languageCode;
   if (!draft.fullNameEn) {
-    const text = extra ?? (await toNative("Please tell me your name.", lang, deps));
+    const text = extra ?? (await fixedToNative("Please tell me your name.", lang, deps));
     return { text, audioBase64: await speak(text, lang, deps) };
   }
   const template = readBackTemplateEn(draft.fields);
   const [lead, tail, fixes] = await Promise.all([
-    toNative(template.lead, lang, deps),
-    Promise.all(template.tail.map((piece) => toNative(piece, lang, deps))),
+    fixedToNative(template.lead, lang, deps),
+    Promise.all(chunkSentences(template.tail).map((piece) => toNative(piece, lang, deps))),
     lookupFixes(draft, deps),
   ]);
   const parts = { lead, tail: tail.join(" ") };
@@ -485,7 +502,7 @@ export async function runVoiceIntake(
   });
   const { fullNameEn, fields, missingFields } = normaliseStructured(structured, event.requiredFields);
 
-  const fullNameNative = fullNameEn ? await transliterate(fullNameEn, languageCode, deps) : "";
+  const fullNameNative = fullNameEn ? await nativeName(fullNameEn, transcript, languageCode, deps) : "";
   const draft: CardDraft = { languageCode, fullNameEn, fullNameNative, fields };
 
   let followUpQuestion: string | null = null;
@@ -531,6 +548,8 @@ export async function runVoiceCorrect(
           "A person is correcting their ID card by voice. You get the current card and what they said.",
           `Return ONLY JSON: {"updates": {"<key>": "<new value>"}}. Allowed keys: fullNameEn, ${allowed.join(", ")}.`,
           "Include only the keys the person asked to change. fullNameEn is the name in English letters.",
+          'People often say the right and the wrong value together, such as "my college is A, not B" or "not B, it is A". The new value is the one they say is right (A). Never return the value they reject.',
+          "The speech text may spell the old value a little differently from the card. Treat that as the old value, not as a change.",
           'Spell names exactly as the person spells them. If nothing is clearly corrected, return {"updates": {}}.',
         ].join(" "),
       },
@@ -548,7 +567,7 @@ export async function runVoiceCorrect(
 
   const updates = parseFieldUpdates(raw, allowed);
   if (!updates) {
-    const text = await toNative(
+    const text = await fixedToNative(
       "Sorry, I could not understand the correction. Please say it once more.",
       languageCode,
       deps
@@ -562,8 +581,15 @@ export async function runVoiceCorrect(
   }
 
   const updated = applyFieldUpdates(draft, updates);
-  if (updated.fullNameEn !== draft.fullNameEn) {
-    updated.fullNameNative = await transliterate(updated.fullNameEn, languageCode, deps);
+  if (updates.fullNameEn) {
+    // The holder spoke about the name. Their own native spelling wins if the
+    // transcript has it. Otherwise transliterate, and only if the name changed.
+    const spoken = await nativeNameFromTranscript(updated.fullNameEn, transcript, deps);
+    if (spoken) {
+      updated.fullNameNative = spoken;
+    } else if (updated.fullNameEn !== draft.fullNameEn) {
+      updated.fullNameNative = await transliterate(updated.fullNameEn, languageCode, deps);
+    }
   }
   const readBack = await buildReadBack(updated, null, deps);
   return assembleCorrectResponse({
@@ -591,6 +617,49 @@ async function transcribe(audio: AudioInput, languageCode: LanguageCode, deps: V
     );
   }
   return transcript;
+}
+
+/**
+ * In codemix mode Saaras writes the name in native script for some languages
+ * (Hindi, Marathi, Odia) and in Latin letters for others. When the native
+ * spelling is there, it is the holder's own and is better than a round trip
+ * through English, which changed an Odia surname in a live run.
+ */
+async function nativeNameFromTranscript(
+  fullNameEn: string,
+  transcript: string,
+  deps: VoiceDeps
+): Promise<string | null> {
+  if (transcript.toLowerCase().includes(fullNameEn.toLowerCase())) return null;
+  try {
+    const raw = await deps.chatComplete({
+      messages: [
+        {
+          role: "system",
+          content:
+            "Copy the speaker's own full name exactly as it is written in this speech text. Do not translate, respell or change any character. Reply with the name only. If there is no name, reply NONE.",
+        },
+        { role: "user", content: transcript },
+      ],
+      temperature: 0,
+      maxTokens: 60,
+    });
+    return pickNativeName(raw, transcript, fullNameEn);
+  } catch {
+    return null;
+  }
+}
+
+async function nativeName(
+  fullNameEn: string,
+  transcript: string,
+  languageCode: LanguageCode,
+  deps: VoiceDeps
+): Promise<string> {
+  return (
+    (await nativeNameFromTranscript(fullNameEn, transcript, deps)) ??
+    (await transliterate(fullNameEn, languageCode, deps))
+  );
 }
 
 async function transliterate(name: string, languageCode: LanguageCode, deps: VoiceDeps): Promise<string> {

@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 vi.mock("@/lib/sarvam", () => ({
   transcribeSpeech: vi.fn(),
@@ -16,15 +16,16 @@ import {
   assembleCorrectResponse,
   assembleIntakeResponse,
   captionBody,
+  chunkSentences,
   composeReadBack,
   fallbackCaptionBody,
   isNameField,
   nameLookupKeys,
   normaliseStructured,
   parseFieldUpdates,
+  pickNativeName,
   readBackTemplateEn,
   sanitiseDraft,
-  speakerFor,
   spokenName,
   withTags,
   type CardDraft,
@@ -141,6 +142,40 @@ describe("read-back builder", () => {
   });
 });
 
+describe("pickNativeName", () => {
+  const transcript = "ନମସ୍କାର, ମୋ ନାମ ଶୁଭଶ୍ରୀ ପଣ୍ଡା। ମୁଁ ଉତ୍କଳ ବିଶ୍ୱବିଦ୍ୟାଳୟରେ ପଢ଼େ।";
+
+  it("accepts a name copied letter for letter from the transcript", () => {
+    expect(pickNativeName("ଶୁଭଶ୍ରୀ ପଣ୍ଡା", transcript, "Shubhashree Panda")).toBe("ଶୁଭଶ୍ରୀ ପଣ୍ଡା");
+    expect(pickNativeName(' "ଶୁଭଶ୍ରୀ ପଣ୍ଡା।" ', transcript, "Shubhashree Panda")).toBe("ଶୁଭଶ୍ରୀ ପଣ୍ଡା");
+  });
+
+  it("rejects anything the model changed, even by one letter", () => {
+    expect(pickNativeName("ଶୁଭଶ୍ରୀ ପାଣ୍ଡେ", transcript, "Shubhashree Panda")).toBeNull();
+    expect(pickNativeName("ସୁଭଶ୍ରୀ ପଣ୍ଡା", transcript, "Shubhashree Panda")).toBeNull();
+  });
+
+  it("rejects Latin text, empty answers, NONE and a partial name", () => {
+    const tamil = "என் பெயர் Karthik Subramanian.";
+    expect(pickNativeName("Karthik Subramanian", tamil, "Karthik Subramanian")).toBeNull();
+    expect(pickNativeName("NONE", transcript, "Shubhashree Panda")).toBeNull();
+    expect(pickNativeName("", transcript, "Shubhashree Panda")).toBeNull();
+    expect(pickNativeName("ପଣ୍ଡା", transcript, "Shubhashree Panda")).toBeNull();
+    expect(pickNativeName("ମୋ ନାମ ଶୁଭଶ୍ରୀ ପଣ୍ଡା", transcript, "Shubhashree Panda")).toBeNull();
+  });
+});
+
+describe("chunkSentences", () => {
+  it("packs sentences into pieces under the limit, in order", () => {
+    expect(chunkSentences(["a.", "b.", "c."], 900)).toEqual(["a. b. c."]);
+    expect(chunkSentences(["aaaa.", "bbbb.", "cc."], 11)).toEqual(["aaaa. bbbb.", "cc."]);
+    const long = ["x".repeat(203), "y".repeat(203), "z".repeat(203), "w".repeat(203), "v".repeat(203), "end."];
+    const chunks = chunkSentences(long);
+    expect(chunks.map((c) => c.length)).toEqual([815, 208]);
+    expect(chunkSentences([])).toEqual([]);
+  });
+});
+
 describe("pronunciation-fix substitution", () => {
   it("uses a whole-name fix, matched on either spelling without case", () => {
     const fixes = [{ original_name: "AARAV SHARMA", accepted_respelling: "आ-रव शर्मा" }];
@@ -194,17 +229,7 @@ describe("captions", () => {
   });
 });
 
-describe("speakers and response assembly", () => {
-  afterEach(() => vi.unstubAllEnvs());
-
-  it("picks a persona per language and honours the env override", () => {
-    expect(speakerFor("od-IN")).toBe("ipsita_or_customer");
-    vi.stubEnv("PRAMAAN_TTS_SPEAKERS", '{"od-IN": "other_or_customer"}');
-    expect(speakerFor("od-IN")).toBe("other_or_customer");
-    vi.stubEnv("PRAMAAN_TTS_SPEAKERS", "not json");
-    expect(speakerFor("hi-IN")).toBe("aparna_hi_customer");
-  });
-
+describe("response assembly", () => {
   it("returns exactly the contract keys", () => {
     const intake = assembleIntakeResponse({
       draft,

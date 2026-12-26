@@ -14,6 +14,7 @@ import { POST as voiceCorrect } from "@/app/api/voice-correct/route";
 import { POST as voiceIntake } from "@/app/api/voice-intake/route";
 import { dbQuery } from "@/lib/db/pool";
 import { MAX_UPLOAD_BYTES, resetRateLimits } from "@/lib/intake/guards";
+import { resetTranslationCache } from "@/lib/intake/voice-pipeline";
 import * as sarvam from "@/lib/sarvam";
 import { SarvamApiError } from "@/lib/sarvam/client";
 import type { VoiceCorrectResponse, VoiceIntakeResponse } from "@/types/pramaan";
@@ -68,6 +69,7 @@ const correctParts = (over: Record<string, string | Blob> = {}) => ({
 beforeEach(() => {
   vi.resetAllMocks();
   resetRateLimits();
+  resetTranslationCache();
   vi.spyOn(console, "error").mockImplementation(() => {});
   eventRows = [
     {
@@ -125,8 +127,62 @@ describe("POST /api/voice-intake", () => {
       expect(arg.input).not.toMatch(/Aarav|आरव/);
     }
     const tts = s.synthesizeSpeech.mock.calls[0][0];
-    expect(tts.speaker).toBe("aparna_hi_customer");
+    // The wrapper picks the speaker for the language.
+    expect(tts).toEqual({ text: tts.text, languageCode: "hi-IN" });
     expect(tts.text.length).toBeLessThan(2500);
+  });
+
+  // Live run, 26 Dec 2026: Saaras wrote an Odia name correctly in Odia script, and the
+  // round trip through English and transliteration came back with a different surname.
+  describe("native name from the transcript", () => {
+    const useChat = (copied: string) =>
+      s.chatComplete.mockImplementation(async ({ messages }) =>
+        messages[0].content.includes("exactly as it is written") ? copied : "Proud to be here!"
+      );
+
+    it("keeps the holder's own spelling when the transcript has the name in native script", async () => {
+      s.transcribeSpeech.mockResolvedValue({ transcript: "मेरा नाम आरव शर्मा है", languageCodeUsed: "hi-IN" });
+      useChat("आरव शर्मा");
+      const body = (await (await voiceIntake(post("voice-intake", intakeParts()))).json()) as VoiceIntakeResponse;
+      expect(body.cardDraft.fullNameNative).toBe("आरव शर्मा");
+      expect(body.readBackText).toContain("आरव शर्मा.");
+      expect(s.transliterateName).not.toHaveBeenCalled();
+    });
+
+    it("falls back to transliteration when the model's copy is not in the transcript", async () => {
+      s.transcribeSpeech.mockResolvedValue({ transcript: "मेरा नाम आरव शर्मा है", languageCodeUsed: "hi-IN" });
+      useChat("आरव शर्मे");
+      s.transliterateName.mockResolvedValue("आरव शर्मा");
+      const body = (await (await voiceIntake(post("voice-intake", intakeParts()))).json()) as VoiceIntakeResponse;
+      expect(body.cardDraft.fullNameNative).toBe("आरव शर्मा");
+      expect(s.transliterateName).toHaveBeenCalledTimes(1);
+    });
+
+    it("falls back to transliteration when the copy call fails", async () => {
+      s.transcribeSpeech.mockResolvedValue({ transcript: "मेरा नाम आरव शर्मा है", languageCodeUsed: "hi-IN" });
+      s.chatComplete.mockRejectedValue(new SarvamApiError("down", 503, "/v2/chat/completions"));
+      const res = await voiceIntake(post("voice-intake", intakeParts()));
+      expect(res.status).toBe(200);
+      expect(s.transliterateName).toHaveBeenCalledTimes(1);
+    });
+
+    it("does not ask when the transcript already has the name in Latin letters", async () => {
+      await voiceIntake(post("voice-intake", intakeParts()));
+      expect(s.chatComplete).toHaveBeenCalledTimes(1); // caption only
+      expect(s.transliterateName).toHaveBeenCalledTimes(1);
+    });
+
+    it("lets a spoken correction fix the native spelling", async () => {
+      s.transcribeSpeech.mockResolvedValue({ transcript: "मेरा नाम अरव शर्मा है", languageCodeUsed: "hi-IN" });
+      s.chatComplete.mockImplementation(async ({ messages }) =>
+        messages[0].content.includes("exactly as it is written") ? "अरव शर्मा" : '{"updates": {"fullNameEn": "Arav Sharma"}}'
+      );
+      const res = await voiceCorrect(post("voice-correct", correctParts()));
+      const body = (await res.json()) as VoiceCorrectResponse;
+      expect(body.updatedDraft.fullNameEn).toBe("Arav Sharma");
+      expect(body.updatedDraft.fullNameNative).toBe("अरव शर्मा");
+      expect(s.transliterateName).not.toHaveBeenCalled();
+    });
   });
 
   it("uses an accepted respelling for TTS only", async () => {
@@ -228,10 +284,35 @@ describe("POST /api/voice-intake", () => {
     const body = (await res.json()) as VoiceIntakeResponse;
 
     for (const [arg] of s.translateText.mock.calls) expect(arg.input.length).toBeLessThanOrEqual(900);
-    for (const value of Object.values(fields)) expect(body.readBackText).toContain(`${value}.>`);
-    expect(body.readBackText).toContain("HI<If anything is wrong, say the correction.>");
+    for (const value of Object.values(fields)) expect(body.readBackText).toContain(`${value}.`);
+    // Five long fields do not fit one call, but they do not need one call each either.
+    const tailCalls = s.translateText.mock.calls.filter(([arg]) => /^(college|role|team|city|project):/.test(arg.input));
+    expect(tailCalls).toHaveLength(2);
+    expect(body.readBackText).toContain("If anything is wrong, say the correction.>");
     expect(body.readBackText.length).toBeLessThan(2500);
     expect(s.synthesizeSpeech.mock.calls[0][0].text.length).toBeLessThan(2500);
+  });
+
+  it("sends a short card's fields in one translate call and reuses fixed sentences", async () => {
+    await voiceIntake(post("voice-intake", intakeParts()));
+    const first = s.translateText.mock.calls.map(([arg]) => arg.input);
+    expect(first).toContain("college: IIT Delhi. role: Mentor. If anything is wrong, say the correction.");
+    expect(first).toHaveLength(3); // lead, tail, caption
+
+    await voiceIntake(post("voice-intake", intakeParts()));
+    const lead = "Please listen and check your card. Name:";
+    expect(s.translateText.mock.calls.filter(([arg]) => arg.input === lead)).toHaveLength(1);
+    // The cache is per language.
+    await voiceIntake(post("voice-intake", intakeParts({ languageCode: "ta-IN" })));
+    expect(s.translateText.mock.calls.filter(([arg]) => arg.input === lead)).toHaveLength(2);
+  });
+
+  it("does not cache a failed translation of a fixed sentence", async () => {
+    s.translateText.mockRejectedValueOnce(new SarvamApiError("down", 503, "/translate"));
+    const failed = (await (await voiceIntake(post("voice-intake", intakeParts()))).json()) as VoiceIntakeResponse;
+    expect(failed.readBackText.startsWith("Please listen and check your card. Name:")).toBe(true);
+    const next = (await (await voiceIntake(post("voice-intake", intakeParts()))).json()) as VoiceIntakeResponse;
+    expect(next.readBackText.startsWith("HI<Please listen and check your card. Name:>")).toBe(true);
   });
 
   it("returns 404 for an unknown event", async () => {
@@ -299,10 +380,7 @@ describe("POST /api/voice-intake", () => {
     expect(s.transcribeSpeech.mock.calls[0][0].languageCode).toBe("od-IN");
     expect(s.transliterateName.mock.calls[0][0].targetLanguageCode).toBe("od-IN");
     expect(s.translateText.mock.calls[0][0].targetLanguageCode).toBe("od-IN");
-    expect(s.synthesizeSpeech.mock.calls[0][0]).toMatchObject({
-      languageCode: "od-IN",
-      speaker: "ipsita_or_customer",
-    });
+    expect(s.synthesizeSpeech.mock.calls[0][0].languageCode).toBe("od-IN");
     expect(((await res.json()) as VoiceIntakeResponse).cardDraft.languageCode).toBe("od-IN");
   });
 
@@ -365,6 +443,8 @@ describe("POST /api/voice-correct", () => {
     expect(body.readBackText).toContain("आरव शर्मा.");
     expect(s.transliterateName).not.toHaveBeenCalled();
     expect(s.chatComplete.mock.calls[0][0].messages[0].content).toContain("fullNameEn, college, role");
+    // Live run, 26 Dec 2026: "my college is A, not B" came back as B without this guidance.
+    expect(s.chatComplete.mock.calls[0][0].messages[0].content).toMatch(/never return the value they reject/i);
   });
 
   it("drops draft keys the event does not define and keeps them out of the prompt", async () => {
