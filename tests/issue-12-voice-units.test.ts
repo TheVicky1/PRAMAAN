@@ -33,6 +33,7 @@ import {
   withTags,
   type CardDraft,
 } from "@/lib/intake/voice-pipeline";
+import { newDraft } from "@/lib/intake/draft-token";
 
 const draft: CardDraft = {
   languageCode: "hi-IN",
@@ -317,7 +318,7 @@ describe("captions", () => {
 describe("response assembly", () => {
   it("returns exactly the contract keys", () => {
     const intake = assembleIntakeResponse({
-      draft,
+      signed: newDraft({ eventId: "e", source: "voice", draft }),
       transcript: "t",
       missingFields: [],
       followUpQuestion: null,
@@ -328,6 +329,7 @@ describe("response assembly", () => {
     });
     expect(Object.keys(intake).sort()).toEqual([
       "cardDraft",
+      "draftToken",
       "followUpQuestion",
       "missingFields",
       "readBackAudioBase64",
@@ -336,7 +338,7 @@ describe("response assembly", () => {
       "socialCaptionNative",
       "transcript",
     ]);
-    const correct = assembleCorrectResponse({ draft, transcript: "t", readBackText: "r", readBackAudioBase64: "a" });
-    expect(Object.keys(correct).sort()).toEqual(["readBackAudioBase64", "readBackText", "transcript", "updatedDraft"]);
+    const correct = assembleCorrectResponse({ draft, signed: null, transcript: "t", readBackText: "r", readBackAudioBase64: "a" });
+    expect(Object.keys(correct).sort()).toEqual(["draftToken", "readBackAudioBase64", "readBackText", "transcript", "updatedDraft"]);
   });
 });

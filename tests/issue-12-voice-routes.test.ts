@@ -266,6 +266,7 @@ describe("POST /api/voice-intake", () => {
     const intake = await (await voiceIntake(post("voice-intake", intakeParts()))).json();
     expect(Object.keys(intake).sort()).toEqual([
       "cardDraft",
+      "draftToken",
       "followUpQuestion",
       "missingFields",
       "readBackAudioBase64",
@@ -278,7 +279,7 @@ describe("POST /api/voice-intake", () => {
 
     s.chatComplete.mockResolvedValue('{"updates": {"role": "Judge"}}');
     const correct = await (await voiceCorrect(post("voice-correct", correctParts()))).json();
-    expect(Object.keys(correct).sort()).toEqual(["readBackAudioBase64", "readBackText", "transcript", "updatedDraft"]);
+    expect(Object.keys(correct).sort()).toEqual(["draftToken", "readBackAudioBase64", "readBackText", "transcript", "updatedDraft"]);
     expect(Object.keys(correct.updatedDraft).sort()).toEqual(["fields", "fullNameEn", "fullNameNative", "languageCode"]);
   });
 

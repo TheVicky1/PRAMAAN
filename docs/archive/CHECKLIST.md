@@ -30,7 +30,7 @@
 - [x] Organiser Dashboard (`/app/organiser`) + Prompt-to-Template Studio + Review Queue UI (Harshita, `#16`)
 - [ ] Voice Intake Pipeline (`Saaras` → `105B` → `Mayura` → `pronunciation_fixes` → `Bulbul`) + Voice Correction Loop (Abhinav, `#12`)
 - [ ] Document Intake Pipeline (`Document AI` → immediate `try/finally` file deletion → `Prism` match check → `Token Factory` consensus) (Abhinav, `#13`)
-- [ ] Participant No-Login Mobile UI (`/participate/[eventId]`) (Harshita, `#17`)
+- [x] Participant No-Login Mobile UI (`/participate/[eventId]`) (Harshita, `#17`)
 - [ ] Dual-Script Card Renderer (`IdCard.tsx`) + PNG/PDF Download (Harshita, `#21`)
 - [ ] Public QR Verification Page (`/verify/[cardId]`) with `VALID`/`REVOKED`/`EXPIRED` + *"Hear this name"* (Harshita, `#21`)
 - [ ] Public Event Page (`/event/[eventId]`) + Ready-to-Post Social Kit (LinkedIn, X, WhatsApp + privacy-safe share image omitting ID/QR) (Harshita, `#21`)
