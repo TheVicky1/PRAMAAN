@@ -167,13 +167,21 @@ describe("requests", () => {
 });
 
 const nothing = () => {};
-const check = (draft: Draft) =>
-  renderToStaticMarkup(createElement(CheckStep, { event, draft, playing: false, onHear: nothing, onTap: nothing, onChange: nothing, onConfirm: nothing, onCorrection: nothing, onType: nothing, onLetter: nothing, onRestart: nothing }));
+const check = (draft: Draft, loadingSound = false) =>
+  renderToStaticMarkup(createElement(CheckStep, { event, draft, playing: false, loadingSound, onHear: nothing, onTap: nothing, onChange: nothing, onConfirm: nothing, onCorrection: nothing, onType: nothing, onLetter: nothing, onRestart: nothing }));
 
 describe("the draft on the phone", () => {
   it("names what is missing", () => {
     expect(missingLabels(card, event.themeConfig.fields)).toEqual(["Role"]);
     expect(missingLabels({ ...card, fullNameEn: " " }, [])).toEqual(["Name"]);
+  });
+
+  it("shows the badge while its sound is still on the way", () => {
+    const later = fromVoice({ ...reply, readBackAudioBase64: null, readBackToken: "sound" });
+    expect(check(later, true)).toContain("Getting the sound");
+    expect(check(later)).toContain("Hear it");
+    expect(check(fromVoice({ ...reply, readBackAudioBase64: null }))).not.toContain("Hear it");
+    expect(afterTyping(later, {}).readBackToken).toBeNull();
   });
 
   it("drops the read-back once something was typed, because it is out of date", () => {
