@@ -1,10 +1,14 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { BadgePreview } from "@/components/organiser/BadgePreview";
+import { useEffect, useRef, useState } from "react";
+import { CardDownloads } from "@/components/card/CardDownloads";
+import { IdCard } from "@/components/card/IdCard";
+import { SocialShareKit } from "@/components/card/SocialShareKit";
 import { SECONDARY } from "@/components/organiser/ui";
+import { cardLink, eventLink } from "@/lib/events/links";
 import type { PublicEvent } from "@/lib/events/public-event";
 import type { CardStatus, PublicVerifyResponse } from "@/types/pramaan";
+import { savedCaptions } from "./flow";
 import { getCard, toProblem, type ParticipateError } from "./participate-api";
 import { Notice, StepTitle } from "./ui";
 
@@ -56,13 +60,15 @@ function useBadge(cardId: string) {
   return { card, problem, retry: () => setAttempt((count) => count + 1) };
 }
 
-export function SentStep({ event, cardId, sentEarlier, onAnother }: {
+export function SentStep({ event, origin, cardId, sentEarlier, onAnother }: {
   event: PublicEvent;
+  origin: string;
   cardId: string;
   sentEarlier: boolean;
   onAnother: () => void;
 }) {
   const { card, problem, retry } = useBadge(cardId);
+  const drawing = useRef<HTMLDivElement>(null);
   const another = (
     <div>
       <button type="button" onClick={onAnother} className={SECONDARY}>Make another badge</button>
@@ -85,7 +91,7 @@ export function SentStep({ event, cardId, sentEarlier, onAnother }: {
   }
 
   const waiting = isWaiting(card.status);
-  return (
+  const page = (
     <div className="grid gap-8 md:grid-cols-2 md:gap-12">
       <div className="space-y-6">
         <div role="status">
@@ -104,9 +110,27 @@ export function SentStep({ event, cardId, sentEarlier, onAnother }: {
           <Notice>You had already sent this badge, so your last change was not added. If something is wrong, make another badge.</Notice>
         )}
         {problem && <p className="text-lg text-ink-soft">Could not check for news just now. Trying again soon.</p>}
-        {another}
+        {card.status !== "valid" && another}
       </div>
-      <BadgePreview event={event} issuerName={card.issuerName} holder={card} />
+      <div className="space-y-5">
+        <IdCard ref={drawing} event={event} card={card} link={cardLink(card.cardId, origin)} />
+        {card.status === "valid" && <CardDownloads card={drawing} names={[event.name, card.fullNameEn]} />}
+      </div>
     </div>
+  );
+  if (card.status !== "valid") return page;
+  // Only the name and language go on: the kit never sees the card id.
+  const { languageCode, fullNameEn, fullNameNative } = card;
+  return (
+    <>
+      {page}
+      <SocialShareKit
+        event={event}
+        holder={{ languageCode, fullNameEn, fullNameNative, fields: {} }}
+        link={eventLink(event.id, origin)}
+        captions={savedCaptions.read(cardId)}
+      />
+      <div className="mt-14 border-t-2 border-ink pt-9">{another}</div>
+    </>
   );
 }

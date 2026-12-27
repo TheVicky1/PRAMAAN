@@ -1,4 +1,5 @@
 import { fieldLabel, isNameField } from "@/components/organiser/badge-designs";
+import type { Captions } from "@/components/card/captions";
 import type { ConfirmCardRequest, DocIntakeResponse, VoiceCorrectResponse, VoiceIntakeResponse } from "@/types/pramaan";
 
 export type CardDraft = VoiceIntakeResponse["cardDraft"];
@@ -13,6 +14,8 @@ export interface Draft {
   readBackAudio: string | null;
   /** What was typed on this phone. The server applies it on confirm. */
   edits: Edits;
+  /** Sarvam's captions, for the sharing kit. A letter has none. */
+  captions: Captions | null;
 }
 
 export const fromVoice = (reply: VoiceIntakeResponse): Draft => ({
@@ -22,6 +25,7 @@ export const fromVoice = (reply: VoiceIntakeResponse): Draft => ({
   readBackText: reply.readBackText,
   readBackAudio: reply.readBackAudioBase64,
   edits: {},
+  captions: reply.socialCaptionEn && reply.socialCaptionNative ? { english: reply.socialCaptionEn, native: reply.socialCaptionNative } : null,
 });
 
 export const fromDocument = (reply: DocIntakeResponse): Draft => ({
@@ -31,6 +35,7 @@ export const fromDocument = (reply: DocIntakeResponse): Draft => ({
   readBackText: reply.readBackText,
   readBackAudio: reply.readBackAudioBase64,
   edits: {},
+  captions: null,
 });
 
 /** The server put the typed changes into this reply, so they are not kept twice. */
@@ -78,6 +83,28 @@ export const savedBadge = {
       else localStorage.removeItem(key(eventId));
     } catch {
       // Nothing to do.
+    }
+  },
+};
+
+const captionKey = (cardId: string) => `pramaan-caption:${cardId}`;
+
+/** Nothing on the server keeps the captions, and approval can come days later. */
+export const savedCaptions = {
+  read: (cardId: string): Captions | null => {
+    try {
+      const { english, native } = JSON.parse(localStorage.getItem(captionKey(cardId)) ?? "{}");
+      return typeof english === "string" && typeof native === "string" ? { english, native } : null;
+    } catch {
+      return null;
+    }
+  },
+  write: (cardId: string, captions: Captions | null) => {
+    try {
+      if (captions) localStorage.setItem(captionKey(cardId), JSON.stringify(captions));
+      else localStorage.removeItem(captionKey(cardId));
+    } catch {
+      // The kit then uses a ready caption.
     }
   },
 };

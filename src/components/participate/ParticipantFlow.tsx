@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import type { PublicEvent } from "@/lib/events/public-event";
 import type { LanguageCode } from "@/types/pramaan";
 import { CheckStep } from "./CheckStep";
-import { afterCorrection, afterTyping, detailFields, fromDocument, fromVoice, savedBadge, shownCard, type Draft } from "./flow";
+import { afterCorrection, afterTyping, detailFields, fromDocument, fromVoice, savedBadge, savedCaptions, shownCard, type Draft } from "./flow";
 import { LanguageStep } from "./LanguageStep";
 import { prepareLetter } from "./letter";
 import { confirmCard, sendCorrection, sendDocument, sendVoice } from "./participate-api";
@@ -14,7 +14,11 @@ import { LINK, Notice, StepTitle } from "./ui";
 import { usePlayer } from "./use-player";
 import { useRequest } from "./use-request";
 
-export function ParticipantFlow({ event }: { event: PublicEvent }) {
+export function ParticipantFlow({ event, origin }: {
+  event: PublicEvent;
+  /** The site's public address, for the QR code and shared links. */
+  origin: string;
+}) {
   const fixedLanguage = event.themeConfig.language ?? null;
   const [language, setLanguage] = useState<LanguageCode | null>(fixedLanguage);
   const [draft, setDraft] = useState<Draft | null>(null);
@@ -41,11 +45,12 @@ export function ParticipantFlow({ event }: { event: PublicEvent }) {
   if (sent) {
     const another = () => {
       savedBadge.write(event.id, null);
+      savedCaptions.write(sent.cardId, null);
       restart();
       setSent(null);
       setLanguage(fixedLanguage);
     };
-    return <SentStep key={sent.cardId} event={event} {...sent} onAnother={another} />;
+    return <SentStep key={sent.cardId} event={event} origin={origin} {...sent} onAnother={another} />;
   }
 
   if (!language) {
@@ -64,6 +69,7 @@ export function ParticipantFlow({ event }: { event: PublicEvent }) {
       (signal) => confirmCard({ eventId: event.id, draftToken: current.token, edits: current.edits }, signal),
       ({ cardId, sentEarlier }) => {
         savedBadge.write(event.id, cardId);
+        savedCaptions.write(cardId, current.captions);
         setSent({ cardId, sentEarlier });
       }
     );
