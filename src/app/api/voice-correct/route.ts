@@ -61,6 +61,7 @@ export async function POST(request: Request): Promise<NextResponse> {
       languageCode: parsed.languageCode,
       draft: draft.data,
       signed,
+      audioLater: parsed.form.get("audioLater") === "1",
     });
     return NextResponse.json(body);
   } catch (err) {

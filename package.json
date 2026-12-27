@@ -9,6 +9,7 @@
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
+    "break:test": "node --experimental-strip-types scripts/break-test.ts",
     "db:migrate": "node --experimental-strip-types src/lib/db/migrate.ts",
     "smoke:day1": "node --experimental-strip-types scripts/day1-smoke.ts",
     "agnipariksha:run": "node --experimental-strip-types scripts/agnipariksha-run.ts",

@@ -144,6 +144,7 @@ export async function POST(
       eventId: fields.data.eventId,
       languageCode: fields.data.languageCode,
       spokenDraft,
+      audioLater: form.get("audioLater") === "1",
     });
     return NextResponse.json(result);
   } catch (err) {
