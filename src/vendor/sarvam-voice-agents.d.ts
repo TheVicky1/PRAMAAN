@@ -6,6 +6,8 @@ export type AgentState = "idle" | "connecting" | "connected" | "listening" | "sp
 
 export class BrowserAudioInterface {
   constructor(sampleRate?: number);
+  output(audio: Uint8Array, sampleRate?: number): Promise<void>;
+  interrupt(): void;
 }
 
 export class ConversationAgent {
