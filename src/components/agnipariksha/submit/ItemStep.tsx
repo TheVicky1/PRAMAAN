@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { PRIMARY, TextField } from "@/components/organiser/ui";
+import { PRIMARY } from "@/components/organiser/ui";
 import { RecordButton } from "@/components/participate/RecordButton";
 import { DualTitle, LINK, Notice } from "@/components/participate/ui";
 import { MAX_NAME_LENGTH, REQUIRED_SLOT, VOLUNTEER_ITEMS, spellingProblem } from "@/lib/agnipariksha/items";
@@ -10,6 +10,7 @@ import { LANGUAGE_BY_CODE, type LanguageCode } from "@/types/pramaan";
 import { ActionLabel } from "./ActionLabel";
 import { answerProblem, isBlank, type Answer } from "./draft";
 import { itemLabel, sentenceFor } from "./sentences";
+import { SpeakField } from "./SpeakField";
 
 const AIM_SECONDS = 5;
 const MAX_MS = 15_000;
@@ -37,6 +38,7 @@ export function ItemStep({ index, language, answer, onChange, onNext, onSkip, on
   const { slot, itemType, title } = VOLUNTEER_ITEMS[index];
   const { englishName } = LANGUAGE_BY_CODE[language];
   const [recording, setRecording] = useState(false);
+  const [listening, setListening] = useState<"english" | "native" | null>(null);
   const [again, setAgain] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const spelled = spellingProblem(answer.expectedEn, answer.expectedNative, language) === null;
@@ -62,9 +64,9 @@ export function ItemStep({ index, language, answer, onChange, onNext, onSkip, on
         {itemType === "address" && <p className="mt-3 text-lg leading-snug">Just the name. Leave out your house number and PIN code. We never publish it.</p>}
       </div>
 
-      <TextField id="spelling-en" label="In English letters" maxLength={MAX_NAME_LENGTH} autoComplete="off" autoCapitalize="words" spellCheck={false} readOnly={recording} value={answer.expectedEn} onChange={(event) => type({ expectedEn: event.target.value })} />
+      <SpeakField id="spelling-en" speakLanguage="en-IN" busy={recording || listening === "native"} onListening={(on) => setListening(on ? "english" : null)} label="In English letters" maxLength={MAX_NAME_LENGTH} autoComplete="off" autoCapitalize="words" spellCheck={false} readOnly={recording} value={answer.expectedEn} onText={(expectedEn) => type({ expectedEn })} />
       <div>
-        <TextField id="spelling-native" label={`In ${englishName}`} hint="Spell it the way you write it yourself. Please don't copy it from a translation app." lang={htmlLang(language)} maxLength={MAX_NAME_LENGTH} autoComplete="off" spellCheck={false} readOnly={recording} value={answer.expectedNative} onChange={(event) => type({ expectedNative: event.target.value })} />
+        <SpeakField id="spelling-native" speakLanguage={language} busy={recording || listening === "english"} onListening={(on) => setListening(on ? "native" : null)} label={`In ${englishName}`} hint="Spell it the way you write it yourself. Please don't copy it from a translation app." lang={htmlLang(language)} maxLength={MAX_NAME_LENGTH} autoComplete="off" spellCheck={false} readOnly={recording} value={answer.expectedNative} onText={(expectedNative) => type({ expectedNative })} />
         <details className="mt-2">
           <summary className={`cursor-pointer ${LINK}`}>How do I type in {englishName}?</summary>
           <ul className="mt-2 space-y-1.5 text-lg leading-snug">
@@ -75,7 +77,7 @@ export function ItemStep({ index, language, answer, onChange, onNext, onSkip, on
         </details>
       </div>
 
-      {spelled && (!answer.audio || again) && (
+      {spelled && !listening && (!answer.audio || again) && (
         <div className="text-center">
           <p className="text-lg"><ActionLabel id="sayThis" language={language} /></p>
           <p lang={htmlLang(language)} className="mt-2 mb-2 font-native text-2xl font-bold leading-normal wrap-anywhere">{sentenceFor(slot, answer.expectedNative, language)}</p>
