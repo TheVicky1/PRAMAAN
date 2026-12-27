@@ -2,6 +2,7 @@
  * Finds where Sarvam's models go wrong on Indian names and ID card text.
  * Run: npm run break:test                 (all four tests)
  *      npm run break:test -- say hear     (some of them)
+ *      npm run break:test -- say --new    (only questions with no saved answers)
  *
  * Every question in break-cases.json is asked 5 times. It counts as a break
  * when at least 4 answers are wrong. Nothing here is part of the website.
@@ -37,8 +38,8 @@ export interface Result {
   side: string;
   answers: Answer[];
 }
-interface SayCase { id: string; about: string; language: string; speaker: string; text: string; accept: string[] }
-interface HearCase extends Omit<SayCase, "about"> { hint: string; wrong: string[] }
+interface SayCase { id: string; about: string; language: string; speaker: string; text: string; accept: string[]; /** Written as spoken, so "minus" is not turned back into a sign. */ verbatim?: boolean }
+interface HearCase extends Omit<SayCase, "about" | "verbatim"> { hint: string; wrong: string[] }
 interface TranslateCase { id: string; text: string; fixed: string; accept: Record<string, string[]> }
 interface WriteCase { id: string; name: string; language: string }
 interface Cases { say: SayCase[]; translate: TranslateCase[]; write: WriteCase[]; hear: HearCase[] }
@@ -84,7 +85,7 @@ Tested on ${date} with \`npm run break:test\`. This page is written by the scrip
 | Test | Questions that broke | What PRAMAAN does |
 | --- | --- | --- |
 | Translate D/o and W/o | ${count("translate", "as it is")}. With our fix: ${count("translate", "our fix")} | Writes "daughter of", "son of" and "wife of" in full before the badge is read back |
-| Say, latest voice | ${count("say", "latest")} | Speaks the name in its own script, not in English letters |
+| Say, latest voice | ${count("say", "latest")} | Speaks the name in its own script, says "negative" for a minus blood group, and says names in capitals as normal names |
 | Say, public voice | ${count("say", "public")} | The same |
 | Write to Tamil and back | ${count("write")} | Shows both spellings to the owner, who confirms or corrects them |
 | Hear with a wrong hint | ${hinted.filter(({ answers }) => isBreak(answers)).length} of ${hinted.length} | Never sends names as hints |
@@ -157,12 +158,12 @@ async function speak(text: string, language: string, speaker: string, model: str
   return Buffer.from((audios as string[])[0], "base64");
 }
 
-async function listen(wav: Buffer, language: string, hint?: string): Promise<string> {
+async function listen(wav: Buffer, language: string, hint?: string, verbatim = false): Promise<string> {
   const form = new FormData();
   form.append("file", new Blob([new Uint8Array(wav)], { type: "audio/wav" }), "name.wav");
   form.append("model", "saaras:v4");
   form.append("language_code", language);
-  form.append("mode", hint ? "codemix" : "transcribe");
+  form.append("mode", hint ? "codemix" : verbatim ? "verbatim" : "transcribe");
   if (hint) form.append("keyterms", JSON.stringify([hint]));
   return String((await sarvam("/speech-to-text", form)).transcript ?? "");
 }
@@ -190,12 +191,12 @@ type Job = Omit<Result, "answers"> & { ask: () => Promise<Answer & { wav?: Buffe
 function jobsFor(test: string, cases: Cases): Job[] {
   const voices = { latest: process.env.YATRA_TTS_MODEL?.trim(), public: "bulbul:v4-flash" };
   if (test === "say") {
-    return cases.say.flatMap(({ id, about, language, speaker, text, accept }) =>
+    return cases.say.flatMap(({ id, about, language, speaker, text, accept, verbatim }) =>
       Object.entries(voices).flatMap(([side, model]) => {
         if (!model) return [];
         const ask = async () => {
           const wav = await speak(text, language, speaker, model);
-          const heard = await listen(wav, language);
+          const heard = await listen(wav, language, undefined, verbatim);
           return { text: heard, ok: hasAny(heard, accept), wav };
         };
         return [{ test, id, question: text, about, language, side, ask }];
@@ -242,10 +243,18 @@ async function main(): Promise<void> {
   if (existsSync(".env.local")) process.loadEnvFile(".env.local");
   if (!process.env.SARVAM_API_KEY?.trim()) throw new Error("SARVAM_API_KEY is not set.");
   const cases = JSON.parse(readFileSync("scripts/break-cases.json", "utf8")) as Cases;
-  const tests = process.argv.length > 2 ? process.argv.slice(2) : ["translate", "say", "write", "hear"];
+  const onlyNew = process.argv.includes("--new");
+  const named = process.argv.slice(2).filter((arg) => arg !== "--new");
+  const tests = named.length ? named : ["translate", "say", "write", "hear"];
   if (tests.includes("say") && !process.env.YATRA_TTS_MODEL?.trim()) console.warn("YATRA_TTS_MODEL is empty, so only the public voice is tested.");
 
-  const jobs = tests.flatMap((test) => jobsFor(test, cases));
+  const path = `${FOLDER}/results.json`;
+  const old = existsSync(path) ? (JSON.parse(readFileSync(path, "utf8")) as { results: Result[] }).results : [];
+  const same = (a: Omit<Result, "answers">, b: Omit<Result, "answers">) =>
+    a.test === b.test && a.id === b.id && a.language === b.language && a.side === b.side && a.question === b.question;
+  const jobs = tests
+    .flatMap((test) => jobsFor(test, cases))
+    .filter((job) => !onlyNew || !old.some((result) => same(result, job) && result.answers.length === TRIES));
   const found = jobs.map((): (Answer & { wav?: Buffer })[] => []);
   const queues = tests.map((test) =>
     jobs.flatMap((job, i) => (job.test === test ? Array.from({ length: TRIES }, () => ({ job, i })) : []))
@@ -265,9 +274,7 @@ async function main(): Promise<void> {
   );
 
   // A test that ran again replaces its old answers. The others stay.
-  const path = `${FOLDER}/results.json`;
-  const old = existsSync(path) ? (JSON.parse(readFileSync(path, "utf8")) as { results: Result[] }).results : [];
-  if (tests.includes("say")) rmSync(`${FOLDER}/clips`, { recursive: true, force: true });
+  if (!onlyNew && tests.includes("say")) rmSync(`${FOLDER}/clips`, { recursive: true, force: true });
   // When one voice breaks, both are saved, so they can be compared.
   const toSave = new Set(jobs.flatMap((job, i) => (job.test === "say" && isBreak(found[i]) ? [job.id] : [])));
   const fresh = jobs.map(({ test, id, question, about, language, side }, i): Result => ({
@@ -276,7 +283,7 @@ async function main(): Promise<void> {
       text, ok, ...(wav && toSave.has(id) && { clip: saveClip(wav, `${id}-${side}-${n + 1}.mp3`) }),
     })),
   }));
-  const results = [...old.filter((result) => !tests.includes(result.test)), ...fresh];
+  const results = [...old.filter((result) => (onlyNew ? !jobs.some((job) => same(result, job)) : !tests.includes(result.test))), ...fresh];
   const date = new Date().toLocaleDateString("en-GB", { timeZone: "Asia/Kolkata", day: "numeric", month: "long", year: "numeric" });
   const files = { [path]: `${JSON.stringify({ date, results }, null, 1)}\n`, [`${FOLDER}/README.md`]: writeReport(results, date) };
   const secret = process.env.YATRA_TTS_MODEL?.trim();
