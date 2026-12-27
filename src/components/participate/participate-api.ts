@@ -30,7 +30,7 @@ export class ParticipateError extends Error {
 export const toProblem = (error: unknown) =>
   error instanceof ParticipateError ? error : new ParticipateError(GENERIC);
 
-async function call<T>(path: string, init: RequestInit, signal: AbortSignal): Promise<T> {
+export async function call<T>(path: string, init: RequestInit, signal: AbortSignal): Promise<T> {
   // AbortSignal.any() would be shorter, but phones from 2023 don't have it.
   const request = new AbortController();
   const abort = () => request.abort();
@@ -67,7 +67,7 @@ async function call<T>(path: string, init: RequestInit, signal: AbortSignal): Pr
   throw new ParticipateError((code && error) || GENERIC, code, response.status);
 }
 
-function form(parts: Record<string, string | File>): RequestInit {
+export function form(parts: Record<string, string | File>): RequestInit {
   const body = new FormData();
   for (const [key, value] of Object.entries(parts)) body.append(key, value);
   return { method: "POST", body };
