@@ -78,6 +78,8 @@ describe("the screens", () => {
     expect(boxes).toHaveLength(3);
     expect(boxes.filter((box) => box.includes("checked"))).toHaveLength(0);
     expect(boxes.filter((box) => box.includes("required"))).toHaveLength(1);
+    // Locked until the page's code runs, or Start would reload it.
+    expect(html).toMatch(/^<form><fieldset disabled=""/);
   });
 
   const item = (index: number, answer = EMPTY_ANSWER) =>
