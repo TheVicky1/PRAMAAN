@@ -163,13 +163,23 @@ export function writeOutRelations(text: string): string {
 }
 
 /**
+ * "O-" in a blood group field becomes "O negative". Both voices leave the
+ * minus out, so "O-" was heard as "O". See docs/Mahak/break-test. Other fields
+ * are left alone, because "B-" can also be a grade.
+ */
+export function writeOutBloodGroup(key: string, value: string): string {
+  if (!/blood/i.test(key)) return value;
+  return value.replace(/^\s*(A[12]?B?|B|O)\s*[-\u2010-\u2015\u2212]\s*(?:ve\.?)?\s*$/i, (_, group: string) => `${group.toUpperCase()} negative`);
+}
+
+/**
  * English read-back. The name is never part of this text. The tail is a list
  * of short sentences (one per field, then the closing line) so that each one
  * fits a single translate call.
  */
 export function readBackTemplateEn(fields: Record<string, string>): { lead: string; tail: string[] } {
   const details = Object.entries(fields).map(([key, value]) =>
-    cutGraphemes(writeOutRelations(`${key}: ${value}.`), TRANSLATE_PIECE_MAX_CHARS)
+    cutGraphemes(writeOutRelations(`${key}: ${writeOutBloodGroup(key, value)}.`), TRANSLATE_PIECE_MAX_CHARS)
   );
   return {
     lead: "Please listen and check your card. Name:",
@@ -233,6 +243,15 @@ export function nameLookupKeys(fullNameEn: string, fullNameNative: string): stri
 }
 
 /**
+ * "ASHA RANI" becomes "Asha Rani", for audio only. The voices spell out or
+ * change some names in capitals. Short words and words with no vowel stay as
+ * they are, because they are often initials.
+ */
+export function easeCapitals(name: string): string {
+  return name.replace(/(?<!\p{L})(?=\p{Lu}*[AEIOUY])\p{Lu}{3,}(?!\p{L})/gu, (word) => word[0] + word.slice(1).toLowerCase());
+}
+
+/**
  * The name as it should be sent to TTS. A fix for the whole name wins. A fix
  * for one word (a surname, say) replaces only that word. Used for audio only.
  */
@@ -260,7 +279,7 @@ export function spokenName(
       (word, i) =>
         byName.get(word.toLowerCase()) ??
         (aligned ? byName.get(enWords[i].toLowerCase()) : undefined) ??
-        word
+        easeCapitals(word)
     )
     .join(" ");
 }
@@ -604,8 +623,9 @@ export async function buildReadBack(
   };
   const shownName = draft.fullNameNative || draft.fullNameEn;
   const text = composeReadBack(parts, shownName, extra);
-  // The respelling goes to TTS only. The card and the shown text keep the real name.
-  const ttsText = composeReadBack(parts, spokenName(draft.fullNameEn, draft.fullNameNative, fixes), extra);
+  // These changes go to TTS only. The card and the shown text keep the real name.
+  const spokenParts = { ...parts, english: parts.english && `${englishLead} ${easeCapitals(draft.fullNameEn)}.` };
+  const ttsText = composeReadBack(spokenParts, spokenName(draft.fullNameEn, draft.fullNameNative, fixes), extra);
   return { text, ...(await voiceNowOrLater(ttsText, lang, deps, audioLater)) };
 }
 
