@@ -146,6 +146,22 @@ export interface ReadBackParts {
   english?: string;
 }
 
+const RELATIONS: Record<string, string> = { d: "daughter of", s: "son of", w: "wife of" };
+
+/**
+ * Writes out the short forms that Indian letters and ID cards use. Translate
+ * reads "W/o Dheeraj" as "without Dheeraj", and can turn "D/o" into "son of".
+ * See docs/Mahak/break-test. "w/o" in small letters often does mean without,
+ * so it is left alone.
+ */
+export function writeOutRelations(text: string): string {
+  return text.replace(
+    /(?<![\p{L}\p{N}/])([DdSsW])\s?\/\s?[Oo][.:]*\s*(?=(\p{L}))/gu,
+    (match, letter: string, next: string) =>
+      letter === "W" && !/\p{Lu}/u.test(next) ? match : `${RELATIONS[letter.toLowerCase()]} `
+  );
+}
+
 /**
  * English read-back. The name is never part of this text. The tail is a list
  * of short sentences (one per field, then the closing line) so that each one
@@ -153,7 +169,7 @@ export interface ReadBackParts {
  */
 export function readBackTemplateEn(fields: Record<string, string>): { lead: string; tail: string[] } {
   const details = Object.entries(fields).map(([key, value]) =>
-    cutGraphemes(`${key}: ${value}.`, TRANSLATE_PIECE_MAX_CHARS)
+    cutGraphemes(writeOutRelations(`${key}: ${value}.`), TRANSLATE_PIECE_MAX_CHARS)
   );
   return {
     lead: "Please listen and check your card. Name:",
