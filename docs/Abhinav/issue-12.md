@@ -110,9 +110,10 @@ Returns the name as WAV, so `<audio src={audioUrl}>` works. `GET /api/verify/[ca
 
 - Only `valid` cards speak. The status is read from the database on every request, so a revoked card goes silent at once.
 - It takes a card id, never text, so it can't be used as a free speech service.
-- An accepted pronunciation fix is used. If the holder agreed to a voice clone, their own voice is used, and Bulbul stands in when that fails or takes over 10 seconds.
-- Sounds are kept in server memory (the last 200). People who scan at the same moment share one Sarvam call.
-- Limits: 60 requests a minute per address, and 1,000 new sounds a day for everyone.
+- An accepted pronunciation fix is used. Bulbul is the only voice for now. A cloned voice is not played, because `/api/voice-clone` does not check who is calling (see `issue-14.md`).
+- Sounds are kept in server memory (1,000, the one played longest ago goes first), stored by language and spoken name. People who scan at the same moment share one Sarvam call.
+- Limits: 600 requests a minute per address. New sounds have their own limits: 60 a minute per address and 1,000 a day for everyone.
+- If Sarvam fails, that try does not count against the day, and the same name is tried again after 10 seconds.
 - `Range` requests are answered with 206, which Safari needs before it plays audio.
 
 ## 4. Fallbacks and Edge Cases Handled
@@ -268,7 +269,7 @@ languageCode=or-IN            400 {"error":"languageCode must be one of the 10 s
 
 ### "Hear this name", 27 Dec 2026
 
-Run on top of #62. `npm run lint`, `npm run typecheck` and `npm run build` pass. `npm test`: 32 files, 518 passed.
+Run on top of #62. `npm run lint`, `npm run typecheck` and `npm run build` pass. `npm test`: 32 files, 524 passed.
 
 Live run: production build, the real Sarvam API, a throwaway Postgres, and a made-up Hindi name spoken by Bulbul. The card was made with `/api/voice-intake` and saved with `/api/cards/confirm`.
 
@@ -280,6 +281,16 @@ Live run: production build, the real Sarvam API, a throwaway Postgres, and a mad
 | First time, then again from memory | 267 ms, 5 ms |
 | `Range: bytes=0-1` | 206 |
 
-Checked before the merge with #62, on the same audio code: it plays to the end in Chrome, and a cloned voice id that does not exist falls back to Bulbul.
+Run again after Harshita's review, with a card added straight to the database that also had a cloned voice id:
 
-Not tested: a real cloned voice on this route, Safari or a real iPhone, and languages other than Hindi.
+| Step | Result |
+| :--- | :--- |
+| First time | 200, WAV, 46 KB, 606 ms |
+| Same card id in capital letters | the same sound from memory, 5 ms |
+| `Range: bytes=0-1` | 206 |
+| 150 quick requests from one address | all 200 |
+| After revoking | 409 |
+
+The failure and limit rules are covered by mocked tests only. Playback to the end was checked in Chrome before these changes.
+
+Not tested: Safari or a real iPhone, and languages other than Hindi.

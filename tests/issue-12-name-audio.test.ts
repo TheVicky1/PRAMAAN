@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("@/lib/sarvam", async (original) => ({ ...(await original<object>()), synthesizeSpeech: vi.fn() }));
 vi.mock("@/lib/sarvam/voices", () => ({ speakWithClonedVoice: vi.fn() }));
@@ -11,7 +11,7 @@ import { resetRateLimits } from "@/lib/intake/guards";
 import { synthesizeSpeech } from "@/lib/sarvam";
 import { SarvamApiError } from "@/lib/sarvam/client";
 import { speakWithClonedVoice } from "@/lib/sarvam/voices";
-import { NEW_AUDIO_PER_DAY, clearNameAudioCache } from "@/lib/voice/name-audio";
+import { MAX_KEPT, NEW_AUDIO_PER_DAY, clearNameAudioCache } from "@/lib/voice/name-audio";
 
 const CARD_ID = "33333333-3333-4333-8333-333333333333";
 const db = vi.mocked(dbQuery);
@@ -33,9 +33,13 @@ beforeEach(() => {
     rows: sql.includes("pronunciation_fixes") ? fixes : card ? [card] : [],
   })) as unknown as typeof dbQuery);
   bulbul.mockResolvedValue({ audioBase64: base64("bulbul-sound"), languageCodeUsed: "hi-IN", truncated: false });
-  cloned.mockResolvedValue({ audioBase64: base64("own-voice"), durationSeconds: 1 });
 });
 
+afterEach(() => {
+  vi.useRealTimers();
+});
+
+const from = (i: number) => ({ "x-forwarded-for": `10.0.${i >> 8}.${i & 255}` });
 const hear = (id = CARD_ID, headers: Record<string, string> = {}) =>
   GET(new Request(`http://localhost/api/verify/${id}/audio`, { headers }), { params: Promise.resolve({ cardId: id }) });
 
@@ -69,15 +73,18 @@ describe("GET /api/verify/[cardId]/audio", () => {
     expect(bulbul).toHaveBeenCalledTimes(1);
   });
 
-  it("uses the holder's own voice, and Bulbul when that fails", async () => {
+  it("does not play a cloned voice while anyone can send one", async () => {
     card!.cloned_voice_id = "svc-1";
-    cloned.mockRejectedValueOnce(new SarvamApiError("x", 500, "/voices/clone"));
     expect(await (await hear()).text()).toBe("bulbul-sound");
-    // The stand-in is not kept, so the next visitor can get the real voice.
-    expect(await (await hear()).text()).toBe("own-voice");
-    expect(cloned.mock.calls[1][0]).toEqual({ voiceId: "svc-1", text: "आरव शर्मा", languageCode: "hi-IN" });
-    await hear();
-    expect(cloned).toHaveBeenCalledTimes(2);
+    expect(cloned).not.toHaveBeenCalled();
+  });
+
+  it("makes one sound however the card id is typed", async () => {
+    const id = "abcdefab-cdef-4abc-8def-abcdefabcdef";
+    for (const typed of [id, id.toUpperCase(), id.replace("abcdefab", "ABCDefab")]) {
+      expect((await hear(typed)).status).toBe(200);
+    }
+    expect(bulbul).toHaveBeenCalledTimes(1);
   });
 
   it("answers the part requests Safari makes", async () => {
@@ -92,18 +99,51 @@ describe("GET /api/verify/[cardId]/audio", () => {
     expect((await hear(CARD_ID, { range: "lines=1-2" })).status).toBe(200);
   });
 
-  it("refuses bad ids, unknown cards, and too many requests", async () => {
+  it("refuses bad ids and unknown cards", async () => {
     expect((await hear("nope")).status).toBe(400);
     card = null;
     expect((await hear()).status).toBe(404);
-    let last = await hear();
-    for (let i = 0; i < 60; i++) last = await hear();
-    expect(last.status).toBe(429);
     expect(bulbul).not.toHaveBeenCalled();
   });
 
+  it("limits new sounds per address, but not kept ones", async () => {
+    for (let i = 0; i < 60; i++) {
+      card!.full_name_native = `नाम ${i}`;
+      expect((await hear()).status).toBe(200);
+    }
+    card!.full_name_native = "नया नाम";
+    const refused = await hear();
+    expect(refused.status).toBe(429);
+    expect(Number(refused.headers.get("retry-after"))).toBeLessThanOrEqual(60);
+    expect((await hear(CARD_ID, from(1))).status).toBe(200);
+    expect((await hear()).status).toBe(200);
+    expect(bulbul).toHaveBeenCalledTimes(61);
+  });
+
+  it("still limits all requests from one address", async () => {
+    let last = await hear();
+    for (let i = 0; i < 600; i++) last = await hear();
+    expect(last.status).toBe(429);
+  });
+
+  it("drops the sound that was played longest ago", async () => {
+    const play = (i: number) => {
+      card!.full_name_native = `नाम ${i}`;
+      return hear(CARD_ID, from(i));
+    };
+    for (let i = 0; i < MAX_KEPT; i++) await play(i);
+    await play(0);
+    // One more than fits. A new day, so the daily limit is not in the way.
+    resetRateLimits();
+    await play(MAX_KEPT);
+    bulbul.mockClear();
+    await play(0);
+    expect(bulbul).not.toHaveBeenCalled();
+    await play(1);
+    expect(bulbul).toHaveBeenCalledTimes(1);
+  });
+
   it("stops making new sounds at the daily limit but still plays kept ones", async () => {
-    const from = (i: number) => ({ "x-forwarded-for": `10.0.${i >> 8}.${i & 255}` });
     for (let i = 0; i < NEW_AUDIO_PER_DAY; i++) {
       card!.full_name_native = `नाम ${i}`;
       await hear(CARD_ID, from(i));
@@ -112,6 +152,28 @@ describe("GET /api/verify/[cardId]/audio", () => {
     card!.full_name_native = "नया नाम";
     expect((await hear(CARD_ID, from(5001))).status).toBe(429);
     expect(bulbul).toHaveBeenCalledTimes(NEW_AUDIO_PER_DAY);
+  });
+
+  it("does not count failed sounds against the day", async () => {
+    bulbul.mockRejectedValue(new SarvamApiError("x", 500, "/text-to-speech"));
+    for (let i = 0; i < NEW_AUDIO_PER_DAY; i++) {
+      card!.full_name_native = `नाम ${i}`;
+      expect((await hear(CARD_ID, from(i))).status).toBe(502);
+    }
+    bulbul.mockResolvedValue({ audioBase64: base64("back"), languageCodeUsed: "hi-IN", truncated: false });
+    card!.full_name_native = "नया नाम";
+    expect((await hear(CARD_ID, from(5000))).status).toBe(200);
+  });
+
+  it("waits a little after a failure before asking Sarvam again", async () => {
+    vi.useFakeTimers();
+    bulbul.mockRejectedValueOnce(new SarvamApiError("x", 500, "/text-to-speech"));
+    expect((await hear()).status).toBe(502);
+    expect((await hear()).status).toBe(502);
+    expect(bulbul).toHaveBeenCalledTimes(1);
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect((await hear()).status).toBe(200);
+    expect(bulbul).toHaveBeenCalledTimes(2);
   });
 
   it("reports a Sarvam failure without details", async () => {

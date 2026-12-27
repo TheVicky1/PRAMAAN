@@ -10,14 +10,14 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 const ROUTE = "verify-audio";
-const LIMIT_PER_MINUTE = 60;
+/** High, because a campus can share one address. New sounds have their own lower limit. */
+const LIMIT_PER_MINUTE = 600;
 
 interface NameRow {
   status: CardStatus;
   language_code: LanguageCode;
   full_name_en: string;
   full_name_native: string;
-  cloned_voice_id: string | null;
 }
 
 /** The first and last byte asked for, null for the whole file, or "bad". */
@@ -41,25 +41,27 @@ export async function GET(
     apiError(429, "Too many requests. Please wait and try again.", "RATE_LIMITED", {
       "Retry-After": String(retryAfterSeconds),
     });
-  const limit = checkRateLimit(`${ROUTE}:${clientIp(request)}`, LIMIT_PER_MINUTE, 60_000);
+  const address = clientIp(request);
+  const limit = checkRateLimit(`${ROUTE}:${address}`, LIMIT_PER_MINUTE, 60_000);
   if (!limit.ok) return busy(limit.retryAfterSeconds);
 
   try {
     const { rows } = await dbQuery<NameRow>(
-      "SELECT status, language_code, full_name_en, full_name_native, cloned_voice_id FROM cards WHERE id = $1",
+      "SELECT status, language_code, full_name_en, full_name_native FROM cards WHERE id = $1",
       [cardId]
     );
     const card = rows[0];
     if (!card) return apiError(404, "Card not found", "CARD_NOT_FOUND");
     if (card.status !== "valid") return apiError(409, "This card is not approved.", "CARD_NOT_VALID");
 
-    const sound = await nameAudio({
-      cardId,
-      languageCode: card.language_code,
-      fullNameEn: card.full_name_en,
-      fullNameNative: card.full_name_native,
-      clonedVoiceId: card.cloned_voice_id,
-    });
+    const sound = await nameAudio(
+      {
+        languageCode: card.language_code,
+        fullNameEn: card.full_name_en,
+        fullNameNative: card.full_name_native,
+      },
+      address
+    );
 
     // Safari plays audio only from a server that can send parts of it.
     const headers = { "Content-Type": "audio/wav", "Accept-Ranges": "bytes", "Cache-Control": "no-store" };
