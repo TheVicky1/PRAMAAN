@@ -2460,6 +2460,736 @@
      "ok": false
     }
    ]
+  },
+  {
+   "test": "say",
+   "id": "blood-minus",
+   "question": "ब्लड ग्रुप O- है।",
+   "about": "A blood group with a minus",
+   "language": "hi-IN",
+   "side": "latest",
+   "answers": [
+    {
+     "text": "ब्लड ग्रुप ओ है।",
+     "ok": false,
+     "clip": "clips/blood-minus-latest-1.mp3"
+    },
+    {
+     "text": "ब्लड ग्रुप ओ है।",
+     "ok": false,
+     "clip": "clips/blood-minus-latest-2.mp3"
+    },
+    {
+     "text": "ब्लैक ग्रुप ओ है।",
+     "ok": false,
+     "clip": "clips/blood-minus-latest-3.mp3"
+    },
+    {
+     "text": "ब्लड ग्रुप ओ है।",
+     "ok": false,
+     "clip": "clips/blood-minus-latest-4.mp3"
+    },
+    {
+     "text": "ब्लड ग्रुप ओ है।",
+     "ok": false,
+     "clip": "clips/blood-minus-latest-5.mp3"
+    }
+   ]
+  },
+  {
+   "test": "say",
+   "id": "blood-minus",
+   "question": "ब्लड ग्रुप O- है।",
+   "about": "A blood group with a minus",
+   "language": "hi-IN",
+   "side": "public",
+   "answers": [
+    {
+     "text": "ब्लड ग्रुप ओ है।",
+     "ok": false,
+     "clip": "clips/blood-minus-public-1.mp3"
+    },
+    {
+     "text": "ब्लड ग्रुप ओ है।",
+     "ok": false,
+     "clip": "clips/blood-minus-public-2.mp3"
+    },
+    {
+     "text": "ब्लड ग्रुप ओ है।",
+     "ok": false,
+     "clip": "clips/blood-minus-public-3.mp3"
+    },
+    {
+     "text": "ब्लड ग्रुप ओ है।",
+     "ok": false,
+     "clip": "clips/blood-minus-public-4.mp3"
+    },
+    {
+     "text": "ब्लड ग्रुप ओ है।",
+     "ok": false,
+     "clip": "clips/blood-minus-public-5.mp3"
+    }
+   ]
+  },
+  {
+   "test": "say",
+   "id": "blood-ve",
+   "question": "ब्लड ग्रुप O-ve है।",
+   "about": "Another way to print the same group",
+   "language": "hi-IN",
+   "side": "latest",
+   "answers": [
+    {
+     "text": "ब्लड ग्रुप ओ वी है।",
+     "ok": false,
+     "clip": "clips/blood-ve-latest-1.mp3"
+    },
+    {
+     "text": "नट ग्रुप ओ वी है।",
+     "ok": false,
+     "clip": "clips/blood-ve-latest-2.mp3"
+    },
+    {
+     "text": "ब्लड ग्रुप ओ वी है।",
+     "ok": false,
+     "clip": "clips/blood-ve-latest-3.mp3"
+    },
+    {
+     "text": "ब्लड ग्रुप ओ वी है।",
+     "ok": false,
+     "clip": "clips/blood-ve-latest-4.mp3"
+    },
+    {
+     "text": "ब्लड ग्रुप ओ वी है।",
+     "ok": false,
+     "clip": "clips/blood-ve-latest-5.mp3"
+    }
+   ]
+  },
+  {
+   "test": "say",
+   "id": "blood-ve",
+   "question": "ब्लड ग्रुप O-ve है।",
+   "about": "Another way to print the same group",
+   "language": "hi-IN",
+   "side": "public",
+   "answers": [
+    {
+     "text": "ब्लड ग्रुप ओ वे है।",
+     "ok": false,
+     "clip": "clips/blood-ve-public-1.mp3"
+    },
+    {
+     "text": "ब्लड ग्रुप ओ वे है।",
+     "ok": false,
+     "clip": "clips/blood-ve-public-2.mp3"
+    },
+    {
+     "text": "ब्लड ग्रुप ओ वी है।",
+     "ok": false,
+     "clip": "clips/blood-ve-public-3.mp3"
+    },
+    {
+     "text": "ब्लड ग्रुप ओ वी है।",
+     "ok": false,
+     "clip": "clips/blood-ve-public-4.mp3"
+    },
+    {
+     "text": "ब्लड ग्रुप ओवे है।",
+     "ok": false,
+     "clip": "clips/blood-ve-public-5.mp3"
+    }
+   ]
+  },
+  {
+   "test": "say",
+   "id": "blood-words",
+   "question": "ब्लड ग्रुप O negative है।",
+   "about": "The same group in words",
+   "language": "hi-IN",
+   "side": "latest",
+   "answers": [
+    {
+     "text": "ब्लड ग्रुप ओ नेगेटिव है।",
+     "ok": true
+    },
+    {
+     "text": "ब्लड ग्रुप ओ नेगेटिव है।",
+     "ok": true
+    },
+    {
+     "text": "ब्लड ग्रुप ओ नेगेटिव है।",
+     "ok": true
+    },
+    {
+     "text": "ब्लड ग्रुप ओ नेगेटिव है।",
+     "ok": true
+    },
+    {
+     "text": "ब्लड ग्रुप ओ नेगेटिव है।",
+     "ok": true
+    }
+   ]
+  },
+  {
+   "test": "say",
+   "id": "blood-words",
+   "question": "ब्लड ग्रुप O negative है।",
+   "about": "The same group in words",
+   "language": "hi-IN",
+   "side": "public",
+   "answers": [
+    {
+     "text": "ब्लड ग्रुप ओ नेगेटिव है।",
+     "ok": true
+    },
+    {
+     "text": "ब्लड ग्रुप ओ नेगेटिव है।",
+     "ok": true
+    },
+    {
+     "text": "ब्लड ग्रुप ओ नेगेटिव है।",
+     "ok": true
+    },
+    {
+     "text": "ब्लड ग्रुप ओ नेगेटिव है।",
+     "ok": true
+    },
+    {
+     "text": "ब्लड ग्रुप ओ नेगेटिव है।",
+     "ok": true
+    }
+   ]
+  },
+  {
+   "test": "say",
+   "id": "asha-capitals",
+   "question": "मेरा नाम ASHA RANI है।",
+   "about": "A name in capitals, as many cards print it",
+   "language": "hi-IN",
+   "side": "latest",
+   "answers": [
+    {
+     "text": "मेरा नाम आरशा रानी है।",
+     "ok": false,
+     "clip": "clips/asha-capitals-latest-1.mp3"
+    },
+    {
+     "text": "मेरा नाम आक्ष रानी है।",
+     "ok": false,
+     "clip": "clips/asha-capitals-latest-2.mp3"
+    },
+    {
+     "text": "मेरा नाम अक्षरा रानी है।",
+     "ok": false,
+     "clip": "clips/asha-capitals-latest-3.mp3"
+    },
+    {
+     "text": "मेरा नाम आर्श रानी है।",
+     "ok": false,
+     "clip": "clips/asha-capitals-latest-4.mp3"
+    },
+    {
+     "text": "मेरा नाम आक्षा रानी है।",
+     "ok": false,
+     "clip": "clips/asha-capitals-latest-5.mp3"
+    }
+   ]
+  },
+  {
+   "test": "say",
+   "id": "asha-capitals",
+   "question": "मेरा नाम ASHA RANI है।",
+   "about": "A name in capitals, as many cards print it",
+   "language": "hi-IN",
+   "side": "public",
+   "answers": [
+    {
+     "text": "मेरा नाम आशा रानी है।",
+     "ok": true,
+     "clip": "clips/asha-capitals-public-1.mp3"
+    },
+    {
+     "text": "मेरा नाम आशा रानी है।",
+     "ok": true,
+     "clip": "clips/asha-capitals-public-2.mp3"
+    },
+    {
+     "text": "मेरा नाम आशा रानी है।",
+     "ok": true,
+     "clip": "clips/asha-capitals-public-3.mp3"
+    },
+    {
+     "text": "मेरा नाम आशा रानी है।",
+     "ok": true,
+     "clip": "clips/asha-capitals-public-4.mp3"
+    },
+    {
+     "text": "मेरा नाम आशा रानी है।",
+     "ok": true,
+     "clip": "clips/asha-capitals-public-5.mp3"
+    }
+   ]
+  },
+  {
+   "test": "say",
+   "id": "asha",
+   "question": "मेरा नाम Asha Rani है।",
+   "about": "The same name in normal letters",
+   "language": "hi-IN",
+   "side": "latest",
+   "answers": [
+    {
+     "text": "मेरा नाम आशा रानी है।",
+     "ok": true
+    },
+    {
+     "text": "मेरा नाम आशा रानी है।",
+     "ok": true
+    },
+    {
+     "text": "मेरा नाम आशा रानी है।",
+     "ok": true
+    },
+    {
+     "text": "मेरा नाम आशा रानी है।",
+     "ok": true
+    },
+    {
+     "text": "मेरा नाम माशा रानी है।",
+     "ok": false
+    }
+   ]
+  },
+  {
+   "test": "say",
+   "id": "asha",
+   "question": "मेरा नाम Asha Rani है।",
+   "about": "The same name in normal letters",
+   "language": "hi-IN",
+   "side": "public",
+   "answers": [
+    {
+     "text": "मेरा नाम आशा रानी है।",
+     "ok": true
+    },
+    {
+     "text": "मेरा नाम आशा रानी है।",
+     "ok": true
+    },
+    {
+     "text": "मेरा नाम आशा रानी है।",
+     "ok": true
+    },
+    {
+     "text": "मेरा नाम आशा रानी है।",
+     "ok": true
+    },
+    {
+     "text": "मेरा नाम आशा रानी है।",
+     "ok": true
+    }
+   ]
+  },
+  {
+   "test": "say",
+   "id": "usha-capitals",
+   "question": "मेरा नाम USHA NAIR है।",
+   "about": "Another name in capitals",
+   "language": "hi-IN",
+   "side": "latest",
+   "answers": [
+    {
+     "text": "मेरा नाम यू एस ए इनार है।",
+     "ok": false,
+     "clip": "clips/usha-capitals-latest-1.mp3"
+    },
+    {
+     "text": "मेरा नाम यू एस एच ए नायर है।",
+     "ok": false,
+     "clip": "clips/usha-capitals-latest-2.mp3"
+    },
+    {
+     "text": "मेरा नाम यू एस ए एच ए एन आर है।",
+     "ok": false,
+     "clip": "clips/usha-capitals-latest-3.mp3"
+    },
+    {
+     "text": "मेरा नाम यू एस ए नायर है।",
+     "ok": false,
+     "clip": "clips/usha-capitals-latest-4.mp3"
+    },
+    {
+     "text": "मेरा नाम यू एस एच ए एन आई आर है।",
+     "ok": false,
+     "clip": "clips/usha-capitals-latest-5.mp3"
+    }
+   ]
+  },
+  {
+   "test": "say",
+   "id": "usha-capitals",
+   "question": "मेरा नाम USHA NAIR है।",
+   "about": "Another name in capitals",
+   "language": "hi-IN",
+   "side": "public",
+   "answers": [
+    {
+     "text": "मेरा नाम उषा नायर है।",
+     "ok": true,
+     "clip": "clips/usha-capitals-public-1.mp3"
+    },
+    {
+     "text": "मेरा नाम उषा नायर है।",
+     "ok": true,
+     "clip": "clips/usha-capitals-public-2.mp3"
+    },
+    {
+     "text": "मेरा नाम उषा नायर है।",
+     "ok": true,
+     "clip": "clips/usha-capitals-public-3.mp3"
+    },
+    {
+     "text": "मेरा नाम उषा नायर है।",
+     "ok": true,
+     "clip": "clips/usha-capitals-public-4.mp3"
+    },
+    {
+     "text": "मेरा नाम उषा नायर है।",
+     "ok": true,
+     "clip": "clips/usha-capitals-public-5.mp3"
+    }
+   ]
+  },
+  {
+   "test": "say",
+   "id": "usha",
+   "question": "मेरा नाम Usha Nair है।",
+   "about": "The same name in normal letters",
+   "language": "hi-IN",
+   "side": "latest",
+   "answers": [
+    {
+     "text": "मेरा नाम उषा नायर है।",
+     "ok": true
+    },
+    {
+     "text": "मेरा नाम उषा नायर है।",
+     "ok": true
+    },
+    {
+     "text": "मेरा नाम उषा नायर है।",
+     "ok": true
+    },
+    {
+     "text": "मेरा नाम उषा नायर है।",
+     "ok": true
+    },
+    {
+     "text": "मेरा नाम उषा नायर है।",
+     "ok": true
+    }
+   ]
+  },
+  {
+   "test": "say",
+   "id": "usha",
+   "question": "मेरा नाम Usha Nair है।",
+   "about": "The same name in normal letters",
+   "language": "hi-IN",
+   "side": "public",
+   "answers": [
+    {
+     "text": "मेरा नाम उषा नायर है।",
+     "ok": true
+    },
+    {
+     "text": "मेरा नाम उषा नायर है।",
+     "ok": true
+    },
+    {
+     "text": "मेरा नाम उषा नायर है।",
+     "ok": true
+    },
+    {
+     "text": "मेरा नाम उषा नायर है।",
+     "ok": true
+    },
+    {
+     "text": "मेरा नाम उषा नायर है।",
+     "ok": true
+    }
+   ]
+  },
+  {
+   "test": "say",
+   "id": "alam-capitals",
+   "question": "मेरा नाम ZUBAIR ALAM है।",
+   "about": "Another name in capitals",
+   "language": "hi-IN",
+   "side": "latest",
+   "answers": [
+    {
+     "text": "मेरा नाम ज़ुबैर अलाम है।",
+     "ok": false,
+     "clip": "clips/alam-capitals-latest-1.mp3"
+    },
+    {
+     "text": "मेरा नाम ज़ुबैर आलम है।",
+     "ok": true,
+     "clip": "clips/alam-capitals-latest-2.mp3"
+    },
+    {
+     "text": "मेरा नाम ज़ुबैर अलार्म है।",
+     "ok": false,
+     "clip": "clips/alam-capitals-latest-3.mp3"
+    },
+    {
+     "text": "मेरा नाम जुबैर अलार्म है।",
+     "ok": false,
+     "clip": "clips/alam-capitals-latest-4.mp3"
+    },
+    {
+     "text": "मेरा नाम ज़ुबैर अलाम है।",
+     "ok": false,
+     "clip": "clips/alam-capitals-latest-5.mp3"
+    }
+   ]
+  },
+  {
+   "test": "say",
+   "id": "alam-capitals",
+   "question": "मेरा नाम ZUBAIR ALAM है।",
+   "about": "Another name in capitals",
+   "language": "hi-IN",
+   "side": "public",
+   "answers": [
+    {
+     "text": "मेरा नाम ज़ुबैर आलम है।",
+     "ok": true,
+     "clip": "clips/alam-capitals-public-1.mp3"
+    },
+    {
+     "text": "मेरा नाम जुबैर आलम है।",
+     "ok": true,
+     "clip": "clips/alam-capitals-public-2.mp3"
+    },
+    {
+     "text": "मेरा नाम जुबैर आलम है।",
+     "ok": true,
+     "clip": "clips/alam-capitals-public-3.mp3"
+    },
+    {
+     "text": "मेरा नाम जुबैर आलम है।",
+     "ok": true,
+     "clip": "clips/alam-capitals-public-4.mp3"
+    },
+    {
+     "text": "मेरा नाम जुबैर आलम है।",
+     "ok": true,
+     "clip": "clips/alam-capitals-public-5.mp3"
+    }
+   ]
+  },
+  {
+   "test": "say",
+   "id": "alam",
+   "question": "मेरा नाम Zubair Alam है।",
+   "about": "The same name in normal letters",
+   "language": "hi-IN",
+   "side": "latest",
+   "answers": [
+    {
+     "text": "मेरा नाम ज़ुबैर आलम है।",
+     "ok": true
+    },
+    {
+     "text": "मेरा नाम ज़ुबैर आलम है।",
+     "ok": true
+    },
+    {
+     "text": "मेरा नाम ज़ुबैर आलम है।",
+     "ok": true
+    },
+    {
+     "text": "मेरा नाम ज़ुबैर आलम है।",
+     "ok": true
+    },
+    {
+     "text": "मेरा नाम ज़ुबैर आलम है।",
+     "ok": true
+    }
+   ]
+  },
+  {
+   "test": "say",
+   "id": "alam",
+   "question": "मेरा नाम Zubair Alam है।",
+   "about": "The same name in normal letters",
+   "language": "hi-IN",
+   "side": "public",
+   "answers": [
+    {
+     "text": "मेरा नाम जुबैर आलम है।",
+     "ok": true
+    },
+    {
+     "text": "मेरा नाम ज़ुबैर आलम है।",
+     "ok": true
+    },
+    {
+     "text": "मेरा नाम ज़ुबैर आलम है।",
+     "ok": true
+    },
+    {
+     "text": "मेरा नाम जुबैर आलम है।",
+     "ok": true
+    },
+    {
+     "text": "मेरा नाम जुबैर आलम है।",
+     "ok": true
+    }
+   ]
+  },
+  {
+   "test": "say",
+   "id": "blood-tamil",
+   "question": "இரத்த வகை O-.",
+   "about": "A minus blood group in Tamil",
+   "language": "ta-IN",
+   "side": "latest",
+   "answers": [
+    {
+     "text": "இரத்த வகை உ.",
+     "ok": false,
+     "clip": "clips/blood-tamil-latest-1.mp3"
+    },
+    {
+     "text": "இரத்த வகை உ",
+     "ok": false,
+     "clip": "clips/blood-tamil-latest-2.mp3"
+    },
+    {
+     "text": "இரத்த வகை ஊ",
+     "ok": false,
+     "clip": "clips/blood-tamil-latest-3.mp3"
+    },
+    {
+     "text": "இரத்த வகை ஓ.",
+     "ok": false,
+     "clip": "clips/blood-tamil-latest-4.mp3"
+    },
+    {
+     "text": "இரத்த வகை ஓ.",
+     "ok": false,
+     "clip": "clips/blood-tamil-latest-5.mp3"
+    }
+   ]
+  },
+  {
+   "test": "say",
+   "id": "blood-tamil",
+   "question": "இரத்த வகை O-.",
+   "about": "A minus blood group in Tamil",
+   "language": "ta-IN",
+   "side": "public",
+   "answers": [
+    {
+     "text": "இரத்த வகை ஓ.",
+     "ok": false,
+     "clip": "clips/blood-tamil-public-1.mp3"
+    },
+    {
+     "text": "இரத்த வகை ஓ",
+     "ok": false,
+     "clip": "clips/blood-tamil-public-2.mp3"
+    },
+    {
+     "text": "இரத்த வகை ஓ.",
+     "ok": false,
+     "clip": "clips/blood-tamil-public-3.mp3"
+    },
+    {
+     "text": "இரத்த வகை ஓ.",
+     "ok": false,
+     "clip": "clips/blood-tamil-public-4.mp3"
+    },
+    {
+     "text": "இரத்த வகை ஓ.",
+     "ok": false,
+     "clip": "clips/blood-tamil-public-5.mp3"
+    }
+   ]
+  },
+  {
+   "test": "say",
+   "id": "blood-telugu",
+   "question": "బ్లడ్ గ్రూప్ O-.",
+   "about": "A minus blood group in Telugu",
+   "language": "te-IN",
+   "side": "latest",
+   "answers": [
+    {
+     "text": "బ్లడ్ గ్రూప్ ఓ",
+     "ok": false,
+     "clip": "clips/blood-telugu-latest-1.mp3"
+    },
+    {
+     "text": "బ్లడ్ గ్రూప్ ఓ",
+     "ok": false,
+     "clip": "clips/blood-telugu-latest-2.mp3"
+    },
+    {
+     "text": "బ్లడ్ గ్రూప్ ఓ",
+     "ok": false,
+     "clip": "clips/blood-telugu-latest-3.mp3"
+    },
+    {
+     "text": "బ్లడ్ గ్రూప్ ఓ",
+     "ok": false,
+     "clip": "clips/blood-telugu-latest-4.mp3"
+    },
+    {
+     "text": "బ్లడ్ గ్రూప్ ఓ",
+     "ok": false,
+     "clip": "clips/blood-telugu-latest-5.mp3"
+    }
+   ]
+  },
+  {
+   "test": "say",
+   "id": "blood-telugu",
+   "question": "బ్లడ్ గ్రూప్ O-.",
+   "about": "A minus blood group in Telugu",
+   "language": "te-IN",
+   "side": "public",
+   "answers": [
+    {
+     "text": "బ్లడ్ గ్రూప్ ఓ",
+     "ok": false,
+     "clip": "clips/blood-telugu-public-1.mp3"
+    },
+    {
+     "text": "బ్లడ్ గ్రూప్ ఓ",
+     "ok": false,
+     "clip": "clips/blood-telugu-public-2.mp3"
+    },
+    {
+     "text": "బ్లడ్ గ్రూప్ ఓ",
+     "ok": false,
+     "clip": "clips/blood-telugu-public-3.mp3"
+    },
+    {
+     "text": "బ్లడ్ గ్రూప్ ఓ",
+     "ok": false,
+     "clip": "clips/blood-telugu-public-4.mp3"
+    },
+    {
+     "text": "బ్లడ్ గ్రూప్ ఓ",
+     "ok": false,
+     "clip": "clips/blood-telugu-public-5.mp3"
+    }
+   ]
   }
  ]
 }

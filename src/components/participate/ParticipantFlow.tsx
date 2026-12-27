@@ -30,12 +30,14 @@ export function ParticipantFlow({ event }: { event: PublicEvent }) {
 
   const sound = useRef<AbortController | null>(null);
   const [loadingSound, setLoadingSound] = useState(false);
+  const [soundFailed, setSoundFailed] = useState(false);
   useEffect(() => () => sound.current?.abort(), []);
 
   /** Also stops a sound that is still on its way, so it can't start over a recording. */
   const hush = () => {
     sound.current?.abort();
     setLoadingSound(false);
+    setSoundFailed(false);
     player.stop();
   };
   const hear = (current: Draft) => {
@@ -53,8 +55,11 @@ export function ParticipantFlow({ event }: { event: PublicEvent }) {
         setDraft((now) => (now?.readBackToken === token ? { ...now, readBackAudio: audioBase64 } : now));
         player.play(audioBase64);
       },
-      // The words are on the screen and the button asks again, so there is nothing to report.
-      () => !request.signal.aborted && setLoadingSound(false)
+      () => {
+        if (request.signal.aborted) return;
+        setLoadingSound(false);
+        setSoundFailed(true);
+      }
     );
   };
   const show = (next: Draft) => {
@@ -131,6 +136,7 @@ export function ParticipantFlow({ event }: { event: PublicEvent }) {
           draft={draft}
           playing={player.playing}
           loadingSound={loadingSound}
+          soundFailed={soundFailed}
           onHear={() => {
             if (player.playing) return player.stop();
             // The sound may come after the tap is over, and phones only allow it if the tap started one.

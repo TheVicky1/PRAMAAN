@@ -103,4 +103,16 @@ describe("POST /api/read-back", () => {
     for (let i = 0; i < 59; i++) await ask(speakNow("नमस्ते"));
     expect((await ask(speakNow("नमस्ते"))).status).toBe(429);
   });
+
+  it("has one daily limit for everyone, which bad tokens do not use up", async () => {
+    const from = (token: string, i: number) => {
+      const body = JSON.stringify({ token });
+      const headers = { "content-length": String(body.length), "x-forwarded-for": `10.0.${i >> 8}.${i & 255}` };
+      return readBack(new Request("http://localhost:3000/api/read-back", { method: "POST", body, headers }));
+    };
+    for (let i = 0; i < 50; i++) await from("bad", i);
+    const token = speakNow("नमस्ते");
+    for (let i = 0; i < 3000; i++) expect((await from(token, i)).status).toBe(200);
+    expect((await from(token, 3001)).status).toBe(429);
+  });
 });

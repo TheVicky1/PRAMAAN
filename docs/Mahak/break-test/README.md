@@ -9,8 +9,8 @@ Tested on 27 December 2026 with `npm run break:test`. This page is written by th
 | Test | Questions that broke | What PRAMAAN does |
 | --- | --- | --- |
 | Translate D/o and W/o | 20 of 20. With our fix: 0 of 20 | Writes "daughter of", "son of" and "wife of" in full before the badge is read back |
-| Say, latest voice | 6 of 13 | Speaks the name in its own script, not in English letters |
-| Say, public voice | 5 of 13 | The same |
+| Say, latest voice | 13 of 24 | Speaks the name in its own script, says "negative" for a minus blood group, and says names in capitals as normal names |
+| Say, public voice | 9 of 24 | The same |
 | Write to Tamil and back | 2 of 4 | Shows both spellings to the owner, who confirms or corrects them |
 | Hear with a wrong hint | 3 of 5 | Never sends names as hints |
 
@@ -75,6 +75,28 @@ Another Sarvam model, `saaras:v4`, writes down what it hears. It can make mistak
 | నా పేరు వెంకట సత్యనారాయణ లక్ష్మీనరసింహ పోతుల. | A long Telugu name | public | 0 of 5 wrong | నా పేరు వెంకట సత్యనారాయణ లక్ష్మీనరసింహ పోతుల.<br>నా పేరు వెంకట సత్యనారాయణ లక్ష్మీ నరసింహ పోతుల. | none |
 | मेरा नंबर 9840012345 है। | A ten digit number | latest | 0 of 5 wrong | मेरा नंबर 9840012345 है। | none |
 | मेरा नंबर 9840012345 है। | A ten digit number | public | 0 of 5 wrong | मेरा नंबर 9840012345 है। | none |
+| ब्लड ग्रुप O- है। | A blood group with a minus | latest | 5 of 5 wrong **(break)** | ब्लड ग्रुप ओ है।<br>ब्लैक ग्रुप ओ है। | [1](clips/blood-minus-latest-1.mp3) [2](clips/blood-minus-latest-2.mp3) [3](clips/blood-minus-latest-3.mp3) [4](clips/blood-minus-latest-4.mp3) [5](clips/blood-minus-latest-5.mp3) |
+| ब्लड ग्रुप O- है। | A blood group with a minus | public | 5 of 5 wrong **(break)** | ब्लड ग्रुप ओ है। | [1](clips/blood-minus-public-1.mp3) [2](clips/blood-minus-public-2.mp3) [3](clips/blood-minus-public-3.mp3) [4](clips/blood-minus-public-4.mp3) [5](clips/blood-minus-public-5.mp3) |
+| ब्लड ग्रुप O-ve है। | Another way to print the same group | latest | 5 of 5 wrong **(break)** | ब्लड ग्रुप ओ वी है।<br>नट ग्रुप ओ वी है। | [1](clips/blood-ve-latest-1.mp3) [2](clips/blood-ve-latest-2.mp3) [3](clips/blood-ve-latest-3.mp3) [4](clips/blood-ve-latest-4.mp3) [5](clips/blood-ve-latest-5.mp3) |
+| ब्लड ग्रुप O-ve है। | Another way to print the same group | public | 5 of 5 wrong **(break)** | ब्लड ग्रुप ओ वे है।<br>ब्लड ग्रुप ओ वी है।<br>ब्लड ग्रुप ओवे है। | [1](clips/blood-ve-public-1.mp3) [2](clips/blood-ve-public-2.mp3) [3](clips/blood-ve-public-3.mp3) [4](clips/blood-ve-public-4.mp3) [5](clips/blood-ve-public-5.mp3) |
+| ब्लड ग्रुप O negative है। | The same group in words | latest | 0 of 5 wrong | ब्लड ग्रुप ओ नेगेटिव है। | none |
+| ब्लड ग्रुप O negative है। | The same group in words | public | 0 of 5 wrong | ब्लड ग्रुप ओ नेगेटिव है। | none |
+| मेरा नाम ASHA RANI है। | A name in capitals, as many cards print it | latest | 5 of 5 wrong **(break)** | मेरा नाम आरशा रानी है।<br>मेरा नाम आक्ष रानी है।<br>मेरा नाम अक्षरा रानी है।<br>मेरा नाम आर्श रानी है।<br>मेरा नाम आक्षा रानी है। | [1](clips/asha-capitals-latest-1.mp3) [2](clips/asha-capitals-latest-2.mp3) [3](clips/asha-capitals-latest-3.mp3) [4](clips/asha-capitals-latest-4.mp3) [5](clips/asha-capitals-latest-5.mp3) |
+| मेरा नाम ASHA RANI है। | A name in capitals, as many cards print it | public | 0 of 5 wrong | मेरा नाम आशा रानी है। | [1](clips/asha-capitals-public-1.mp3) [2](clips/asha-capitals-public-2.mp3) [3](clips/asha-capitals-public-3.mp3) [4](clips/asha-capitals-public-4.mp3) [5](clips/asha-capitals-public-5.mp3) |
+| मेरा नाम Asha Rani है। | The same name in normal letters | latest | 1 of 5 wrong | मेरा नाम आशा रानी है।<br>मेरा नाम माशा रानी है। | none |
+| मेरा नाम Asha Rani है। | The same name in normal letters | public | 0 of 5 wrong | मेरा नाम आशा रानी है। | none |
+| मेरा नाम USHA NAIR है। | Another name in capitals | latest | 5 of 5 wrong **(break)** | मेरा नाम यू एस ए इनार है।<br>मेरा नाम यू एस एच ए नायर है।<br>मेरा नाम यू एस ए एच ए एन आर है।<br>मेरा नाम यू एस ए नायर है।<br>मेरा नाम यू एस एच ए एन आई आर है। | [1](clips/usha-capitals-latest-1.mp3) [2](clips/usha-capitals-latest-2.mp3) [3](clips/usha-capitals-latest-3.mp3) [4](clips/usha-capitals-latest-4.mp3) [5](clips/usha-capitals-latest-5.mp3) |
+| मेरा नाम USHA NAIR है। | Another name in capitals | public | 0 of 5 wrong | मेरा नाम उषा नायर है। | [1](clips/usha-capitals-public-1.mp3) [2](clips/usha-capitals-public-2.mp3) [3](clips/usha-capitals-public-3.mp3) [4](clips/usha-capitals-public-4.mp3) [5](clips/usha-capitals-public-5.mp3) |
+| मेरा नाम Usha Nair है। | The same name in normal letters | latest | 0 of 5 wrong | मेरा नाम उषा नायर है। | none |
+| मेरा नाम Usha Nair है। | The same name in normal letters | public | 0 of 5 wrong | मेरा नाम उषा नायर है। | none |
+| मेरा नाम ZUBAIR ALAM है। | Another name in capitals | latest | 4 of 5 wrong **(break)** | मेरा नाम ज़ुबैर अलाम है।<br>मेरा नाम ज़ुबैर आलम है।<br>मेरा नाम ज़ुबैर अलार्म है।<br>मेरा नाम जुबैर अलार्म है।<br>मेरा नाम ज़ुबैर अलाम है। | [1](clips/alam-capitals-latest-1.mp3) [2](clips/alam-capitals-latest-2.mp3) [3](clips/alam-capitals-latest-3.mp3) [4](clips/alam-capitals-latest-4.mp3) [5](clips/alam-capitals-latest-5.mp3) |
+| मेरा नाम ZUBAIR ALAM है। | Another name in capitals | public | 0 of 5 wrong | मेरा नाम ज़ुबैर आलम है।<br>मेरा नाम जुबैर आलम है। | [1](clips/alam-capitals-public-1.mp3) [2](clips/alam-capitals-public-2.mp3) [3](clips/alam-capitals-public-3.mp3) [4](clips/alam-capitals-public-4.mp3) [5](clips/alam-capitals-public-5.mp3) |
+| मेरा नाम Zubair Alam है। | The same name in normal letters | latest | 0 of 5 wrong | मेरा नाम ज़ुबैर आलम है।<br>मेरा नाम ज़ुबैर आलम है। | none |
+| मेरा नाम Zubair Alam है। | The same name in normal letters | public | 0 of 5 wrong | मेरा नाम जुबैर आलम है।<br>मेरा नाम ज़ुबैर आलम है।<br>मेरा नाम ज़ुबैर आलम है। | none |
+| இரத்த வகை O-. | A minus blood group in Tamil | latest | 5 of 5 wrong **(break)** | இரத்த வகை உ.<br>இரத்த வகை உ<br>இரத்த வகை ஊ<br>இரத்த வகை ஓ. | [1](clips/blood-tamil-latest-1.mp3) [2](clips/blood-tamil-latest-2.mp3) [3](clips/blood-tamil-latest-3.mp3) [4](clips/blood-tamil-latest-4.mp3) [5](clips/blood-tamil-latest-5.mp3) |
+| இரத்த வகை O-. | A minus blood group in Tamil | public | 5 of 5 wrong **(break)** | இரத்த வகை ஓ.<br>இரத்த வகை ஓ | [1](clips/blood-tamil-public-1.mp3) [2](clips/blood-tamil-public-2.mp3) [3](clips/blood-tamil-public-3.mp3) [4](clips/blood-tamil-public-4.mp3) [5](clips/blood-tamil-public-5.mp3) |
+| బ్లడ్ గ్రూప్ O-. | A minus blood group in Telugu | latest | 5 of 5 wrong **(break)** | బ్లడ్ గ్రూప్ ఓ | [1](clips/blood-telugu-latest-1.mp3) [2](clips/blood-telugu-latest-2.mp3) [3](clips/blood-telugu-latest-3.mp3) [4](clips/blood-telugu-latest-4.mp3) [5](clips/blood-telugu-latest-5.mp3) |
+| బ్లడ్ గ్రూప్ O-. | A minus blood group in Telugu | public | 5 of 5 wrong **(break)** | బ్లడ్ గ్రూప్ ఓ | [1](clips/blood-telugu-public-1.mp3) [2](clips/blood-telugu-public-2.mp3) [3](clips/blood-telugu-public-3.mp3) [4](clips/blood-telugu-public-4.mp3) [5](clips/blood-telugu-public-5.mp3) |
 
 ## 3. Write: English letters to Tamil and back
 

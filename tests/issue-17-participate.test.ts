@@ -167,8 +167,8 @@ describe("requests", () => {
 });
 
 const nothing = () => {};
-const check = (draft: Draft, loadingSound = false) =>
-  renderToStaticMarkup(createElement(CheckStep, { event, draft, playing: false, loadingSound, onHear: nothing, onTap: nothing, onChange: nothing, onConfirm: nothing, onCorrection: nothing, onType: nothing, onLetter: nothing, onRestart: nothing }));
+const check = (draft: Draft, loadingSound = false, soundFailed = false) =>
+  renderToStaticMarkup(createElement(CheckStep, { event, draft, playing: false, loadingSound, soundFailed, onHear: nothing, onTap: nothing, onChange: nothing, onConfirm: nothing, onCorrection: nothing, onType: nothing, onLetter: nothing, onRestart: nothing }));
 
 describe("the draft on the phone", () => {
   it("names what is missing", () => {
@@ -180,6 +180,8 @@ describe("the draft on the phone", () => {
     const later = fromVoice({ ...reply, readBackAudioBase64: null, readBackToken: "sound" });
     expect(check(later, true)).toContain("Getting the sound");
     expect(check(later)).toContain("Hear it");
+    expect(check(later)).not.toContain("did not load");
+    expect(check(later, false, true)).toContain("The sound did not load");
     expect(check(fromVoice({ ...reply, readBackAudioBase64: null }))).not.toContain("Hear it");
     expect(afterTyping(later, {}).readBackToken).toBeNull();
   });
