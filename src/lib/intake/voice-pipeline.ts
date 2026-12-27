@@ -158,7 +158,7 @@ export function writeOutRelations(text: string): string {
   return text.replace(
     /(?<![\p{L}\p{N}/])([DdSsW])\s?\/\s?[Oo][.:]*\s*(?=(\p{L}))/gu,
     (match, letter: string, next: string) =>
-      letter === "W" && !/\p{Lu}/u.test(next) ? match : `${RELATIONS[letter.toLowerCase()]} `
+      letter === "W" && /\p{Ll}/u.test(next) ? match : `${RELATIONS[letter.toLowerCase()]} `
   );
 }
 
@@ -169,7 +169,7 @@ export function writeOutRelations(text: string): string {
  */
 export function writeOutBloodGroup(key: string, value: string): string {
   if (!/blood/i.test(key)) return value;
-  return value.replace(/^\s*(A[12]?B?|B|O)\s*[-\u2010-\u2015\u2212]\s*(?:ve\.?)?\s*$/i, (_, group: string) => `${group.toUpperCase()} negative`);
+  return value.replace(/^\s*(A[12]?B?|B|O)\s*(?:RhD?)?\s*\(?\s*[-\u2010-\u2015\u2212]\s*(?:ve\.?)?\s*\)?\s*$/i, (_, group: string) => `${group.toUpperCase()} negative`);
 }
 
 /**
@@ -244,11 +244,11 @@ export function nameLookupKeys(fullNameEn: string, fullNameNative: string): stri
 
 /**
  * "ASHA RANI" becomes "Asha Rani", for audio only. The voices spell out or
- * change some names in capitals. Short words and words with no vowel stay as
- * they are, because they are often initials.
+ * change some names in capitals. Words that look like initials stay as they
+ * are: two letters, no vowel, or three letters that end like "AKS".
  */
 export function easeCapitals(name: string): string {
-  return name.replace(/(?<!\p{L})(?=\p{Lu}*[AEIOUY])\p{Lu}{3,}(?!\p{L})/gu, (word) => word[0] + word.slice(1).toLowerCase());
+  return name.replace(/(?<!\p{L})(?=\p{Lu}*[AEIOUY])(?!\p{Lu}[^AEIOUY][^AEIOUYH](?!\p{L}))\p{Lu}{3,}(?!\p{L})/gu, (word) => word[0] + word.slice(1).toLowerCase());
 }
 
 /**

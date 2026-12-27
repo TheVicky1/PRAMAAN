@@ -7,6 +7,7 @@ describe("short forms on ID cards", () => {
     ["S/O: Mohan Yadav", "son of Mohan Yadav"],
     ["W/o. Dheeraj Yadav", "wife of Dheeraj Yadav"],
     ["d/o ramesh", "daughter of ramesh"],
+    ["W/o धीरज", "wife of धीरज"],
     ["D / o Ramesh, S/o Mohan", "daughter of Ramesh, son of Mohan"],
   ])("%s", (text, expected) => expect(writeOutRelations(text)).toBe(expected));
 
@@ -20,7 +21,7 @@ describe("short forms on ID cards", () => {
 });
 
 describe("blood groups with a minus", () => {
-  it.each([["O-", "O negative"], ["ab -", "AB negative"], ["A1B-ve", "A1B negative"], ["B −", "B negative"], ["O -ve.", "O negative"]])(
+  it.each([["O-", "O negative"], ["ab -", "AB negative"], ["A1B-ve", "A1B negative"], ["B −", "B negative"], ["O -ve.", "O negative"], ["O Rh-", "O negative"], ["AB (-)", "AB negative"], ["O Rh (-ve)", "O negative"]])(
     "%s",
     (value, expected) => expect(writeOutBloodGroup("Blood Group", value)).toBe(expected)
   );
@@ -36,12 +37,12 @@ describe("blood groups with a minus", () => {
 });
 
 describe("names in capitals", () => {
-  it.each([["ASHA RANI", "Asha Rani"], ["Asha RANI", "Asha Rani"], ["R.K. NAIR", "R.K. Nair"], ["MD ZUBAIR ALAM", "MD Zubair Alam"], ["D'SOUZA", "D'Souza"]])(
+  it.each([["ASHA RANI", "Asha Rani"], ["Asha RANI", "Asha Rani"], ["R.K. NAIR", "R.K. Nair"], ["MD ZUBAIR ALAM", "MD Zubair Alam"], ["D'SOUZA", "D'Souza"], ["ILA RAI", "Ila Rai"], ["SRI JHA", "Sri Jha"]])(
     "%s",
     (name, expected) => expect(easeCapitals(name)).toBe(expected)
   );
 
-  it.each(["Asha Rani", "KRR Nair", "McDonald", "आशा रानी"])("leaves %s alone", (name) => expect(easeCapitals(name)).toBe(name));
+  it.each(["Asha Rani", "KRR Nair", "AKS Nair", "AVS Rao", "McDonald", "आशा रानी"])("leaves %s alone", (name) => expect(easeCapitals(name)).toBe(name));
 
   it("keeps an accepted respelling as it is", () => {
     expect(spokenName("ASHA RANI", "", [{ original_name: "asha", accepted_respelling: "AA-SHA" }])).toBe("AA-SHA Rani");
