@@ -85,3 +85,18 @@ Not done yet: the chosen spellings are not saved on a real PRAMAAN card. That ne
 | Where it broke | Which are yours | One person |
 | :--- | :--- | :--- |
 | ![questions](screenshots/naam-yatra/questions.jpeg) | ![spellings](screenshots/naam-yatra/spellings.jpeg) | ![one person](screenshots/naam-yatra/one-person.jpeg) |
+
+## 6. Saved Journeys
+
+Six made-up names have a recorded journey in `public/yatra/`, with the sound of every stop. They need no Sarvam call, so they play when Sarvam is slow, full or switched off. After the file has loaded, they need no internet either.
+
+- The page says that it is a saved journey, on which day it was recorded, and that the name is made up.
+- `npm run yatra:record -- "Made-up Name"` records a new one through the running app. It needs `ffmpeg`. Then add the name to `SAVED_NAMES` in `src/lib/yatra/saved.ts`.
+- Each name was recorded once and saved as Sarvam answered. One name was replaced, because it turned into the name of a real, well-known person. Check for this every time.
+- One of the six names came home unchanged. We keep it, because a name can change but does not always change.
+
+Found while recording: for "Sumitra", Sarvam puts four Bengali letters inside the Kannada spelling (`ಸುಮিত্রಾ`). It did the same in 3 of 3 direct calls on 27 Dec 2026. We show it as it came.
+
+| The saved names | A saved journey |
+| :--- | :--- |
+| ![saved names](screenshots/naam-yatra/saved-list.jpeg) | ![saved journey](screenshots/naam-yatra/saved-journey.jpeg) |
