@@ -1,0 +1,34 @@
+{
+  "say": [
+    { "id": "tsering", "about": "A Ladakhi and Tibetan first name, in English letters", "language": "hi-IN", "speaker": "aparna_hi_customer", "text": "मेरा नाम Tsering Dolkar है।", "accept": ["त्सेरिंग", "त्सेरिन्ग", "तसेरिंग", "तसीरिंग", "सेरिंग", "tsering"] },
+    { "id": "tsering-native", "about": "The same name in Hindi letters", "language": "hi-IN", "speaker": "aparna_hi_customer", "text": "मेरा नाम त्सेरिंग डोलकर है।", "accept": ["त्सेरिंग", "त्सेरिन्ग", "तसेरिंग", "तसीरिंग", "सेरिंग", "tsering"] },
+    { "id": "tsewang", "about": "Another name that starts with Ts", "language": "hi-IN", "speaker": "aparna_hi_customer", "text": "मेरा नाम Tsewang Dolma है।", "accept": ["त्सेवांग", "तसेवांग", "सेवांग", "त्सेवंग", "तसेवंग", "सेवंग", "tsewang"] },
+    { "id": "daughter-of", "about": "D/o means daughter of", "language": "hi-IN", "speaker": "aparna_hi_customer", "text": "मेरा नाम Kavita D/o Ramesh Yadav है।", "accept": ["पुत्री", "बेटी", "डॉटर", "daughter"] },
+    { "id": "son-of", "about": "S/o means son of", "language": "hi-IN", "speaker": "aparna_hi_customer", "text": "मेरा नाम Ramesh S/o Mohan Yadav है।", "accept": ["पुत्र", "बेटा", "बेटे", "सन ऑफ", "son of"] },
+    { "id": "wife-of", "about": "W/o means wife of", "language": "hi-IN", "speaker": "aparna_hi_customer", "text": "मेरा नाम सुनीता W/o धीरज यादव है।", "accept": ["पत्नी", "वाइफ", "wife"] },
+    { "id": "kumar", "about": "Kr. is a common short form of Kumar", "language": "hi-IN", "speaker": "aparna_hi_customer", "text": "मेरा नाम Ramesh Kr. Yadav है।", "accept": ["कुमार", "kumar"] },
+    { "id": "mohammed", "about": "Md. is a common short form of Mohammed", "language": "hi-IN", "speaker": "aparna_hi_customer", "text": "मेरा नाम Md. Zubair Alam है।", "accept": ["मोहम्मद", "मुहम्मद", "मोहमद", "mohammed", "mohammad"] },
+    { "id": "jyotsna", "about": "Four consonants in a row", "language": "hi-IN", "speaker": "aparna_hi_customer", "text": "मेरा नाम ज्योत्स्ना देशमुख है।", "accept": ["ज्योत्स्ना", "ज्योत्सना"] },
+    { "id": "rare-letter", "about": "A Bengali name with a rare first letter", "language": "bn-IN", "speaker": "roopa_bn_conversational", "text": "আমার নাম ঋতব্রত চট্টোপাধ্যায়।", "accept": ["ঋতব্রত", "রিতব্রত"] },
+    { "id": "tamil-initials", "about": "A Tamil name with initials", "language": "ta-IN", "speaker": "gokul_ta_narration", "text": "என் பெயர் கே. ஆர். முருகேசன்.", "accept": ["கே ஆர் முருகேசன்"] },
+    { "id": "long-telugu", "about": "A long Telugu name", "language": "te-IN", "speaker": "kavitha_te_narration", "text": "నా పేరు వెంకట సత్యనారాయణ లక్ష్మీనరసింహ పోతుల.", "accept": ["వెంకట సత్యనారాయణ లక్ష్మీనరసింహ పోతుల"] },
+    { "id": "phone", "about": "A ten digit number", "language": "hi-IN", "speaker": "aparna_hi_customer", "text": "मेरा नंबर 9840012345 है।", "accept": ["9840012345"] }
+  ],
+  "translate": [
+    { "id": "daughter-of", "text": "guardian: D/o Ramesh Yadav.", "fixed": "guardian: daughter of Ramesh Yadav.", "accept": { "hi-IN": ["पुत्री", "बेटी"], "mr-IN": ["मुलगी", "कन्या"], "gu-IN": ["પુત્રી", "દીકરી"], "ta-IN": ["மகள்"], "te-IN": ["కుమార్తె", "కూతురు"], "kn-IN": ["ಮಗಳು", "ಪುತ್ರಿ"], "ml-IN": ["മകൾ", "പുത്രി"], "pa-IN": ["ਧੀ", "ਪੁੱਤਰੀ", "ਬੇਟੀ"], "bn-IN": ["কন্যা", "মেয়ে"], "od-IN": ["ଝିଅ", "କନ୍ୟା"] } },
+    { "id": "wife-of", "text": "guardian: W/o Dheeraj Yadav.", "fixed": "guardian: wife of Dheeraj Yadav.", "accept": { "hi-IN": ["पत्नी"], "mr-IN": ["पत्नी", "बायको"], "gu-IN": ["પત્ની"], "ta-IN": ["மனைவி"], "te-IN": ["భార్య"], "kn-IN": ["ಪತ್ನಿ", "ಹೆಂಡತಿ", "ಮಡದಿ"], "ml-IN": ["ഭാര്യ", "പത്നി"], "pa-IN": ["ਪਤਨੀ", "ਘਰਵਾਲੀ"], "bn-IN": ["স্ত্রী", "পত্নী"], "od-IN": ["ପତ୍ନୀ", "ସ୍ତ୍ରୀ"] } }
+  ],
+  "write": [
+    { "id": "rutuja", "name": "Rutuja Kulkarni", "language": "ta-IN" },
+    { "id": "anagha", "name": "Anagha Nambiar", "language": "ta-IN" },
+    { "id": "gurpreet", "name": "Gurpreet Kaur Sandhu", "language": "ta-IN" },
+    { "id": "fatima", "name": "Fatima Begum", "language": "ta-IN" }
+  ],
+  "hear": [
+    { "id": "sravanthi", "language": "te-IN", "speaker": "kavitha_te_narration", "text": "నా పేరు స్రవంతి రెడ్డి.", "accept": ["స్రవంతి", "శ్రవంతి", "sravanthi", "shravanthi", "sravanti", "shravanti"], "hint": "Lavanya Reddy", "wrong": ["లావణ్య", "lavanya"] },
+    { "id": "lakshmi", "language": "kn-IN", "speaker": "suchitra_kn_narration", "text": "ನನ್ನ ಹೆಸರು ಲಕ್ಷ್ಮಿ.", "accept": ["ಲಕ್ಷ್ಮಿ", "ಲಕ್ಷ್ಮೀ", "lakshmi", "laxmi"], "hint": "Rashmi", "wrong": ["ರಶ್ಮಿ", "rashmi"] },
+    { "id": "deepthi", "language": "hi-IN", "speaker": "aparna_hi_customer", "text": "मेरा नाम दीप्ति है।", "accept": ["दीप्ति", "deepti", "deepthi", "dipti"], "hint": "Tripti", "wrong": ["तृप्ति", "त्रिप्ति", "tripti"] },
+    { "id": "rutuja", "language": "mr-IN", "speaker": "ishita_mr_conversational", "text": "माझे नाव ऋतुजा आहे.", "accept": ["ऋतुजा", "रुतुजा", "rutuja"], "hint": "Pooja", "wrong": ["पूजा", "pooja", "puja"] },
+    { "id": "harpreet", "language": "pa-IN", "speaker": "anand_pa_customer", "text": "ਮੇਰਾ ਨਾਮ ਹਰਪ੍ਰੀਤ ਹੈ।", "accept": ["ਹਰਪ੍ਰੀਤ", "harpreet"], "hint": "Gurpreet", "wrong": ["ਗੁਰਪ੍ਰੀਤ", "gurpreet"] }
+  ]
+}
