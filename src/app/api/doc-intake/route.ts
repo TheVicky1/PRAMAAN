@@ -145,7 +145,7 @@ export async function POST(
       languageCode: fields.data.languageCode,
       spokenDraft,
     });
-    return NextResponse.json(result, { status: 201 });
+    return NextResponse.json(result);
   } catch (err) {
     if (err instanceof DocIntakeError) {
       return fail(err.status, err.message, err.code);

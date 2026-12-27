@@ -65,7 +65,7 @@ PRAMAAN/
 │   │       ├── auth/                 # POST register, login, logout; GET me (Vicky — Issue #10)
 │   │       ├── events/               # GET/POST events; GET events/[eventId] (Vicky — Issue #10)
 │   │       ├── cards/                # GET cards; PATCH cards/[cardId] (Vicky — Issue #10)
-│   │       ├── cards/confirm/        # POST save a signed voice draft (Abhinav — Issue #12)
+│   │       ├── cards/confirm/        # POST save a signed draft (Harshita — Issue #17)
 │   │       ├── verify/[cardId]/      # GET public server-side verification (Vicky — Issue #10)
 │   │       ├── verify/[cardId]/audio/ # GET "Hear this name" as WAV (Abhinav — Issue #12)
 │   │       ├── voice-intake/         # Saaras -> 105B -> Mayura -> Bulbul (Abhinav — Issue #12)

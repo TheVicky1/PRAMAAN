@@ -1,8 +1,9 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { openDraft } from "@/lib/intake/draft-token";
 import { LanguageCodeSchema, apiError, parseVoiceForm, voiceErrorResponse } from "@/lib/intake/voice-http";
-import { runVoiceCorrect, type CardDraft } from "@/lib/intake/voice-pipeline";
+import { EditsSchema, applyEdits } from "@/lib/intake/confirm";
+import { readDraft, type DraftPayload } from "@/lib/intake/draft-token";
+import { runVoiceCorrect } from "@/lib/intake/voice-pipeline";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -24,38 +25,42 @@ export async function POST(request: Request): Promise<NextResponse> {
     const parsed = await parseVoiceForm(request, ROUTE, LIMIT_PER_MINUTE);
     if (!parsed.ok) return parsed.response;
 
-    // The signed draft wins. A plain `cardDraft` still works, but can't be saved later.
+    // A signed draft is used as it is. A plain one can be corrected, but not saved afterwards.
     const token = parsed.form.get("draftToken");
-    let draft: CardDraft;
+    let signed: DraftPayload | null = null;
     if (token !== null) {
-      const signed = openDraft(String(token));
+      signed = readDraft(String(token));
       if (!signed || signed.eventId !== parsed.eventId) {
-        return apiError(400, "This card is too old to correct. Please record again.", "BAD_DRAFT_TOKEN");
+        return apiError(400, "This badge has expired. Please start again.", "DRAFT_EXPIRED");
       }
-      draft = signed.draft;
-    } else {
-      let draftJson: unknown;
+      // What the holder typed counts first, so speech corrects the badge they are looking at.
+      const edits = EditsSchema.safeParse(JSON.parse(String(parsed.form.get("edits") ?? "{}")));
+      if (!edits.success) return apiError(400, "The typed changes are not valid.", "BAD_EDITS");
+      signed = applyEdits(signed, edits.data);
+    }
+
+    let draftJson: unknown = signed?.draft;
+    if (!signed) {
       try {
         draftJson = JSON.parse(String(parsed.form.get("cardDraft") ?? ""));
       } catch {
         return apiError(400, "cardDraft must be a JSON string.", "BAD_CARD_DRAFT");
       }
-      const checked = CardDraftSchema.safeParse(draftJson);
-      if (!checked.success) {
-        return apiError(400, "cardDraft does not match the draft shape.", "BAD_CARD_DRAFT");
-      }
-      draft = checked.data;
     }
-    if (draft.languageCode !== parsed.languageCode) {
-      return apiError(400, "languageCode must match the draft's language.", "LANGUAGE_MISMATCH");
+    const draft = CardDraftSchema.safeParse(draftJson);
+    if (!draft.success) {
+      return apiError(400, "cardDraft does not match the draft shape.", "BAD_CARD_DRAFT");
+    }
+    if (draft.data.languageCode !== parsed.languageCode) {
+      return apiError(400, "languageCode must match cardDraft.languageCode.", "LANGUAGE_MISMATCH");
     }
 
     const body = await runVoiceCorrect({
       audio: parsed.audio,
       eventId: parsed.eventId,
       languageCode: parsed.languageCode,
-      draft,
-      signed: token !== null,
+      draft: draft.data,
+      signed,
     });
     return NextResponse.json(body);
   } catch (err) {

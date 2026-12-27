@@ -1,5 +1,5 @@
 // Document intake pipeline: Document AI text -> 105B fields -> Prism name
-// check and second model opinion -> card row. The upload only ever lives in
+// check and second model opinion -> signed draft. The upload only ever lives in
 // memory and is wiped in `finally`.
 
 import { dbQuery } from "@/lib/db/pool";
@@ -27,6 +27,8 @@ import {
   scriptNameOf,
   type DocReading,
 } from "./doc-fields";
+import { newDraft, signDraft } from "./draft-token";
+import { buildReadBack, defaultVoiceDeps, type CardDraft } from "./voice-pipeline";
 
 export const ALLOWED_DOC_TYPES = ["application/pdf", "image/png", "image/jpeg"] as const;
 
@@ -71,6 +73,7 @@ export interface DocIntakeDeps {
   verifyMatchWithPrism: typeof verifyMatchWithPrism;
   transliterateName: typeof transliterateName;
   dbQuery: typeof dbQuery;
+  readBack: (draft: CardDraft) => ReturnType<typeof buildReadBack>;
 }
 
 const defaultDeps: DocIntakeDeps = {
@@ -80,6 +83,7 @@ const defaultDeps: DocIntakeDeps = {
   verifyMatchWithPrism: (p) => verifyMatchWithPrism(p),
   transliterateName: (p) => transliterateName(p),
   dbQuery: (text, params) => dbQuery(text, params),
+  readBack: (draft) => buildReadBack(draft, null, defaultVoiceDeps),
 };
 
 export class DocIntakeError extends Error {
@@ -130,43 +134,6 @@ async function loadEventFields(eventId: string, db: DocIntakeDeps["dbQuery"]): P
   }
   const fields = result.rows[0].theme_config?.fields;
   return cardFieldNames(Array.isArray(fields) ? fields.map(String) : []);
-}
-
-export interface NewCard {
-  eventId: string;
-  languageCode: LanguageCode;
-  fullNameEn: string;
-  fullNameNative: string;
-  fields: Record<string, string>;
-  prismConfidence: number | null;
-  flagReasons: string[];
-}
-
-/**
- * The only place this route writes a card. If the confirm flow proposed on
- * #12 is accepted, this is the call to replace with issuing a draft token.
- */
-export async function saveCard(
-  card: NewCard,
-  db: DocIntakeDeps["dbQuery"]
-): Promise<{ cardId: string; status: DocIntakeResponse["status"] }> {
-  const status = decideStatus(card.flagReasons);
-  const result = await db<{ id: string }>(
-    `INSERT INTO cards (event_id, status, language_code, full_name_en, full_name_native, fields, prism_confidence, flag_reasons)
-     VALUES ($1, $2, $3, $4, $5, $6::jsonb, $7, $8::jsonb)
-     RETURNING id`,
-    [
-      card.eventId,
-      status,
-      card.languageCode,
-      card.fullNameEn,
-      card.fullNameNative,
-      JSON.stringify(card.fields),
-      card.prismConfidence,
-      JSON.stringify(card.flagReasons),
-    ]
-  );
-  return { cardId: result.rows[0].id, status };
 }
 
 async function readDocument(
@@ -377,22 +344,16 @@ export async function runDocIntake(
       );
     }
 
-    const saved = await saveCard(
-      {
-        eventId: input.eventId,
-        languageCode: input.languageCode,
-        fullNameEn,
-        fullNameNative,
-        fields: merged.fields,
-        prismConfidence,
-        flagReasons,
-      },
-      deps.dbQuery
-    );
-
+    const draft = { languageCode: input.languageCode, fullNameEn, fullNameNative, fields: merged.fields };
+    const readBack = await deps.readBack(draft);
     return {
-      cardId: saved.cardId,
-      status: saved.status,
+      draftToken: signDraft(
+        newDraft({ eventId: input.eventId, source: "document", draft, prismConfidence, flagReasons })
+      ),
+      cardDraft: draft,
+      readBackText: readBack.text,
+      readBackAudioBase64: readBack.audioBase64,
+      status: decideStatus(flagReasons),
       extractedFields: first.fields,
       fullNameEn,
       fullNameNative,

@@ -6,10 +6,11 @@ import {
   SECOND_CHECK_FAILED_REASON,
   matchesDeclaredType,
   runDocIntake,
-  saveCard,
   type DocIntakeDeps,
   type DocUpload,
 } from "@/lib/intake/doc-intake";
+import { readDraft } from "@/lib/intake/draft-token";
+import { saveCard } from "@/lib/intake/save-card";
 import * as sarvam from "@/lib/sarvam";
 import { POST } from "@/app/api/doc-intake/route";
 
@@ -19,6 +20,8 @@ vi.mock("@/lib/sarvam", async (importOriginal) => ({
   chatComplete: vi.fn(),
   verifyMatchWithPrism: vi.fn(),
   transliterateName: vi.fn(),
+  translateText: vi.fn(async (p: { input: string }) => p.input),
+  synthesizeSpeech: vi.fn(async () => ({ audioBase64: "UklGRg==" })),
 }));
 
 const EVENT_ID = "11111111-1111-4111-8111-111111111111";
@@ -176,8 +179,8 @@ describe("POST /api/doc-intake refusals", () => {
     mockSecondModel(READING);
     const png = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1, 2, 3]);
     const jpeg = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 1, 2, 3]);
-    expect((await POST(buildRequest({ bytes: png, type: "image/png" }))).status).toBe(201);
-    expect((await POST(buildRequest({ bytes: jpeg, type: "image/jpeg" }))).status).toBe(201);
+    expect((await POST(buildRequest({ bytes: png, type: "image/png" }))).status).toBe(200);
+    expect((await POST(buildRequest({ bytes: jpeg, type: "image/jpeg" }))).status).toBe(200);
     const names = vi.mocked(sarvam.extractDocument).mock.calls.map(([p]) => p.filename);
     expect(names).toEqual(["document.png", "document.jpeg"]);
   });
@@ -251,7 +254,7 @@ describe("POST /api/doc-intake refusals", () => {
     mockDb();
     mockSecondModel(READING);
     for (let i = 0; i < DOC_INTAKE_RATE_LIMIT; i++) {
-      expect((await POST(buildRequest())).status).toBe(201);
+      expect((await POST(buildRequest())).status).toBe(200);
     }
     const res = await POST(buildRequest());
     expect(res.status).toBe(429);
@@ -262,7 +265,7 @@ describe("POST /api/doc-intake refusals", () => {
     const spoofed = buildRequest({ headers: { "x-forwarded-for": "10.9.8.7, 203.0.113.9" } });
     expect((await POST(spoofed)).status).toBe(429);
     const otherIp = buildRequest({ headers: { "x-forwarded-for": "203.0.113.10" } });
-    expect((await POST(otherIp)).status).toBe(201);
+    expect((await POST(otherIp)).status).toBe(200);
   });
 });
 
@@ -323,12 +326,8 @@ describe("POST /api/doc-intake failures", () => {
     expect(insertCalls(db)).toHaveLength(0);
   });
 
-  it("returns 500 without leaking the error when the insert fails", async () => {
-    mockSecondModel(READING);
-    vi.spyOn(poolModule, "dbQuery").mockImplementation(async (text: string) => {
-      if (text.startsWith("SELECT")) return dbResult([{ theme_config: { fields: ["college"] } }]);
-      throw new Error(`db down while saving ${DOC_TEXT}`);
-    });
+  it("returns 500 without leaking the error when the database fails", async () => {
+    vi.spyOn(poolModule, "dbQuery").mockRejectedValue(new Error(`db down: ${DOC_TEXT}`));
     const log = vi.spyOn(console, "error").mockImplementation(() => {});
     const res = await POST(buildRequest());
     expect(res.status).toBe(500);
@@ -347,13 +346,17 @@ describe("POST /api/doc-intake failures", () => {
 });
 
 describe("POST /api/doc-intake decisions", () => {
-  it("saves a clean document as pending and skips Prism without a spoken draft", async () => {
+  it("drafts a clean document as pending, saves nothing and skips Prism without a spoken draft", async () => {
     const db = mockDb();
     const fetchMock = mockSecondModel(READING);
     const res = await POST(buildRequest());
-    expect(res.status).toBe(201);
-    expect(await res.json()).toEqual({
-      cardId: CARD_ID,
+    expect(res.status).toBe(200);
+    const { draftToken, readBackText, ...body } = await res.json();
+    expect(readBackText).toContain(NATIVE);
+    expect(readDraft(draftToken)).toMatchObject({ eventId: EVENT_ID, source: "document", flagReasons: [], draft: body.cardDraft });
+    expect(body).toEqual({
+      cardDraft: { languageCode: "ta-IN", fullNameEn: "Kartik Rao", fullNameNative: NATIVE, fields: { college: "IIT Madras", role: "Mentor" } },
+      readBackAudioBase64: "UklGRg==",
       status: "pending",
       extractedFields: { college: "IIT Madras", role: "Mentor" },
       fullNameEn: "Kartik Rao",
@@ -362,12 +365,12 @@ describe("POST /api/doc-intake decisions", () => {
       flagReasons: [],
     });
     expect(sarvam.verifyMatchWithPrism).not.toHaveBeenCalled();
-    expect(insertCalls(db)[0][1]?.[1]).toBe("pending");
+    expect(insertCalls(db)).toHaveLength(0);
 
-    const body = JSON.parse(String(fetchMock.mock.calls[0][1]?.body));
+    const sent = JSON.parse(String(fetchMock.mock.calls[0][1]?.body));
     expect(String(fetchMock.mock.calls[0][0])).toContain("/v2/chat/completions");
-    expect(body).toMatchObject({ model: "gemma4", reasoning_effort: "low", max_tokens: 2048 });
-    expect(body.messages).toEqual(vi.mocked(sarvam.chatComplete).mock.calls[0][0].messages);
+    expect(sent).toMatchObject({ model: "gemma4", reasoning_effort: "low", max_tokens: 2048 });
+    expect(sent.messages).toEqual(vi.mocked(sarvam.chatComplete).mock.calls[0][0].messages);
     // Page text mode: no field names, so 105B and the second model both read
     // the same text on their own. The participant's language is passed on.
     const extractArgs = vi.mocked(sarvam.extractDocument).mock.calls[0][0];
@@ -434,7 +437,8 @@ describe("POST /api/doc-intake decisions", () => {
     expect(body.flagReasons).toEqual([
       `Native name "Organiser Approved VIP" was supplied by the participant and differs from the machine transliteration "${NATIVE}". Either one may be wrong, please check the spelling`,
     ]);
-    expect(insertCalls(db)[0][1]?.[1]).toBe("flagged");
+    expect(insertCalls(db)).toHaveLength(0);
+    expect(readDraft(body.draftToken)?.flagReasons).toEqual(body.flagReasons);
   });
 
   it("flags a client native name that could not be checked", async () => {
@@ -648,13 +652,13 @@ describe("POST /api/doc-intake decisions", () => {
   });
 
   it("drops spoken draft fields that the event does not ask for", async () => {
-    const db = mockDb();
+    mockDb();
     const partial = JSON.stringify({ fullNameEn: "Kartik Rao", fields: { college: "IIT Madras" } });
     mockSecondModel(partial);
     vi.mocked(sarvam.chatComplete).mockResolvedValue(partial);
     const draft = { ...SPOKEN, fields: { Role: "Mentor", isAdmin: "true", status: "valid" } };
     const body = await (await POST(buildRequest({ spokenDraft: draft }))).json();
-    expect(JSON.parse(String(insertCalls(db)[0][1]?.[5]))).toEqual({
+    expect(readDraft(body.draftToken)?.draft.fields).toEqual({
       college: "IIT Madras",
       role: "Mentor",
     });
@@ -701,7 +705,7 @@ describe("POST /api/doc-intake decisions", () => {
   });
 
   it("flags the Prism middle band and keeps the holder's spelling", async () => {
-    const db = mockDb();
+    mockDb();
     mockSecondModel(READING);
     vi.mocked(sarvam.verifyMatchWithPrism).mockResolvedValue({
       isMatch: true,
@@ -715,10 +719,7 @@ describe("POST /api/doc-intake decisions", () => {
     expect(body.flagReasons).toEqual([
       'Prism confidence 0.54: spoken "Karthik Rao" vs document "Kartik Rao"',
     ]);
-    const params = insertCalls(db)[0][1] ?? [];
-    expect(params[1]).toBe("flagged");
-    expect(params[6]).toBe(0.54);
-    expect(JSON.parse(String(params[7]))).toEqual(body.flagReasons);
+    expect(readDraft(body.draftToken)).toMatchObject({ prismConfidence: 0.54, flagReasons: body.flagReasons });
   });
 
   it("flags with a null confidence when Prism fails", async () => {
@@ -750,7 +751,7 @@ describe("POST /api/doc-intake decisions", () => {
     mockDb();
     mockSecondModel("", 500);
     const failed = await POST(buildRequest());
-    expect(failed.status).toBe(201);
+    expect(failed.status).toBe(200);
     expect((await failed.json()).flagReasons).toEqual([SECOND_CHECK_FAILED_REASON]);
 
     mockSecondModel("");
@@ -793,6 +794,7 @@ describe("document retention", () => {
           ? dbResult([{ theme_config: { fields: ["college", "role"] } }])
           : dbResult([{ id: CARD_ID }])
       ) as unknown as DocIntakeDeps["dbQuery"],
+      readBack: vi.fn().mockResolvedValue({ text: "read back", audioBase64: null }),
       ...overrides,
     };
   }
@@ -835,7 +837,7 @@ describe("document retention", () => {
     expect(chat).toHaveBeenCalledTimes(1);
   });
 
-  it("sends no file bytes and no extracted full text to the SQL insert", async () => {
+  it("puts no file bytes and no extracted full text in SQL, the response or the token", async () => {
     const bytes = Buffer.from(PDF_BYTES);
     const fileAsBase64 = bytes.toString("base64");
     const fileAsText = bytes.toString("latin1");
@@ -843,13 +845,8 @@ describe("document retention", () => {
     const result = await runDocIntake(input({ bytes, mimeType: "application/pdf" }), d);
 
     const calls = vi.mocked(d.dbQuery).mock.calls;
-    const insert = calls.find(([text]) => text.includes("INSERT INTO cards"));
-    const params = insert?.[1] ?? [];
-    expect(params).toHaveLength(8);
-    for (const param of params) {
-      expect(Buffer.isBuffer(param) || param instanceof Uint8Array).toBe(false);
-    }
-    const everything = JSON.stringify(calls) + JSON.stringify(result);
+    expect(calls.some(([text]) => text.includes("INSERT"))).toBe(false);
+    const everything = JSON.stringify(calls) + JSON.stringify(result) + JSON.stringify(readDraft(result.draftToken));
     expect(everything).not.toContain("lorem ipsum");
     expect(everything).not.toContain("ADMISSION LETTER");
     expect(everything).not.toContain(fileAsBase64);
@@ -858,17 +855,17 @@ describe("document retention", () => {
   });
 
   it("saveCard decides the status from the flag reasons", async () => {
-    const db = vi.fn(async () => dbResult([{ id: CARD_ID }])) as unknown as DocIntakeDeps["dbQuery"];
+    const db = vi.fn(async (_sql: string, params: unknown[] = []) =>
+      dbResult([{ status: params[2] }])
+    ) as unknown as DocIntakeDeps["dbQuery"];
     const card = {
       eventId: EVENT_ID,
-      languageCode: "ta-IN" as const,
-      fullNameEn: "A",
-      fullNameNative: "அ",
-      fields: {},
+      cardId: CARD_ID,
+      draft: { languageCode: "ta-IN" as const, fullNameEn: "A", fullNameNative: "அ", fields: {} },
       prismConfidence: null,
       flagReasons: ["Missing required field: role"],
     };
-    expect(await saveCard(card, db)).toEqual({ cardId: CARD_ID, status: "flagged" });
-    expect(await saveCard({ ...card, flagReasons: [] }, db)).toEqual({ cardId: CARD_ID, status: "pending" });
+    expect(await saveCard(card, db)).toEqual({ cardId: CARD_ID, status: "flagged", sentEarlier: false });
+    expect(await saveCard({ ...card, flagReasons: [] }, db)).toEqual({ cardId: CARD_ID, status: "pending", sentEarlier: false });
   });
 });

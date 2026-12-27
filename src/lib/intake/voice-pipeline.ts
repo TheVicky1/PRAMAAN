@@ -17,7 +17,7 @@ import {
   type VoiceCorrectResponse,
   type VoiceIntakeResponse,
 } from "@/types/pramaan";
-import { sealDraft } from "./draft-token";
+import { afterVoiceCorrection, newDraft, signDraft, type DraftPayload } from "./draft-token";
 
 export type CardDraft = VoiceIntakeResponse["cardDraft"];
 
@@ -429,24 +429,21 @@ export function sanitiseDraft(draft: CardDraft, requiredFields: string[]): CardD
 
 // ---------- response assembly ----------
 
-// The only place a draft leaves the server. `eventId` is null when the draft
-// came from the browser unsigned: signing it would vouch for text nobody said.
-function tokenFor(draft: CardDraft, eventId: string | null): string | null {
-  return eventId && draft.fullNameEn ? sealDraft(draft, eventId) : null;
-}
+// The only place a draft leaves the server. It goes out with its signed copy,
+// which is what `/api/cards/confirm` saves.
 
 export function assembleIntakeResponse(
-  parts: Omit<VoiceIntakeResponse, "cardDraft" | "draftToken"> & { draft: CardDraft; eventId: string }
+  parts: Omit<VoiceIntakeResponse, "cardDraft" | "draftToken"> & { signed: DraftPayload }
 ): VoiceIntakeResponse {
-  const { draft, eventId, ...rest } = parts;
-  return { cardDraft: draft, ...rest, draftToken: tokenFor(draft, eventId) };
+  const { signed, ...rest } = parts;
+  return { cardDraft: signed.draft, draftToken: signDraft(signed), ...rest };
 }
 
 export function assembleCorrectResponse(
-  parts: Omit<VoiceCorrectResponse, "updatedDraft" | "draftToken"> & { draft: CardDraft; eventId: string | null }
+  parts: Omit<VoiceCorrectResponse, "updatedDraft" | "draftToken"> & { draft: CardDraft; signed: DraftPayload | null }
 ): VoiceCorrectResponse {
-  const { draft, eventId, ...rest } = parts;
-  return { updatedDraft: draft, ...rest, draftToken: tokenFor(draft, eventId) };
+  const { draft, signed, ...rest } = parts;
+  return { updatedDraft: draft, draftToken: signed && signDraft(afterVoiceCorrection(signed, draft)), ...rest };
 }
 
 // ---------- steps that call Sarvam or the database ----------
@@ -458,7 +455,7 @@ interface EventRow {
   theme_config: { fields?: unknown } | null;
 }
 
-export async function loadEvent(eventId: string, deps: Pick<VoiceDeps, "dbQuery">): Promise<EventInfo> {
+export async function loadEvent(eventId: string, deps: VoiceDeps): Promise<EventInfo> {
   const result = await deps.dbQuery<EventRow>(
     "SELECT name, hashtag, social_handles, theme_config FROM events WHERE id = $1",
     [eventId]
@@ -643,8 +640,7 @@ export async function runVoiceIntake(
   ]);
 
   return assembleIntakeResponse({
-    draft,
-    eventId: input.eventId,
+    signed: newDraft({ eventId: input.eventId, source: "voice", draft }),
     transcript,
     missingFields,
     followUpQuestion,
@@ -656,18 +652,10 @@ export async function runVoiceIntake(
 }
 
 export async function runVoiceCorrect(
-  input: {
-    audio: AudioInput;
-    eventId: string;
-    languageCode: LanguageCode;
-    draft: CardDraft;
-    /** True when the draft came out of our own signed token. */
-    signed?: boolean;
-  },
+  input: { audio: AudioInput; eventId: string; languageCode: LanguageCode; draft: CardDraft; signed?: DraftPayload | null },
   deps: VoiceDeps = defaultVoiceDeps
 ): Promise<VoiceCorrectResponse> {
   const { languageCode } = input;
-  const eventId = input.signed ? input.eventId : null;
   const event = await loadEvent(input.eventId, deps);
   // Only event field names reach the system prompt. Client text stays in the user message.
   const allowed = eventFieldNames(event.requiredFields);
@@ -712,7 +700,7 @@ export async function runVoiceCorrect(
     );
     return assembleCorrectResponse({
       draft,
-      eventId,
+      signed: input.signed ?? null,
       transcript,
       readBackText: text,
       readBackAudioBase64: await speak(text, languageCode, deps),
@@ -734,7 +722,7 @@ export async function runVoiceCorrect(
   const readBack = await buildReadBack(updated, null, deps);
   return assembleCorrectResponse({
     draft: updated,
-    eventId,
+    signed: input.signed ?? null,
     transcript,
     readBackText: readBack.text,
     readBackAudioBase64: readBack.audioBase64,

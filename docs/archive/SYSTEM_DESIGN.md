@@ -45,7 +45,9 @@ POST /api/voice-intake (size-guarded + rate-limited)
 ### Voice Correction Loop (`POST /api/voice-correct`)
 1. Participant listens to the read-back and taps **Speak a Correction** (e.g., *"My college is NIT Surathkal, not Surat"*).
 2. `Saaras v4` transcribes the correction → `105B` patches only the corrected field(s) → `Mayura` updates native-script rendering → `Bulbul` synthesizes a short updated confirmation.
-3. Participant taps **Looks Good** → `POST /api/cards/confirm` checks the signed `draftToken` and saves the card as `pending` or `flagged`.
+
+### Confirming (`POST /api/cards/confirm`)
+Voice and document intake save nothing. They return a signed `draftToken`, and the card is written only when the participant taps **Looks Good**. Confirming twice saves one card, and a saved card is not changed.
 
 ---
 

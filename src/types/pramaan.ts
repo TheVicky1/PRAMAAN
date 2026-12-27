@@ -135,8 +135,8 @@ export interface VoiceIntakeResponse {
   readBackAudioBase64: string | null;
   socialCaptionEn: string;
   socialCaptionNative: string;
-  /** Send to POST /api/cards/confirm to save the draft. Null until there is a name. */
-  draftToken: string | null;
+  /** The signed draft. Send it to `/api/voice-correct` or `/api/cards/confirm`. */
+  draftToken: string;
 }
 
 export interface VoiceCorrectResponse {
@@ -144,28 +144,37 @@ export interface VoiceCorrectResponse {
   transcript: string;
   readBackText: string;
   readBackAudioBase64: string | null;
-  /** Replaces the earlier token. Null when the request did not send one. */
+  /** Null when the request sent a plain `cardDraft` instead of a token. */
   draftToken: string | null;
 }
 
-export interface ConfirmCardRequest {
-  eventId: string;
-  draftToken: string;
-}
-
-export interface ConfirmCardResponse {
-  cardId: string;
-  status: CardStatus;
-}
-
+/** Nothing is saved until the holder confirms the draft. */
 export interface DocIntakeResponse {
-  cardId: string;
+  draftToken: string;
+  cardDraft: VoiceIntakeResponse["cardDraft"];
+  readBackText: string;
+  readBackAudioBase64: string | null;
+  /** The status the card gets if it is confirmed as it is. */
   status: CardStatus;
   extractedFields: Record<string, string>;
   fullNameEn: string;
   fullNameNative: string;
   prismConfidence: number | null;
   flagReasons: string[];
+}
+
+export interface ConfirmCardRequest {
+  eventId: string;
+  draftToken: string;
+  /** Changes the holder typed. They flag the card for the organiser. */
+  edits?: { fullNameEn?: string; fullNameNative?: string; fields?: Record<string, string> };
+}
+
+export interface ConfirmCardResponse {
+  cardId: string;
+  status: CardStatus;
+  /** True when this badge was already sent with other details. Those are the ones that count. */
+  sentEarlier: boolean;
 }
 
 export type AgniparikshaItemType =
