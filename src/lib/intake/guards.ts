@@ -89,6 +89,12 @@ export function checkRateLimit(
   return { ok: true, retryAfterSeconds: 0 };
 }
 
+/** Undo one counted call, for work that failed and should not use up the limit. */
+export function giveBackRateLimit(key: string): void {
+  const bucket = buckets.get(key);
+  if (bucket && bucket.count > 0) bucket.count -= 1;
+}
+
 /** Test helper. */
 export function resetRateLimits(): void {
   buckets.clear();

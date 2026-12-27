@@ -518,7 +518,10 @@ async function speak(text: string, languageCode: LanguageCode, deps: VoiceDeps):
   }
 }
 
-async function lookupFixes(draft: CardDraft, deps: VoiceDeps): Promise<PronunciationFixRow[]> {
+export async function lookupFixes(
+  draft: Omit<CardDraft, "fields">,
+  deps: Pick<VoiceDeps, "dbQuery">
+): Promise<PronunciationFixRow[]> {
   const keys = nameLookupKeys(draft.fullNameEn, draft.fullNameNative);
   if (keys.length === 0) return [];
   try {
