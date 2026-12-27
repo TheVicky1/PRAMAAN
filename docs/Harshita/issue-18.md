@@ -1,7 +1,7 @@
 # Issue #18: Volunteer Name Collection
 
 - **Issue:** [#18](https://github.com/TheVicky1/PRAMAAN/issues/18)
-- **PR:** to be added
+- **PR:** [#63](https://github.com/TheVicky1/PRAMAAN/pull/63)
 - **Assignee:** Harshita Gupta (`@CodedStars-hub`)
 - **Status:** Implemented, awaiting review
 
@@ -20,10 +20,11 @@ Agnipariksha needs real names from about 25 people. At `/agnipariksha/submit` a 
 | `src/lib/agnipariksha/items.ts`, `submit.ts` | The 12 items and spelling checks; the save |
 | `src/lib/agnipariksha/runner.ts` | Exports its list of recording types, so the form accepts exactly what Hear can use |
 | `src/components/participate/` | `RecordButton` and `startRecording` take a time limit; `DualTitle`, `call` and `form` are shared |
-| `tests/issue-18-submit.test.ts`, `tests/issue-18-submit-ui.test.ts` | Tests |
+| `tests/issue-18-submit.test.ts`, `tests/issue-18-submit-ui.test.ts`, `tests/issue-18-dictation.test.ts` | Tests |
 
 ## 3. Approach
 - **No suggested spelling.** Mayura is what the Write test measures. If people accepted its spelling, Write would score itself.
+- **Speak buttons** fill either box with the browser's own voice typing (`dictation.ts`, `SpeakField.tsx`), never Saaras, because Hear is scored against these spellings. People are told to check every letter, and the consent page says the browser's maker may receive what they say.
 - **What people say** is "My home town: Madurai", not "I am from Madurai". Many languages add an ending to a name inside a sentence, and Hear would mark a right answer wrong. A test checks every sentence with the runner's own `containsName`.
 - **Consent:** three empty boxes. Taking part (18 or older) is required. Publishing names and publishing recordings are separate and optional.
 - **Only the full name is required.** A started item needs both spellings and a recording, or it can be removed.
@@ -40,6 +41,7 @@ Agnipariksha needs real names from about 25 people. At `/agnipariksha/submit` a 
 6. **Found in review:** taking back a permission after a test had run was ignored. A permission can now always be taken back. Spellings and recordings stay frozen once a test has run.
 7. **Found in review:** an old tab could bring back answers that were already sent. Sent and deleted answers are now remembered by key and refused in every tab.
 8. **Found in review:** deleting a volunteer left their accepted respelling behind. See the next section.
+9. **No voice typing:** the Speak buttons are hidden where the browser has none. If it is blocked, fails, hears nothing or writes the wrong script, a message says so and typing still works.
 
 ## 5. Downstream Usage Notes
 - **Removing a person** (their id is in their private link, after `t=` and before the dot). Delete the fixes first, because the link to them is lost with the volunteer:
@@ -60,8 +62,9 @@ Agnipariksha needs real names from about 25 people. At `/agnipariksha/submit` a 
 ## 6. Verification
 - `npm run lint`: 0 errors
 - `npm run typecheck`: 0 errors
-- `npm test`: 33 files, 554 tests passed (on `main` with #17 merged)
-- `npm run build`: succeeded
+- `npm test`: 34 files, 564 tests passed (on `main` with #17 merged)
+- `npm run build`: succeeded (before the Speak buttons were added)
+- Speak buttons: checked at phone size with simulated voice typing, not a real voice.
 - Browser (Chromium phone size, fake microphone, production build, real Postgres, simulated Sarvam): full submission, closed tab, lost reply, two tabs, clearing, changed language, blocked microphone, blocked storage. No sideways scroll at 320, 768 and 1440px.
 - Mahak's batch ran on the submitted names, and the private link opened. With both boxes empty, no name appeared on the scoreboard, in the stats or in the report.
 - The #17 participant recorder shares this code. Checked again in a phone-size browser with a simulated microphone: record and stop, the automatic stop at 28 seconds, and a blocked microphone.
