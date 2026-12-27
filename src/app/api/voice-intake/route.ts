@@ -18,6 +18,7 @@ export async function POST(request: Request): Promise<NextResponse> {
       audio: parsed.audio,
       eventId: parsed.eventId,
       languageCode: parsed.languageCode,
+      audioLater: parsed.form.get("audioLater") === "1",
     });
     return NextResponse.json(body);
   } catch (err) {
