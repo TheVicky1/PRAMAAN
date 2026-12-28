@@ -36,6 +36,10 @@ export const hear = (given: File | string, languageCode: LanguageCode, signal: A
 export const writeName = (name: string, languageCode: LanguageCode, signal: AbortSignal) =>
   call<{ english: string; native: string }>("/api/post/name", json({ name, languageCode }), signal);
 
+/** "Hello, I am (name)" as a WAV, in base64. */
+export const sayHello = (name: string, nameNative: string, languageCode: LanguageCode, signal: AbortSignal) =>
+  call<{ audioBase64: string }>("/api/post/voice", json({ name, nameNative, languageCode }), signal).then(({ audioBase64 }) => audioBase64);
+
 export const write = (about: About, angle: Angle, voice: Voice, signal: AbortSignal) =>
   call<{ post: PostText }>("/api/post/write", json({ ...about, angle, voice }), signal).then(({ post }) => post);
 
