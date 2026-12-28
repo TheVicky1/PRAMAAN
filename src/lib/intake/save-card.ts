@@ -19,7 +19,7 @@ interface SavedRow {
 export async function saveCard(
   card: Omit<DraftPayload, "source">,
   db: typeof dbQuery
-): Promise<ConfirmCardResponse> {
+): Promise<Omit<ConfirmCardResponse, "claimToken">> {
   const { cardId, eventId, draft, flagReasons } = card;
   const inserted = await db<{ status: CardStatus }>(
     `INSERT INTO cards (id, event_id, status, language_code, full_name_en, full_name_native, fields, prism_confidence, flag_reasons)

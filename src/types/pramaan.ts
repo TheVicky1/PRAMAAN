@@ -185,6 +185,8 @@ export interface ConfirmCardResponse {
   status: CardStatus;
   /** True when this badge was already sent with other details. Those are the ones that count. */
   sentEarlier: boolean;
+  /** Proves this badge is yours. Keep it on the phone and post it to `/api/participant/cards` after login. */
+  claimToken: string;
 }
 
 export type AgniparikshaItemType =
