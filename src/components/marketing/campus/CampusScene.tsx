@@ -17,9 +17,13 @@ const STILLS: Record<SceneName, { src: string; height: number; alt: string }> = 
   },
 };
 
+/** Set once a scene was too slow here, so the other one does not try as well. */
+let tooSlow = false;
+
 /**
  * The engraved campus, drawn live in 3D. The nearest [data-campus-track] ancestor supplies
- * the scroll that moves the camera. Without WebGL, or with reduced motion, a still shows.
+ * the scroll that moves the camera. A still shows with reduced motion, without WebGL, and on
+ * devices that are too slow for it.
  */
 export function CampusScene({ scene }: { scene: SceneName }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -43,8 +47,13 @@ export function CampusScene({ scene }: { scene: SceneName }) {
       ([entry]) => {
         if (!entry.isIntersecting) return;
         near.disconnect();
+        if (tooSlow) return showStill();
+        const onSlow = () => {
+          tooSlow = true;
+          showStill();
+        };
         import("./engine")
-          .then(({ startCampus }) => startCampus(canvas, track, scene, { onReady: () => setState("live"), onLost: showStill }, controller.signal))
+          .then(({ startCampus }) => startCampus(canvas, track, scene, { onReady: () => setState("live"), onLost: showStill, onSlow }, controller.signal))
           .catch(showStill);
       },
       { rootMargin: "150% 0px" }
