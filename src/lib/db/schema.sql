@@ -107,3 +107,16 @@ CREATE TABLE IF NOT EXISTS yatra_answers (
   broke_at text,
   created_at timestamptz NOT NULL DEFAULT now()
 );
+
+-- People who made a badge and want to find it again. Separate from organisers.
+CREATE TABLE IF NOT EXISTS participants (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  email text UNIQUE NOT NULL,
+  name text NOT NULL,
+  password_hash text NOT NULL,
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+
+-- Empty until the holder saves the badge to an account.
+ALTER TABLE cards ADD COLUMN IF NOT EXISTS participant_id uuid REFERENCES participants(id) ON DELETE SET NULL;
+CREATE INDEX IF NOT EXISTS idx_cards_participant ON cards (participant_id);

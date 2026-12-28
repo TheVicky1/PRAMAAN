@@ -7,6 +7,7 @@ import { checkRateLimit, clientIp } from "@/lib/intake/guards";
 import { saveCard } from "@/lib/intake/save-card";
 import { apiError, voiceErrorResponse } from "@/lib/intake/voice-http";
 import { defaultVoiceDeps, loadEvent } from "@/lib/intake/voice-pipeline";
+import { signClaim } from "@/lib/participant/claim";
 import type { ConfirmCardResponse } from "@/types/pramaan";
 
 export const runtime = "nodejs";
@@ -45,8 +46,9 @@ export async function POST(request: Request): Promise<NextResponse> {
 
   try {
     const event = await loadEvent(eventId, defaultVoiceDeps);
-    const saved: ConfirmCardResponse = await saveCard(finaliseDraft(signed, edits, event.requiredFields), dbQuery);
-    return NextResponse.json(saved, { status: 201 });
+    const saved = await saveCard(finaliseDraft(signed, edits, event.requiredFields), dbQuery);
+    const response: ConfirmCardResponse = { ...saved, claimToken: signClaim(saved.cardId) };
+    return NextResponse.json(response, { status: 201 });
   } catch (err) {
     return voiceErrorResponse("cards-confirm", err);
   }
