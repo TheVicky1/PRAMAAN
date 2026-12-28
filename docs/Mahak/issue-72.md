@@ -36,6 +36,12 @@ In testing, Sarvam turned "my grandmother can't read" into "my blind grandmother
 - On a second story it had not seen, it caught an invented fact 11 out of 12 times. It also doubted one harmless joke.
 - It is good but not perfect, so people should read a post before they share it.
 
+## A man or a woman
+
+In Hindi, Marathi, Gujarati and Punjabi, a verb after "I" shows if the writer is a man or a woman. We don't know that, so Sarvam is told not to show it, and `src/lib/post/gender.ts` cuts lines that still do. If the person's own words show it, the post can too. The idea comes from Abhinav's work in #77.
+
+In 16 real posts in Hindi, Hinglish and Marathi, none guessed. Gujarati and Punjabi were only checked with example lines.
+
 ## Privacy
 
 - Nothing a person says, types or uploads here is stored on our server. Their photo never leaves the device. The words stay in the browser tab, so that opening another app doesn't lose the post.
@@ -46,7 +52,7 @@ In testing, Sarvam turned "my grandmother can't read" into "my blind grandmother
 ## Edge cases
 
 - **Sarvam is down or busy:** the posts are made from the person's own words, with a "Try again" button.
-- **Credits:** each address has a limit per minute, and all visitors together have a limit per day. In testing, Sarvam also refused requests when we sent many at once. One visit uses about ten requests to the language model, so a crowd can reach that limit.
+- **Credits:** each address has a limit per minute, and all visitors together have a limit per day. In testing, Sarvam also refused requests when we sent many at once. One visit uses about ten requests to the language model, and Sarvam allows 60 a minute for the whole project. So all posts together use at most 40, and badges always have some left. After that, posts are made from the person's own words. The count is kept in memory and starts again when the server restarts.
 - **Mixed languages:** Tamil mixed with English came out garbled, so only Hinglish is offered.
 - LinkedIn does not promise to keep a filled-in caption, and some apps drop the caption of a shared picture. So the caption is always copied too.
 
