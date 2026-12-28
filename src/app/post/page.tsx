@@ -26,5 +26,7 @@ export async function generateMetadata(): Promise<Metadata> {
 export default async function PostStudioPage({ searchParams }: { searchParams: Promise<{ event?: string | string[]; badge?: string | string[] }> }) {
   const { event, badge } = await searchParams;
   const known = typeof event === "string" ? await loadPublicEvent(event).catch(() => null) : null;
-  return <StudioPage event={known} badgeId={typeof badge === "string" && isValidUuid(badge) ? badge : null} origin={await siteOrigin()} />;
+  const badgeId = typeof badge === "string" && isValidUuid(badge) ? badge : null;
+  // A new badge or event starts a new visit, even without a page load.
+  return <StudioPage key={badgeId ?? known?.id ?? "own"} event={known} badgeId={badgeId} origin={await siteOrigin()} />;
 }

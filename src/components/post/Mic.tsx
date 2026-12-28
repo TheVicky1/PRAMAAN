@@ -25,6 +25,9 @@ export function Mic({ language, small = false, label, busy = false, onTap, onRec
   const recording = useRef<Recording | null>(null);
   const leaving = useRef<AbortController | null>(null);
   useEffect(() => () => leaving.current?.abort(), []);
+  // The page can change while someone talks, such as a name they fix. The newest one gets the recording.
+  const recorded = useRef(onRecorded);
+  useEffect(() => { recorded.current = onRecorded; }, [onRecorded]);
 
   const start = async () => {
     const left = new AbortController();
@@ -39,7 +42,7 @@ export function Mic({ language, small = false, label, busy = false, onTap, onRec
       const audio = await recording.current.result;
       if (left.signal.aborted) return;
       setPhase("idle");
-      onRecorded(audio);
+      recorded.current(audio);
     } catch (error) {
       if (left.signal.aborted) return;
       setPhase("idle");

@@ -20,14 +20,16 @@ import { TalkStep } from "./TalkStep";
 const COLOUR = { talk: "bg-signal text-ink", question: "bg-rani text-ink", choose: "bg-night text-white", finish: "bg-paper text-ink" } as const;
 
 /** The whole visit: talk, one question, four posts, and then the one that goes out. */
-export function Studio({ event: known, badge, origin }: {
+export function Studio({ event: known, badge, badgeId = null, origin }: {
   /** An event on PRAMAAN, or null when the person tells us about another one. */
   event: PublicEvent | null;
   /** Only for an approved badge. It has no card id or details on purpose. */
   badge: BadgeHolder | null;
+  /** Only keeps the work of two badges apart in this tab. It is never drawn or sent. */
+  badgeId?: string | null;
   origin: string;
 }) {
-  const visit = `${known?.id ?? "own"}${badge ? ":badge" : ""}`;
+  const visit = `${known?.id ?? "own"}${badge ? `:badge:${badgeId ?? ""}` : ""}`;
   const [step, setStep] = useState<Saved["step"]>("talk");
   const [language, setLanguage] = useState<LanguageCode>(badge?.languageCode ?? "hi-IN");
   const [said, setSaid] = useState<string[]>([]);
@@ -44,11 +46,17 @@ export function Studio({ event: known, badge, origin }: {
   const [restored, setRestored] = useState(false);
   const leaving = useRef(new AbortController());
   const player = usePlayer();
+  /** Fetching the question's sound. */
+  const asking = useRef<AbortController | null>(null);
+  const quiet = () => {
+    asking.current?.abort();
+    player.stop();
+  };
 
   useEffect(() => {
     if (leaving.current.signal.aborted) leaving.current = new AbortController();
     const current = leaving;
-    return () => current.current.abort();
+    return () => { current.current.abort(); asking.current?.abort(); };
   }, []);
 
   useEffect(() => {
@@ -100,6 +108,14 @@ export function Studio({ event: known, badge, origin }: {
     }
   };
 
+  // A reload stops the posts that were being written, so those start again.
+  useEffect(() => {
+    if (!restored || (step !== "choose" && step !== "finish")) return;
+    const missing = ANGLES.filter((one) => !drafts[draftKey(voice, one)]);
+    if (missing.length > 0) writeAll(voice, said, event.name.trim(), missing);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once, after the saved visit is back
+  }, [restored]);
+
   const first = async (given: File | string) => {
     const { signal } = leaving.current;
     setBusy(true);
@@ -111,7 +127,11 @@ export function Studio({ event: known, badge, origin }: {
       if (!badge && heard.name) { setName(heard.name); setNameNative(heard.nameNative); }
       if (!known && heard.event) setEventName(heard.event);
       go("question");
-      if (heard.questionToken) getReadBack(heard.questionToken, signal).then(({ audioBase64 }) => { if (audioBase64 && !signal.aborted) player.play(audioBase64); }, () => undefined);
+      if (heard.questionToken) {
+        const sound = new AbortController();
+        asking.current = sound;
+        getReadBack(heard.questionToken, sound.signal).then(({ audioBase64 }) => { if (audioBase64 && !sound.signal.aborted) player.play(audioBase64); }, () => undefined);
+      }
     } catch (error) {
       if (signal.aborted) return;
       const found = toProblem(error);
@@ -125,7 +145,7 @@ export function Studio({ event: known, badge, origin }: {
 
   const second = async (given: File | string | null) => {
     const { signal } = leaving.current;
-    player.stop();
+    quiet();
     setBusy(true);
     setProblem(null);
     try {
@@ -157,7 +177,7 @@ export function Studio({ event: known, badge, origin }: {
   const restart = () => {
     leaving.current.abort();
     leaving.current = new AbortController();
-    player.stop();
+    quiet();
     forgetVisit(visit);
     setSaid([]); setQuestion(""); setDrafts({}); setVoice("english"); setPlatform("linkedin"); setBusy(false);
     if (!badge) { setName(""); setNameNative(""); }
@@ -181,8 +201,8 @@ export function Studio({ event: known, badge, origin }: {
         {step === "question" && (
           <QuestionStep
             said={said[0] ?? ""} question={question} language={language} busy={busy} problem={problem} speaking={player.playing}
-            name={badge ? null : name} eventName={known ? null : eventName} onSaid={(text) => setSaid([text])} onName={setName} onEventName={setEventName}
-            onProblem={setProblem} onTap={player.stop} onAnswer={(given) => void second(given)}
+            name={badge ? null : name} eventName={known ? null : eventName} onSaid={(text) => setSaid([text])} onName={(text) => { setName(text); setNameNative(""); }} onEventName={setEventName}
+            onProblem={setProblem} onTap={quiet} onAnswer={(given) => void second(given)}
           />
         )}
         {step === "choose" && (

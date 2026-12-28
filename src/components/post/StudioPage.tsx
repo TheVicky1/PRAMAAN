@@ -50,5 +50,5 @@ export function StudioPage({ event, badgeId, origin }: { event: PublicEvent | nu
     );
   }
   const { languageCode, fullNameEn, fullNameNative } = found;
-  return <Studio event={found.event} badge={{ languageCode, fullNameEn, fullNameNative, fields: {} }} origin={origin} />;
+  return <Studio event={found.event} badge={{ languageCode, fullNameEn, fullNameNative, fields: {} }} badgeId={badgeId} origin={origin} />;
 }
