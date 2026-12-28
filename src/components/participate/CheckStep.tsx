@@ -14,10 +14,12 @@ import { Bilingual, LINK, StepTitle, WIDE } from "./ui";
 
 const TITLES = { check: "checkBadge", speak: "sayWhatToChange", type: "typeCorrection" } as const;
 
-export function CheckStep({ event, draft, playing, onHear, onTap, onChange, onConfirm, onCorrection, onType, onLetter, onRestart }: {
+export function CheckStep({ event, draft, playing, loadingSound, soundFailed, onHear, onTap, onChange, onConfirm, onCorrection, onType, onLetter, onRestart }: {
   event: PublicEvent;
   draft: Draft;
   playing: boolean;
+  loadingSound: boolean;
+  soundFailed: boolean;
   onHear: () => void;
   onTap: () => void;
   /** Runs before the badge is changed. A failed send must not be repeated with the old details. */
@@ -70,11 +72,12 @@ export function CheckStep({ event, draft, playing, onHear, onTap, onChange, onCo
             {draft.readBackText && (
               <div className="border-l-[6px] border-signal pl-4">
                 <p lang={lang} className="font-native text-xl leading-relaxed wrap-anywhere">{draft.readBackText}</p>
-                {draft.readBackAudio && (
-                  <button type="button" onClick={onHear} aria-pressed={playing} className={`mt-3 ${SECONDARY}`}>
-                    {playing ? "Stop" : <><span lang={lang} className="font-native">{phrase("hearIt", language).native}</span> Hear it</>}
+                {(draft.readBackAudio || draft.readBackToken) && (
+                  <button type="button" onClick={onHear} disabled={loadingSound} aria-pressed={playing} className={`mt-3 ${SECONDARY}`}>
+                    {loadingSound ? "Getting the sound" : playing ? "Stop" : <><span lang={lang} className="font-native">{phrase("hearIt", language).native}</span> Hear it</>}
                   </button>
                 )}
+                {soundFailed && <p role="status" className="mt-2 text-lg text-ink-soft">The sound did not load. Your badge is fine. Tap Hear it to try again.</p>}
               </div>
             )}
 

@@ -64,6 +64,7 @@ export interface DocIntakeInput {
   eventId: string;
   languageCode: LanguageCode;
   spokenDraft: SpokenDraft | null;
+  audioLater?: boolean;
 }
 
 export interface DocIntakeDeps {
@@ -73,7 +74,7 @@ export interface DocIntakeDeps {
   verifyMatchWithPrism: typeof verifyMatchWithPrism;
   transliterateName: typeof transliterateName;
   dbQuery: typeof dbQuery;
-  readBack: (draft: CardDraft) => ReturnType<typeof buildReadBack>;
+  readBack: (draft: CardDraft, audioLater?: boolean) => ReturnType<typeof buildReadBack>;
 }
 
 const defaultDeps: DocIntakeDeps = {
@@ -83,7 +84,7 @@ const defaultDeps: DocIntakeDeps = {
   verifyMatchWithPrism: (p) => verifyMatchWithPrism(p),
   transliterateName: (p) => transliterateName(p),
   dbQuery: (text, params) => dbQuery(text, params),
-  readBack: (draft) => buildReadBack(draft, null, defaultVoiceDeps),
+  readBack: (draft, audioLater) => buildReadBack(draft, null, defaultVoiceDeps, audioLater),
 };
 
 export class DocIntakeError extends Error {
@@ -345,7 +346,7 @@ export async function runDocIntake(
     }
 
     const draft = { languageCode: input.languageCode, fullNameEn, fullNameNative, fields: merged.fields };
-    const readBack = await deps.readBack(draft);
+    const readBack = await deps.readBack(draft, input.audioLater);
     return {
       draftToken: signDraft(
         newDraft({ eventId: input.eventId, source: "document", draft, prismConfidence, flagReasons })
@@ -353,6 +354,7 @@ export async function runDocIntake(
       cardDraft: draft,
       readBackText: readBack.text,
       readBackAudioBase64: readBack.audioBase64,
+      ...(readBack.token && { readBackToken: readBack.token }),
       status: decideStatus(flagReasons),
       extractedFields: first.fields,
       fullNameEn,

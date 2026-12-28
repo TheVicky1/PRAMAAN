@@ -101,6 +101,8 @@ npm run build
 npm run verify:prod
 ```
 
+To test Sarvam's models on hard names and ID card text, run `npm run break:test`. The results are in [Where Sarvam's models break](docs/Mahak/break-test/README.md).
+
 > See [DEPLOYMENT.md](docs/archive/DEPLOYMENT.md) for Render Web Service & PostgreSQL configuration and [RULESET_ISSUE.md](docs/archive/RULESET_ISSUE.md) for branch/PR rules.
 
 ---

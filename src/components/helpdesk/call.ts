@@ -25,6 +25,47 @@ export async function askForMic(): Promise<boolean> {
   }
 }
 
+interface Speaker {
+  output(audio: Uint8Array, sampleRate?: number): Promise<void>;
+  interrupt(): void;
+}
+
+/** The longest goodbye we wait for. */
+const MAX_GOODBYE_MS = 8_000;
+/** Sound reaches the speaker in small pieces. This much quiet means it is over. */
+const QUIET_MS = 300;
+
+/**
+ * The agent hangs up as soon as it has sent its goodbye, not when the person
+ * has heard it. This follows what the speaker is playing, so the page can wait.
+ */
+export function followSpeaker(speaker: Speaker): { finished: () => Promise<void>; skip: () => void } {
+  const { output, interrupt } = speaker;
+  let playsUntil = 0;
+  let skipped = false;
+
+  speaker.output = (audio, sampleRate = 16000) => {
+    // 16-bit sound: two bytes for each sample.
+    playsUntil = Math.max(playsUntil, Date.now()) + (audio.byteLength / 2 / sampleRate) * 1000;
+    return output.call(speaker, audio, sampleRate);
+  };
+  speaker.interrupt = () => {
+    playsUntil = 0;
+    interrupt.call(speaker);
+  };
+  return {
+    skip: () => {
+      skipped = true;
+    },
+    finished: async () => {
+      const giveUpAt = Date.now() + MAX_GOODBYE_MS;
+      while (!skipped && Date.now() < Math.min(playsUntil + QUIET_MS, giveUpAt)) {
+        await new Promise((resolve) => setTimeout(resolve, 50));
+      }
+    },
+  };
+}
+
 /** Starts a call and returns a function that ends it. Throws if it cannot connect. */
 export async function startCall(
   status: StatusReply,
@@ -44,6 +85,9 @@ export async function startCall(
     failed = reject;
   });
   connection.catch(() => undefined);
+
+  const speaker = new BrowserAudioInterface(16000);
+  const speech = followSpeaker(speaker);
 
   let ended = false;
   const agent = new ConversationAgent({
@@ -68,7 +112,7 @@ export async function startCall(
         pickup_answer: status.pickupAnswer,
       },
     },
-    audioInterface: new BrowserAudioInterface(16000),
+    audioInterface: speaker,
     stateCallback: (state) => {
       if (state === "error") failed(new Error("connection_error"));
       if (ended || (state !== "connected" && state !== "listening" && state !== "speaking")) return;
@@ -82,6 +126,7 @@ export async function startCall(
   async function stop(): Promise<void> {
     if (ended) return;
     ended = true;
+    speech.skip();
     clearTimeout(callTimer);
     clearTimeout(connectTimer);
     failed(new Error("ended"));
@@ -91,7 +136,8 @@ export async function startCall(
 
   try {
     await agent.start();
-    void agent.waitForDisconnect().then(stop, stop);
+    // The agent hung up. Let the person hear the end of its goodbye.
+    void agent.waitForDisconnect().then(speech.finished).then(stop, stop);
     await connection;
     clearTimeout(connectTimer);
   } catch (error) {

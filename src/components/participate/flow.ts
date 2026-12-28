@@ -12,6 +12,8 @@ export interface Draft {
   source: "voice" | "document";
   readBackText: string;
   readBackAudio: string | null;
+  /** Gets the sound when it did not come with the badge. */
+  readBackToken: string | null;
   /** What was typed on this phone. The server applies it on confirm. */
   edits: Edits;
   /** Sarvam's captions, for the sharing kit. A letter has none. */
@@ -24,6 +26,7 @@ export const fromVoice = (reply: VoiceIntakeResponse): Draft => ({
   source: "voice",
   readBackText: reply.readBackText,
   readBackAudio: reply.readBackAudioBase64,
+  readBackToken: reply.readBackToken ?? null,
   edits: {},
   captions: reply.socialCaptionEn && reply.socialCaptionNative ? { english: reply.socialCaptionEn, native: reply.socialCaptionNative } : null,
 });
@@ -34,6 +37,7 @@ export const fromDocument = (reply: DocIntakeResponse): Draft => ({
   source: "document",
   readBackText: reply.readBackText,
   readBackAudio: reply.readBackAudioBase64,
+  readBackToken: reply.readBackToken ?? null,
   edits: {},
   captions: null,
 });
@@ -45,11 +49,12 @@ export const afterCorrection = (draft: Draft, reply: VoiceCorrectResponse): Draf
   card: reply.updatedDraft,
   readBackText: reply.readBackText,
   readBackAudio: reply.readBackAudioBase64,
+  readBackToken: reply.readBackToken ?? null,
   edits: {},
 });
 
 /** The read-back goes, because it still says the old details. */
-export const afterTyping = (draft: Draft, edits: Edits): Draft => ({ ...draft, edits, readBackText: "", readBackAudio: null });
+export const afterTyping = (draft: Draft, edits: Edits): Draft => ({ ...draft, edits, readBackText: "", readBackAudio: null, readBackToken: null });
 
 /** The badge as it will be sent. */
 export const shownCard = ({ card, edits }: Pick<Draft, "card" | "edits">): CardDraft => ({
