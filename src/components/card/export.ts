@@ -30,14 +30,14 @@ export interface Picture {
   logoMissing: boolean;
 }
 
-/** Draws part of the page as a picture, in the fonts it has on screen. */
-export async function takePicture(node: HTMLElement): Promise<Picture> {
+/** Draws part of the page as a picture `width` pixels wide, in the fonts it has on screen. */
+export async function takePicture(node: HTMLElement, width = PICTURE_WIDTH): Promise<Picture> {
   await fontsFor(node);
   const images = Array.from(node.querySelectorAll("img"));
   const refused = new Set<Node>();
   await Promise.all(images.map(async (image) => { if (!(await mayCopy(image))) refused.add(image); }));
   const canvas = await domToCanvas(node, {
-    scale: PICTURE_WIDTH / node.offsetWidth,
+    scale: width / node.offsetWidth,
     backgroundColor: "#ffffff",
     filter: (part) => !refused.has(part),
   });
