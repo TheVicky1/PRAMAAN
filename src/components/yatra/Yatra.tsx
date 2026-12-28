@@ -2,14 +2,13 @@
 
 import Link from "next/link";
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import { sameName } from "@/lib/agnipariksha/match";
 import { MAX_NAME_LENGTH, cleanName } from "@/lib/yatra/names";
+import { SAVED_NAMES, clipUrl, loadSaved, savedPath, type SavedJourney } from "@/lib/yatra/saved";
 import { HOME, STOPS, type StopResult } from "@/lib/yatra/stops";
 import { Homecoming } from "./Homecoming";
 import { RouteMap } from "./RouteMap";
 import { StationBoard } from "./StationBoard";
 
-const SAMPLES = ["Jyotsna Deshmukh", "Sumitra Chattopadhyay", "Anagha Nambiar"];
 /** A silent clip. Phones only allow sound that starts from a tap. */
 const SILENCE = "data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAIA+AAACABAAZGF0YQAAAAA=";
 const LONGEST_CLIP_MS = 7000;
@@ -19,6 +18,10 @@ const STOP_TIMEOUT_MS = 40_000;
 /** The shared limit resets every minute, so a longer wait is another limit. */
 const LONGEST_QUEUE_S = 60;
 const MAX_QUEUES = 5;
+
+/** Time to see the train leave, since a saved stop is ready at once. */
+const SAVED_GAP_MS = 700;
+const RECORDED = new Intl.DateTimeFormat("en-IN", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
 
 class StopError extends Error {}
 
@@ -68,6 +71,8 @@ export function Yatra() {
   const [results, setResults] = useState<StopResult[]>([]);
   const [travelling, setTravelling] = useState(false);
   const [queued, setQueued] = useState(false);
+  /** Set when this journey is a recording and not a live one. */
+  const [saved, setSaved] = useState<SavedJourney | null>(null);
   const [error, setError] = useState<string | null>(null);
   const audio = useRef<HTMLAudioElement | null>(null);
   /** Goes up when a journey is replaced, so an old one stops by itself. */
@@ -98,7 +103,7 @@ export function Yatra() {
     const player = audio.current;
     if (!player) return Promise.resolve();
     player.pause();
-    player.src = `data:audio/wav;base64,${audioBase64}`;
+    player.src = clipUrl(audioBase64);
     return new Promise((resolve) => {
       const timer = setTimeout(finish, LONGEST_CLIP_MS);
       function finish() {
@@ -119,9 +124,19 @@ export function Yatra() {
     setError(null);
     try {
       const visited = [...done];
+      const path = savedPath(from);
+      const recording = path
+        ? await loadSaved(path).catch(() => {
+            throw new StopError("This saved journey did not load. Check your internet and continue.");
+          })
+        : null;
+      if (!current()) return;
+      setSaved(recording);
       const load = () => {
-        const next = STOPS[visited.length];
+        const index = visited.length;
+        const next = STOPS[index];
         if (!next) return null;
+        if (recording) return wait(SAVED_GAP_MS).then(() => recording.stops[index]);
         const onQueue = (waiting: boolean) => {
           if (current()) setQueued(waiting);
         };
@@ -159,6 +174,7 @@ export function Yatra() {
     audio.current.play().catch(() => {});
     setStart(name);
     setResults([]);
+    setSaved(null);
     void travel(name, []);
   }
 
@@ -216,9 +232,9 @@ export function Yatra() {
                 We send your name to Sarvam to write and speak it. We do not save it to our database. Turn your sound on.
               </p>
             </form>
-            <p className="mt-6 font-semibold">Or send a made-up name:</p>
+            <p className="mt-6 font-semibold">Or watch a saved journey of a made-up name:</p>
             <div className="mt-2 flex flex-wrap gap-2">
-              {SAMPLES.map((name) => (
+              {SAVED_NAMES.map((name) => (
                 <button key={name} type="button" onClick={() => depart(name)} className="min-h-11 rounded-full border-2 border-ink px-4 hover:bg-cream focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-cobalt">
                   {name}
                 </button>
@@ -238,6 +254,11 @@ export function Yatra() {
           <div className="min-w-0">
             <p className="text-lg text-ink-soft">Left {HOME.city} as</p>
             <p className="text-3xl font-bold break-words">{start}</p>
+            {saved && (
+              <p className="mt-2 text-ink-soft">
+                A saved journey of a made-up name, recorded on {RECORDED.format(new Date(saved.recordedOn))} with Sarvam&apos;s latest TTS model.
+              </p>
+            )}
             <ol className="mt-6 space-y-8 border-l-4 border-dashed border-ink/30 pl-5" aria-live="polite">
               {results.map((result, index) => (
                 <li key={STOPS[index].id} ref={index === results.length - 1 ? latest : undefined}>
@@ -247,7 +268,7 @@ export function Yatra() {
             </ol>
             {home && (
               <div ref={arrival} className="scroll-mt-6 pt-10">
-                <Homecoming start={start} results={results} hasOwner={!SAMPLES.some((sample) => sameName(sample, start))} />
+                <Homecoming start={start} results={results} hasOwner={savedPath(start) === null} />
               </div>
             )}
             {travelling && results.length < STOPS.length && (

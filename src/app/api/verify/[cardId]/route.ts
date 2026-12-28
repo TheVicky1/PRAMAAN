@@ -61,7 +61,7 @@ export async function GET(
     fullNameEn: row.full_name_en,
     fullNameNative: row.full_name_native,
     fields: row.fields ?? {},
-    audioUrl: row.voice_clip_url,
+    audioUrl: row.status === "valid" ? (row.voice_clip_url ?? `/api/verify/${row.card_id}/audio`) : null,
   };
 
   return NextResponse.json(payload);

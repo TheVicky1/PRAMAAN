@@ -17,7 +17,7 @@ import {
   type VoiceCorrectResponse,
   type VoiceIntakeResponse,
 } from "@/types/pramaan";
-import { afterVoiceCorrection, newDraft, signDraft, type DraftPayload } from "./draft-token";
+import { afterVoiceCorrection, newDraft, signDraft, signReadBack, type DraftPayload } from "./draft-token";
 
 export type CardDraft = VoiceIntakeResponse["cardDraft"];
 
@@ -146,6 +146,32 @@ export interface ReadBackParts {
   english?: string;
 }
 
+const RELATIONS: Record<string, string> = { d: "daughter of", s: "son of", w: "wife of" };
+
+/**
+ * Writes out the short forms that Indian letters and ID cards use. Translate
+ * reads "W/o Dheeraj" as "without Dheeraj", and can turn "D/o" into "son of".
+ * See docs/Mahak/break-test. "w/o" in small letters often does mean without,
+ * so it is left alone.
+ */
+export function writeOutRelations(text: string): string {
+  return text.replace(
+    /(?<![\p{L}\p{N}/])([DdSsW])\s?\/\s?[Oo][.:]*\s*(?=(\p{L}))/gu,
+    (match, letter: string, next: string) =>
+      letter === "W" && /\p{Ll}/u.test(next) ? match : `${RELATIONS[letter.toLowerCase()]} `
+  );
+}
+
+/**
+ * "O-" in a blood group field becomes "O negative". Both voices leave the
+ * minus out, so "O-" was heard as "O". See docs/Mahak/break-test. Other fields
+ * are left alone, because "B-" can also be a grade.
+ */
+export function writeOutBloodGroup(key: string, value: string): string {
+  if (!/blood/i.test(key)) return value;
+  return value.replace(/^\s*(A[12]?B?|B|O)\s*(?:RhD?)?\s*\(?\s*[-\u2010-\u2015\u2212]\s*(?:ve\.?)?\s*\)?\s*$/i, (_, group: string) => `${group.toUpperCase()} negative`);
+}
+
 /**
  * English read-back. The name is never part of this text. The tail is a list
  * of short sentences (one per field, then the closing line) so that each one
@@ -153,7 +179,7 @@ export interface ReadBackParts {
  */
 export function readBackTemplateEn(fields: Record<string, string>): { lead: string; tail: string[] } {
   const details = Object.entries(fields).map(([key, value]) =>
-    cutGraphemes(`${key}: ${value}.`, TRANSLATE_PIECE_MAX_CHARS)
+    cutGraphemes(writeOutRelations(`${key}: ${writeOutBloodGroup(key, value)}.`), TRANSLATE_PIECE_MAX_CHARS)
   );
   return {
     lead: "Please listen and check your card. Name:",
@@ -217,6 +243,15 @@ export function nameLookupKeys(fullNameEn: string, fullNameNative: string): stri
 }
 
 /**
+ * "ASHA RANI" becomes "Asha Rani", for audio only. The voices spell out or
+ * change some names in capitals. Words that look like initials stay as they
+ * are: two letters, no vowel, or three letters that end like "AKS".
+ */
+export function easeCapitals(name: string): string {
+  return name.replace(/(?<!\p{L})(?=\p{Lu}*[AEIOUY])(?!\p{Lu}[^AEIOUY][^AEIOUYH](?!\p{L}))\p{Lu}{3,}(?!\p{L})/gu, (word) => word[0] + word.slice(1).toLowerCase());
+}
+
+/**
  * The name as it should be sent to TTS. A fix for the whole name wins. A fix
  * for one word (a surname, say) replaces only that word. Used for audio only.
  */
@@ -244,7 +279,7 @@ export function spokenName(
       (word, i) =>
         byName.get(word.toLowerCase()) ??
         (aligned ? byName.get(enWords[i].toLowerCase()) : undefined) ??
-        word
+        easeCapitals(word)
     )
     .join(" ");
 }
@@ -518,7 +553,10 @@ async function speak(text: string, languageCode: LanguageCode, deps: VoiceDeps):
   }
 }
 
-async function lookupFixes(draft: CardDraft, deps: VoiceDeps): Promise<PronunciationFixRow[]> {
+export async function lookupFixes(
+  draft: Omit<CardDraft, "fields">,
+  deps: Pick<VoiceDeps, "dbQuery">
+): Promise<PronunciationFixRow[]> {
   const keys = nameLookupKeys(draft.fullNameEn, draft.fullNameNative);
   if (keys.length === 0) return [];
   try {
@@ -534,18 +572,40 @@ async function lookupFixes(draft: CardDraft, deps: VoiceDeps): Promise<Pronuncia
   }
 }
 
+export interface ReadBack {
+  text: string;
+  audioBase64: string | null;
+  /** Set instead of the audio when the caller fetches the audio later. */
+  token?: string;
+}
+
+/** Makes the audio now, or a signed note that /api/read-back turns into audio. */
+async function voiceNowOrLater(
+  spoken: string,
+  languageCode: LanguageCode,
+  deps: VoiceDeps,
+  audioLater: boolean
+): Promise<Omit<ReadBack, "text">> {
+  if (!audioLater) return { audioBase64: await speak(spoken, languageCode, deps) };
+  return {
+    audioBase64: null,
+    token: signReadBack({ text: cutGraphemes(spoken, READ_BACK_MAX_CHARS), languageCode }),
+  };
+}
+
 const ENGLISH_NAME_LEAD = "In English letters it is written:";
 
 /** Read-back text for the screen and audio for the speaker. */
 export async function buildReadBack(
   draft: CardDraft,
   extra: string | null,
-  deps: VoiceDeps
-): Promise<{ text: string; audioBase64: string | null }> {
+  deps: VoiceDeps,
+  audioLater = false
+): Promise<ReadBack> {
   const lang = draft.languageCode;
   if (!draft.fullNameEn) {
     const text = extra ?? (await fixedToNative("Please tell me your name.", lang, deps));
-    return { text, audioBase64: await speak(text, lang, deps) };
+    return { text, ...(await voiceNowOrLater(text, lang, deps, audioLater)) };
   }
   const template = readBackTemplateEn(draft.fields);
   // The English spelling is said too, so a wrong `fullNameEn` cannot pass unnoticed.
@@ -563,13 +623,14 @@ export async function buildReadBack(
   };
   const shownName = draft.fullNameNative || draft.fullNameEn;
   const text = composeReadBack(parts, shownName, extra);
-  // The respelling goes to TTS only. The card and the shown text keep the real name.
-  const ttsText = composeReadBack(parts, spokenName(draft.fullNameEn, draft.fullNameNative, fixes), extra);
-  return { text, audioBase64: await speak(ttsText, lang, deps) };
+  // These changes go to TTS only. The card and the shown text keep the real name.
+  const spokenParts = { ...parts, english: parts.english && `${englishLead} ${easeCapitals(draft.fullNameEn)}.` };
+  const ttsText = composeReadBack(spokenParts, spokenName(draft.fullNameEn, draft.fullNameNative, fixes), extra);
+  return { text, ...(await voiceNowOrLater(ttsText, lang, deps, audioLater)) };
 }
 
 async function buildCaptions(
-  draft: CardDraft,
+  draft: Pick<CardDraft, "languageCode" | "fields">,
   event: EventInfo,
   deps: VoiceDeps
 ): Promise<{ en: string; native: string }> {
@@ -596,7 +657,7 @@ async function buildCaptions(
 }
 
 export async function runVoiceIntake(
-  input: { audio: AudioInput; eventId: string; languageCode: LanguageCode },
+  input: { audio: AudioInput; eventId: string; languageCode: LanguageCode; audioLater?: boolean },
   deps: VoiceDeps = defaultVoiceDeps
 ): Promise<VoiceIntakeResponse> {
   const { languageCode } = input;
@@ -611,6 +672,8 @@ export async function runVoiceIntake(
   const normalised = normaliseStructured(structured, event.requiredFields);
   const { fields } = normalised;
   let { fullNameEn, missingFields } = normalised;
+  // Needs the fields only, so it does not wait for the name. It never rejects.
+  const captionsReady = buildCaptions({ languageCode, fields }, event, deps);
   if (fullNameEn && !hasLatinLetter(fullNameEn)) {
     // The model put native script in the English slot.
     fullNameEn = await toLatinName(fullNameEn, languageCode, deps);
@@ -632,8 +695,8 @@ export async function runVoiceIntake(
   }
 
   const [readBack, captions] = await Promise.all([
-    buildReadBack(draft, followUpQuestion, deps),
-    buildCaptions(draft, event, deps),
+    buildReadBack(draft, followUpQuestion, deps, input.audioLater),
+    captionsReady,
   ]);
 
   return assembleIntakeResponse({
@@ -643,13 +706,14 @@ export async function runVoiceIntake(
     followUpQuestion,
     readBackText: readBack.text,
     readBackAudioBase64: readBack.audioBase64,
+    ...(readBack.token && { readBackToken: readBack.token }),
     socialCaptionEn: captions.en,
     socialCaptionNative: captions.native,
   });
 }
 
 export async function runVoiceCorrect(
-  input: { audio: AudioInput; eventId: string; languageCode: LanguageCode; draft: CardDraft; signed?: DraftPayload | null },
+  input: { audio: AudioInput; eventId: string; languageCode: LanguageCode; draft: CardDraft; signed?: DraftPayload | null; audioLater?: boolean },
   deps: VoiceDeps = defaultVoiceDeps
 ): Promise<VoiceCorrectResponse> {
   const { languageCode } = input;
@@ -695,12 +759,14 @@ export async function runVoiceCorrect(
       languageCode,
       deps
     );
+    const { audioBase64, token } = await voiceNowOrLater(text, languageCode, deps, input.audioLater ?? false);
     return assembleCorrectResponse({
       draft,
       signed: input.signed ?? null,
       transcript,
       readBackText: text,
-      readBackAudioBase64: await speak(text, languageCode, deps),
+      readBackAudioBase64: audioBase64,
+      ...(token && { readBackToken: token }),
     });
   }
 
@@ -716,13 +782,14 @@ export async function runVoiceCorrect(
         : await transliterate(updated.fullNameEn, languageCode, deps);
   }
   // When the English name did not change, the native name is left as it is.
-  const readBack = await buildReadBack(updated, null, deps);
+  const readBack = await buildReadBack(updated, null, deps, input.audioLater);
   return assembleCorrectResponse({
     draft: updated,
     signed: input.signed ?? null,
     transcript,
     readBackText: readBack.text,
     readBackAudioBase64: readBack.audioBase64,
+    ...(readBack.token && { readBackToken: readBack.token }),
   });
 }
 

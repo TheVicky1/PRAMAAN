@@ -3,6 +3,7 @@ import type {
   ConfirmCardResponse,
   DocIntakeResponse,
   LanguageCode,
+  ReadBackResponse,
   PublicVerifyResponse,
   VoiceCorrectResponse,
   VoiceIntakeResponse,
@@ -78,17 +79,27 @@ interface Where {
   languageCode: LanguageCode;
 }
 
+/** The badge comes back first and its sound is fetched after, so nobody waits for the sound to see the badge. */
+const LATER = { audioLater: "1" };
+
+export const getReadBack = (token: string, signal: AbortSignal) =>
+  call<ReadBackResponse>(
+    "/api/read-back",
+    { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ token }) },
+    signal
+  );
+
 export const sendVoice = (where: Where, audio: File, signal: AbortSignal) =>
-  call<VoiceIntakeResponse>("/api/voice-intake", form({ ...where, audio }), signal);
+  call<VoiceIntakeResponse>("/api/voice-intake", form({ ...where, audio, ...LATER }), signal);
 
 export const sendCorrection = (where: Where, audio: File, draftToken: string, edits: ConfirmCardRequest["edits"], signal: AbortSignal) =>
-  call<VoiceCorrectResponse>("/api/voice-correct", form({ ...where, audio, draftToken, edits: JSON.stringify(edits ?? {}) }), signal);
+  call<VoiceCorrectResponse>("/api/voice-correct", form({ ...where, audio, draftToken, edits: JSON.stringify(edits ?? {}), ...LATER }), signal);
 
 /** `spoken` is what the person already said, so the two can be compared. */
 export const sendDocument = (where: Where, document: File, spoken: VoiceIntakeResponse["cardDraft"] | null, signal: AbortSignal) =>
   call<DocIntakeResponse>(
     "/api/doc-intake",
-    form({ ...where, document, ...(spoken && { spokenDraft: JSON.stringify(spoken) }) }),
+    form({ ...where, document, ...LATER, ...(spoken && { spokenDraft: JSON.stringify(spoken) }) }),
     signal
   );
 

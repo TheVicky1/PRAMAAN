@@ -488,8 +488,12 @@ describe("POST /api/voice-intake", () => {
   });
 
   it("does not cache a failed translation of a fixed sentence", async () => {
-    s.translateText.mockRejectedValueOnce(new SarvamApiError("down", 503, "/translate"));
+    s.translateText.mockImplementation(async ({ input }) => {
+      if (input.startsWith("Please listen")) throw new SarvamApiError("down", 503, "/translate");
+      return `HI<${input}>`;
+    });
     const failed = (await (await voiceIntake(post("voice-intake", intakeParts()))).json()) as VoiceIntakeResponse;
+    s.translateText.mockImplementation(async ({ input }) => `HI<${input}>`);
     expect(failed.readBackText.startsWith("Please listen and check your card. Name:")).toBe(true);
     const next = (await (await voiceIntake(post("voice-intake", intakeParts()))).json()) as VoiceIntakeResponse;
     expect(next.readBackText.startsWith("HI<Please listen and check your card. Name:>")).toBe(true);

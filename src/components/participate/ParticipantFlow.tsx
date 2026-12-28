@@ -1,13 +1,13 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { PublicEvent } from "@/lib/events/public-event";
 import type { LanguageCode } from "@/types/pramaan";
 import { CheckStep } from "./CheckStep";
 import { afterCorrection, afterTyping, detailFields, fromDocument, fromVoice, savedBadge, shownCard, type Draft } from "./flow";
 import { LanguageStep } from "./LanguageStep";
 import { prepareLetter } from "./letter";
-import { confirmCard, sendCorrection, sendDocument, sendVoice } from "./participate-api";
+import { confirmCard, getReadBack, sendCorrection, sendDocument, sendVoice } from "./participate-api";
 import { SentStep } from "./SentStep";
 import { SpeakStep } from "./SpeakStep";
 import { LINK, Notice, StepTitle } from "./ui";
@@ -28,12 +28,46 @@ export function ParticipantFlow({ event }: { event: PublicEvent }) {
     if (cardId) setSent({ cardId, sentEarlier: false });
   }, [event.id]);
 
+  const sound = useRef<AbortController | null>(null);
+  const [loadingSound, setLoadingSound] = useState(false);
+  const [soundFailed, setSoundFailed] = useState(false);
+  useEffect(() => () => sound.current?.abort(), []);
+
+  /** Also stops a sound that is still on its way, so it can't start over a recording. */
+  const hush = () => {
+    sound.current?.abort();
+    setLoadingSound(false);
+    setSoundFailed(false);
+    player.stop();
+  };
+  const hear = (current: Draft) => {
+    if (current.readBackAudio) return player.play(current.readBackAudio);
+    const token = current.readBackToken;
+    if (!token) return;
+    hush();
+    const request = new AbortController();
+    sound.current = request;
+    setLoadingSound(true);
+    getReadBack(token, request.signal).then(
+      ({ audioBase64 }) => {
+        if (request.signal.aborted) return;
+        setLoadingSound(false);
+        setDraft((now) => (now?.readBackToken === token ? { ...now, readBackAudio: audioBase64 } : now));
+        player.play(audioBase64);
+      },
+      () => {
+        if (request.signal.aborted) return;
+        setLoadingSound(false);
+        setSoundFailed(true);
+      }
+    );
+  };
   const show = (next: Draft) => {
     setDraft(next);
-    if (next.readBackAudio) player.play(next.readBackAudio);
+    hear(next);
   };
   const restart = () => {
-    player.stop();
+    hush();
     reset();
     setDraft(null);
   };
@@ -53,13 +87,15 @@ export function ParticipantFlow({ event }: { event: PublicEvent }) {
   }
 
   const where = { eventId: event.id, languageCode: language };
-  const sendLetter = (file: File) =>
+  const sendLetter = (file: File) => {
+    hush();
     run(
       async (signal) => sendDocument(where, await prepareLetter(file), draft && shownCard(draft), signal),
       (reply) => show(fromDocument(reply))
     );
+  };
   const confirm = (current: Draft) => {
-    player.stop();
+    hush();
     run(
       (signal) => confirmCard({ eventId: event.id, draftToken: current.token, edits: current.edits }, signal),
       ({ cardId, sentEarlier }) => {
@@ -99,12 +135,19 @@ export function ParticipantFlow({ event }: { event: PublicEvent }) {
           event={event}
           draft={draft}
           playing={player.playing}
-          onHear={() => (player.playing || !draft.readBackAudio ? player.stop() : player.play(draft.readBackAudio))}
+          loadingSound={loadingSound}
+          soundFailed={soundFailed}
+          onHear={() => {
+            if (player.playing) return player.stop();
+            // The sound may come after the tap is over, and phones only allow it if the tap started one.
+            if (!draft.readBackAudio) player.unlock();
+            hear(draft);
+          }}
           onTap={player.unlock}
-          onChange={reset}
+          onChange={() => { hush(); reset(); }}
           onConfirm={() => confirm(draft)}
           onCorrection={(audio) => run((signal) => sendCorrection(where, audio, draft.token, draft.edits, signal), (reply) => show(afterCorrection(draft, reply)))}
-          onType={(edits) => { player.stop(); setDraft(afterTyping(draft, edits)); }}
+          onType={(edits) => { hush(); setDraft(afterTyping(draft, edits)); }}
           onLetter={sendLetter}
           onRestart={restart}
         />

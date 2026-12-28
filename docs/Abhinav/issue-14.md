@@ -4,7 +4,7 @@
 - PR: #44
 - Assignee: Abhinav Singh (`@OfficialAbhinavSingh`)
 - Status: built on `feat/dictate-roster-voice-clone`. Run live on 26 Dec 2026 against the real Sarvam API and a local PostgreSQL (see section 4). The changes from the second review (27 Dec) are covered by mocked tests only; the live run was not repeated.
-- Not finished here: playing the cloned voice on the verify page. It needs the verify audio route proposed on #12, so that part of #14 stays open.
+- Not finished here: playing the cloned voice on the verify page. The audio route exists (#61) but uses Bulbul until `/api/voice-clone` checks who is calling, so that part of #14 stays open.
 - Depends on: PR [#41](https://github.com/TheVicky1/PRAMAAN/pull/41) (`fix/sarvam-wrappers`). This branch is rebased on it and needs its `sarvamFetchJson` change for empty response bodies. Merge #41 first.
 
 ## 1. What Was Solved
@@ -210,7 +210,7 @@ Known limitations:
 - The limiter keys on the proxy-added address. The right `PRAMAAN_PROXY_HOPS` for Render is not yet checked on the deployed service, and too small a value only makes people share an allowance. People on one venue network share an address anyway, so 10 samples per 10 minutes is a shared budget there. The limiter is in memory, so it is also per server instance.
 - `languageCode: "auto"` for Dictate was not run live.
 - The roster route has no overall time cap. Dictate can take up to 30 s per try and the model up to 20 s per try, each with one retry, and the model may be asked twice, so the worst case is about 2 minutes.
-- Cloned-voice playback on the verify page is not wired here. It needs the verify audio route proposed on #12, so that part of #14 stays open.
+- Cloned-voice playback on the verify page is not wired here. The audio route exists (#61) but uses Bulbul until `/api/voice-clone` checks who is calling, so that part of #14 stays open.
 - The stop list for the neighbour check is English with a few Hindi words. In other languages a connecting word next to a name can add a "check the name is complete" reason. Native-script rows are flagged anyway.
 - Browser recordings are usually WebM, which the voices API does not list. The UI has to record or convert to WAV.
 - Values in `fields` are written by the model and are not checked against the transcript. In the live run the same Hindi clip gave the college once in Devanagari and once translated to English. Only names are protected. The organiser has to read the fields.
@@ -220,7 +220,7 @@ Known limitations:
 Follow-ups outside this issue:
 
 - Delete the voice when a card is revoked (`deleteVoice(card.cloned_voice_id)` in the card PATCH route, owned by a teammate).
-- The verify-page audio route that picks the cloned voice or Bulbul, proposed on #12. `speakWithClonedVoice` is ready for it.
+- The verify-page audio route is built: `GET /api/verify/[cardId]/audio`, see `issue-12.md`. It speaks with Bulbul. Add the cloned voice there once `/api/voice-clone` needs proof from the holder.
 - A Latin spelling for native-script names in the roster draft, offered as a suggestion the organiser confirms.
 
 ## 4. Verification & Proof

@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { readReadBack } from "@/lib/intake/draft-token";
 import * as poolModule from "@/lib/db/pool";
 import { resetRateLimits } from "@/lib/intake/guards";
 import {
@@ -70,6 +71,7 @@ interface FormOptions {
   eventId?: string;
   languageCode?: string;
   spokenDraft?: unknown;
+  audioLater?: boolean;
   headers?: Record<string, string>;
 }
 
@@ -85,6 +87,7 @@ function buildRequest(options: FormOptions = {}): Request {
   if (options.spokenDraft !== undefined) {
     form.append("spokenDraft", JSON.stringify(options.spokenDraft));
   }
+  if (options.audioLater) form.append("audioLater", "1");
   return new Request("http://localhost:3000/api/doc-intake", {
     method: "POST",
     body: form,
@@ -867,5 +870,15 @@ describe("document retention", () => {
     };
     expect(await saveCard(card, db)).toEqual({ cardId: CARD_ID, status: "flagged", sentEarlier: false });
     expect(await saveCard({ ...card, flagReasons: [] }, db)).toEqual({ cardId: CARD_ID, status: "pending", sentEarlier: false });
+  });
+});
+
+describe("POST /api/doc-intake with the sound later", () => {
+  it("sends a signed read-back in place of the audio", async () => {
+    mockDb();
+    const body = await (await POST(buildRequest({ audioLater: true }))).json();
+    expect(sarvam.synthesizeSpeech).not.toHaveBeenCalled();
+    expect(body.readBackAudioBase64).toBeNull();
+    expect(readReadBack(body.readBackToken)).toMatchObject({ languageCode: "ta-IN", text: body.readBackText });
   });
 });

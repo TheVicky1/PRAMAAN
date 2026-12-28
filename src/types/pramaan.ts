@@ -133,6 +133,8 @@ export interface VoiceIntakeResponse {
   followUpQuestion: string | null;
   readBackText: string;
   readBackAudioBase64: string | null;
+  /** Sent instead of the audio when the form had `audioLater=1`. Post it to `/api/read-back`. */
+  readBackToken?: string;
   socialCaptionEn: string;
   socialCaptionNative: string;
   /** The signed draft. Send it to `/api/voice-correct` or `/api/cards/confirm`. */
@@ -144,8 +146,14 @@ export interface VoiceCorrectResponse {
   transcript: string;
   readBackText: string;
   readBackAudioBase64: string | null;
+  /** Sent instead of the audio when the form had `audioLater=1`. Post it to `/api/read-back`. */
+  readBackToken?: string;
   /** Null when the request sent a plain `cardDraft` instead of a token. */
   draftToken: string | null;
+}
+
+export interface ReadBackResponse {
+  audioBase64: string;
 }
 
 /** Nothing is saved until the holder confirms the draft. */
@@ -154,6 +162,8 @@ export interface DocIntakeResponse {
   cardDraft: VoiceIntakeResponse["cardDraft"];
   readBackText: string;
   readBackAudioBase64: string | null;
+  /** Sent instead of the audio when the form had `audioLater=1`. Post it to `/api/read-back`. */
+  readBackToken?: string;
   /** The status the card gets if it is confirmed as it is. */
   status: CardStatus;
   extractedFields: Record<string, string>;
