@@ -1,5 +1,6 @@
-// Makes a talking post on the person's own device: the picture stays on the
-// screen while the voice says their name. Nothing is uploaded.
+// Makes a video post on the person's own device. A talking post keeps the
+// picture on the screen while the voice says their name. A moving post is
+// drawn frame by frame and has no sound. Nothing is uploaded.
 
 import type { AudioEncodingConfig, OutputFormat, VideoEncodingConfig } from "mediabunny";
 
@@ -9,6 +10,8 @@ const SILENCE_BEFORE = 0.7;
 const SILENCE_AFTER = 1;
 /** The picture does not move. This many still plays everywhere and keeps the file small. */
 const FRAMES_PER_SECOND = 15;
+/** A moving post needs more frames, and more bits so the movement stays sharp. */
+const MOVING_FRAMES_PER_SECOND = 30;
 const SAMPLE_RATE = 48_000;
 /** WhatsApp Status is 1080 x 1920. Some phones can only encode a smaller one. */
 const LONGEST_SIDES = [1920, 1280] as const;
@@ -23,7 +26,23 @@ interface Recipe {
   type: string;
   extension: string;
   video: VideoEncodingConfig;
-  audio: AudioEncodingConfig;
+  /** Null for a video with no sound. */
+  audio: AudioEncodingConfig | null;
+}
+
+/** Draws one moment of the video. `size` is the size being encoded, which can be smaller than asked. */
+export type DrawFrame = (pen: CanvasRenderingContext2D, time: number, size: { width: number; height: number }) => void;
+
+/** What to make. The encoder below is the same for every kind of post. */
+interface Film {
+  width: number;
+  height: number;
+  frames: number;
+  framesPerSecond: number;
+  bitrate: number;
+  sound: AudioBuffer | null;
+  name: string;
+  draw: DrawFrame;
 }
 
 /**
@@ -59,29 +78,30 @@ async function soundTrack(audioBase64: string): Promise<AudioBuffer> {
 const can = (question: Promise<boolean>) => question.catch(() => false);
 
 /** Every way this browser says it can make the video, best first. */
-async function* recipes(bunny: Bunny, picture: { width: number; height: number }): AsyncGenerator<Recipe> {
+async function* recipes(bunny: Bunny, film: Film): AsyncGenerator<Recipe> {
   const { canEncodeAudio, canEncodeVideo, Mp4OutputFormat, Quality, WebMOutputFormat } = bunny;
-  const quality = new Quality({ bitrate: 2_500_000 });
+  const quality = new Quality({ bitrate: film.bitrate });
   const sound = { numberOfChannels: 2, sampleRate: SAMPLE_RATE, quality: new Quality({ bitrate: 128_000 }) };
   const canShow = (codec: "avc" | "vp9" | "vp8", size: { width: number; height: number }, fullCodecString?: string) =>
-    can(canEncodeVideo(codec, { ...size, frameRate: FRAMES_PER_SECOND, quality, fullCodecString }));
+    can(canEncodeVideo(codec, { ...size, frameRate: film.framesPerSecond, quality, fullCodecString }));
 
-  let aac: boolean | undefined;
+  // A silent video needs no sound encoder at all.
+  let aac: boolean | undefined = film.sound ? undefined : true;
   // A smaller MP4 is better than a WebM, because WhatsApp may not play a WebM.
   for (const longest of LONGEST_SIDES) {
-    const size = videoSize(picture.width, picture.height, longest);
+    const size = videoSize(film.width, film.height, longest);
     // Baseline first: iOS 26.2 was seen to freeze on the others (mediabunny issue 587).
     for (const fullCodecString of ["avc1.42e028", undefined]) {
       if (!(await canShow("avc", size, fullCodecString))) continue;
       aac ??= (await can(canEncodeAudio("aac", sound))) || (await can(addAac().then(() => canEncodeAudio("aac", sound))));
       if (!aac) break;
-      yield { size, format: new Mp4OutputFormat({ fastStart: "in-memory" }), type: "video/mp4", extension: "mp4", video: { codec: "avc", quality, keyFrameInterval: 1, fullCodecString }, audio: { codec: "aac", quality: sound.quality } };
+      yield { size, format: new Mp4OutputFormat({ fastStart: "in-memory" }), type: "video/mp4", extension: "mp4", video: { codec: "avc", quality, keyFrameInterval: 1, fullCodecString }, audio: film.sound && { codec: "aac", quality: sound.quality } };
     }
   }
-  const size = videoSize(picture.width, picture.height);
+  const size = videoSize(film.width, film.height);
   for (const codec of ["vp9", "vp8"] as const) {
-    if ((await canShow(codec, size)) && (await can(canEncodeAudio("opus", sound)))) {
-      yield { size, format: new WebMOutputFormat(), type: "video/webm", extension: "webm", video: { codec, quality, keyFrameInterval: 1 }, audio: { codec: "opus", quality: sound.quality } };
+    if ((await canShow(codec, size)) && (!film.sound || (await can(canEncodeAudio("opus", sound))))) {
+      yield { size, format: new WebMOutputFormat(), type: "video/webm", extension: "webm", video: { codec, quality, keyFrameInterval: 1 }, audio: film.sound && { codec: "opus", quality: sound.quality } };
     }
   }
 }
@@ -89,39 +109,38 @@ async function* recipes(bunny: Bunny, picture: { width: number; height: number }
 /** Older iPhones and Linux have no AAC encoder, so theirs is downloaded. */
 const addAac = () => import("@mediabunny/aac-encoder").then(({ registerAacEncoder }) => registerAacEncoder());
 
-/** A copy at the right size. A see-through picture would turn black in a video, so it gets a white back. */
-function still(picture: HTMLCanvasElement, { width, height }: { width: number; height: number }): HTMLCanvasElement {
-  const copy = document.createElement("canvas");
-  copy.width = width;
-  copy.height = height;
-  const pen = copy.getContext("2d");
-  if (!pen) throw new Error("No canvas");
-  pen.fillStyle = "#ffffff";
-  pen.fillRect(0, 0, width, height);
-  pen.drawImage(picture, 0, 0, width, height);
-  return copy;
-}
-
-async function encode(bunny: Bunny, recipe: Recipe, picture: HTMLCanvasElement, sound: AudioBuffer, stopped: AbortSignal): Promise<File | null> {
+async function encode(bunny: Bunny, recipe: Recipe, film: Film, stopped: AbortSignal): Promise<File | null> {
   const target = new bunny.BufferTarget();
   const output = new bunny.Output({ format: recipe.format, target });
   const cancel = () => void output.cancel().catch(() => undefined);
   stopped.addEventListener("abort", cancel, { once: true });
   try {
-    const frames = new bunny.CanvasSource(still(picture, recipe.size), recipe.video);
-    const voice = new bunny.AudioBufferSource(recipe.audio);
-    output.addVideoTrack(frames, { frameRate: FRAMES_PER_SECOND });
-    output.addAudioTrack(voice);
+    const canvas = document.createElement("canvas");
+    canvas.width = recipe.size.width;
+    canvas.height = recipe.size.height;
+    const pen = canvas.getContext("2d");
+    if (!pen) throw new Error("No canvas");
+    const frames = new bunny.CanvasSource(canvas, recipe.video);
+    const voice = recipe.audio && new bunny.AudioBufferSource(recipe.audio);
+    output.addVideoTrack(frames, { frameRate: film.framesPerSecond });
+    if (voice) output.addAudioTrack(voice);
     await output.start();
-    const count = Math.ceil(sound.duration * FRAMES_PER_SECOND);
     const addFrames = async () => {
-      for (let frame = 0; frame < count && !stopped.aborted; frame += 1) await frames.add(frame / FRAMES_PER_SECOND, 1 / FRAMES_PER_SECOND);
+      for (let frame = 0; frame < film.frames && !stopped.aborted; frame += 1) {
+        film.draw(pen, frame / film.framesPerSecond, recipe.size);
+        await frames.add(frame / film.framesPerSecond, 1 / film.framesPerSecond);
+      }
       frames.close();
     };
-    await Promise.all([addFrames(), voice.add(sound).then(() => voice.close())]);
+    const addSound = async () => {
+      if (!voice || !film.sound) return;
+      await voice.add(film.sound);
+      voice.close();
+    };
+    await Promise.all([addFrames(), addSound()]);
     if (stopped.aborted) return null;
     await output.finalize();
-    return target.buffer ? new File([target.buffer], `talking-post.${recipe.extension}`, { type: recipe.type }) : null;
+    return target.buffer ? new File([target.buffer], `${film.name}.${recipe.extension}`, { type: recipe.type }) : null;
   } catch (error) {
     cancel();
     throw error;
@@ -130,17 +149,32 @@ async function encode(bunny: Bunny, recipe: Recipe, picture: HTMLCanvasElement, 
   }
 }
 
-async function make(picture: HTMLCanvasElement, audioBase64: string, stopped: AbortSignal): Promise<File | null> {
-  const sound = await soundTrack(audioBase64);
+async function make(film: Film, stopped: AbortSignal): Promise<File | null> {
   // Downloaded only when somebody asks for a video, and the sound is good.
   const bunny = await import("mediabunny");
-  for await (const recipe of recipes(bunny, picture)) {
+  for await (const recipe of recipes(bunny, film)) {
     if (stopped.aborted) return null;
     // An encoder can say yes and still fail, so the next way gets a try.
-    const file = await encode(bunny, recipe, picture, sound, stopped).catch(() => null);
+    const file = await encode(bunny, recipe, film, stopped).catch(() => null);
     if (file) return file;
   }
   return null;
+}
+
+/** Runs the work, and stops it with a null when it takes too long or breaks. */
+async function orGiveUp(work: (stopped: AbortSignal) => Promise<File | null>, giveUpAfterMs: number): Promise<File | null> {
+  const stop = new AbortController();
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    const late = new Promise<null>((resolve) => {
+      timer = setTimeout(() => { stop.abort(); resolve(null); }, giveUpAfterMs);
+    });
+    return await Promise.race([work(stop.signal), late]);
+  } catch {
+    return null;
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 /**
@@ -155,16 +189,26 @@ async function make(picture: HTMLCanvasElement, audioBase64: string, stopped: Ab
  */
 export async function makeVideo(picture: HTMLCanvasElement, audioBase64: string, giveUpAfterMs = GIVE_UP_AFTER_MS): Promise<File | null> {
   if (typeof VideoEncoder === "undefined" || typeof OfflineAudioContext === "undefined") return null;
-  const stop = new AbortController();
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  try {
-    const late = new Promise<null>((resolve) => {
-      timer = setTimeout(() => { stop.abort(); resolve(null); }, giveUpAfterMs);
-    });
-    return await Promise.race([make(picture, audioBase64, stop.signal), late]);
-  } catch {
-    return null;
-  } finally {
-    clearTimeout(timer);
-  }
+  return orGiveUp(async (stopped) => {
+    const sound = await soundTrack(audioBase64);
+    const draw: DrawFrame = (pen, time, { width, height }) => {
+      // The picture does not move, so it is drawn once and the frame is repeated.
+      if (time > 0) return;
+      // A see-through picture would turn black in a video, so it gets a white back.
+      pen.fillStyle = "#ffffff";
+      pen.fillRect(0, 0, width, height);
+      pen.drawImage(picture, 0, 0, width, height);
+    };
+    const frames = Math.ceil(sound.duration * FRAMES_PER_SECOND);
+    return make({ width: picture.width, height: picture.height, frames, framesPerSecond: FRAMES_PER_SECOND, bitrate: 2_500_000, sound, name: "talking-post", draw }, stopped);
+  }, giveUpAfterMs);
+}
+
+/**
+ * A short silent video drawn frame by frame, at 30 frames a second. Null when the browser can't make one.
+ */
+export async function makeMovingVideo(size: { width: number; height: number }, seconds: number, draw: DrawFrame, giveUpAfterMs = GIVE_UP_AFTER_MS): Promise<File | null> {
+  if (typeof VideoEncoder === "undefined") return null;
+  const frames = Math.round(seconds * MOVING_FRAMES_PER_SECOND);
+  return orGiveUp((stopped) => make({ ...size, frames, framesPerSecond: MOVING_FRAMES_PER_SECOND, bitrate: 10_000_000, sound: null, name: "moving-post", draw }, stopped), giveUpAfterMs);
 }

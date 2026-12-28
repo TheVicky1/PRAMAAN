@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-const bunny = vi.hoisted(() => ({ video: new Set<string>(), audio: new Set<string>(), stuck: false, throws: false, small: false, breaks: false, noDownload: false, made: [] as { video: { codec: string; fullCodecString?: string }; frames: number }[], cancelled: 0, aacAdded: 0, started: false }));
+const bunny = vi.hoisted(() => ({ video: new Set<string>(), audio: new Set<string>(), stuck: false, throws: false, small: false, breaks: false, noDownload: false, made: [] as { video: { codec: string; fullCodecString?: string }; frames: number }[], cancelled: 0, aacAdded: 0, sounds: 0, started: false }));
 
 vi.mock("mediabunny", () => {
   class Source {
@@ -26,7 +26,7 @@ vi.mock("mediabunny", () => {
       source!: Source;
       constructor(readonly options: { target: { buffer: ArrayBuffer | null } }) {}
       addVideoTrack(source: Source) { this.source = source; }
-      addAudioTrack() {}
+      addAudioTrack() { bunny.sounds += 1; }
       async start() {}
       async finalize() { if (bunny.breaks && this.source.config.codec === "avc") throw new Error("encoder stopped"); bunny.made.push({ video: this.source.config, frames: this.source.frames }); this.options.target.buffer = new ArrayBuffer(8); }
       async cancel() { bunny.cancelled += 1; }
@@ -35,14 +35,14 @@ vi.mock("mediabunny", () => {
 });
 vi.mock("@mediabunny/aac-encoder", () => ({ registerAacEncoder: () => { if (bunny.noDownload) throw new Error("offline"); bunny.aacAdded += 1; bunny.audio.add("aac"); } }));
 
-import { makeVideo, timing, videoSize } from "@/components/post/video";
+import { makeMovingVideo, makeVideo, timing, videoSize } from "@/components/post/video";
 
 const pen = { fillStyle: "", fillRect: vi.fn(), drawImage: vi.fn() };
 const picture = { width: 1080, height: 1920 } as HTMLCanvasElement;
 const VOICE = btoa("a sound");
 
 beforeEach(() => {
-  Object.assign(bunny, { video: new Set(["avc", "vp9"]), audio: new Set(["aac", "opus"]), stuck: false, throws: false, small: false, breaks: false, noDownload: false, made: [], cancelled: 0, aacAdded: 0, started: false });
+  Object.assign(bunny, { video: new Set(["avc", "vp9"]), audio: new Set(["aac", "opus"]), stuck: false, throws: false, small: false, breaks: false, noDownload: false, made: [], cancelled: 0, aacAdded: 0, sounds: 0, started: false });
   vi.stubGlobal("VideoEncoder", class {});
   vi.stubGlobal("document", { createElement: () => ({ getContext: () => pen }) });
   vi.stubGlobal("OfflineAudioContext", class {
@@ -113,6 +113,50 @@ describe("makeVideo", () => {
     expect(await makeVideo(picture, VOICE, 500)).toBeNull();
     expect(bunny.started).toBe(true);
     expect(bunny.cancelled).toBe(1);
+  });
+});
+
+describe("makeMovingVideo", () => {
+  const size = { width: 1080, height: 1920 };
+
+  it("makes an MP4 at 30 frames a second, drawn one by one, with no sound", async () => {
+    const times: number[] = [];
+    const file = await makeMovingVideo(size, 3.2, (_pen, time) => { times.push(time); });
+    expect([file?.name, file?.type]).toEqual(["moving-post.mp4", "video/mp4"]);
+    expect(bunny.made).toEqual([{ video: expect.objectContaining({ codec: "avc" }), frames: 96 }]);
+    expect(times).toHaveLength(96);
+    expect([times[0], times[30]]).toEqual([0, 1]);
+    expect(bunny.sounds).toBe(0);
+  });
+
+  it("needs no sound tools and no AAC", async () => {
+    vi.stubGlobal("OfflineAudioContext", undefined);
+    bunny.audio.clear();
+    bunny.noDownload = true;
+    expect((await makeMovingVideo(size, 3.2, () => {}))?.type).toBe("video/mp4");
+  });
+
+  it("draws at the smaller size when the phone can only make a smaller video", async () => {
+    bunny.small = true;
+    const sizes = new Set<string>();
+    await makeMovingVideo(size, 3.2, (_pen, _time, { width, height }) => { sizes.add(`${width}x${height}`); });
+    expect([...sizes]).toEqual(["720x1280"]);
+  });
+
+  it("falls back to a WebM, and gives null when nothing works", async () => {
+    bunny.video.delete("avc");
+    expect((await makeMovingVideo(size, 3.2, () => {}))?.name).toBe("moving-post.webm");
+    bunny.video.clear();
+    expect(await makeMovingVideo(size, 3.2, () => {})).toBeNull();
+    vi.stubGlobal("VideoEncoder", undefined);
+    expect(await makeMovingVideo(size, 3.2, () => {})).toBeNull();
+  });
+
+  it("gives null when the drawing breaks, and when the browser never finishes", async () => {
+    expect(await makeMovingVideo(size, 3.2, () => { throw new Error("no poster"); })).toBeNull();
+    bunny.stuck = true;
+    expect(await makeMovingVideo(size, 3.2, () => {}, 300)).toBeNull();
+    expect(bunny.cancelled).toBeGreaterThanOrEqual(1);
   });
 });
 
