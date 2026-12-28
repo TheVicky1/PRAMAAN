@@ -1,5 +1,6 @@
 import type { PublicEvent } from "@/lib/events/public-event";
 import { withTags, type Angle, type Platform, type PostText, type Voice } from "@/lib/post/posts";
+import type { SpokenName } from "@/lib/post/names";
 import type { Changed } from "@/lib/post/writer";
 import type { LanguageCode } from "@/types/pramaan";
 import { FIRST_LOOK, newDesign, startHistory, switchTemplate, type Design, type History } from "./design";
@@ -58,6 +59,7 @@ export interface Saved {
   language: LanguageCode;
   said: string[];
   question: string;
+  names?: SpokenName[];
   name: string;
   nameNative: string;
   eventName: string;

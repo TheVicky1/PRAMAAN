@@ -5,6 +5,7 @@ import { z } from "zod";
 import { checkRateLimit, clientIp } from "@/lib/intake/guards";
 import { LanguageCodeSchema, apiError } from "@/lib/intake/voice-http";
 import type { ApiErrorResponse } from "@/types/pramaan";
+import { MAX_NAMES, NAME_LIMIT } from "./names";
 import { ANSWER_LIMIT, VOICES } from "./posts";
 
 const DAY = 24 * 60 * 60_000;
@@ -34,4 +35,6 @@ export const AboutSchema = z.object({
   languageCode: LanguageCodeSchema,
   event: z.string().trim().max(200),
   said: z.array(z.string().trim().min(1).max(ANSWER_LIMIT)).min(1).max(3),
+  // The person's own name comes on top.
+  names: z.array(z.string().trim().min(1).max(NAME_LIMIT)).max(MAX_NAMES + 1).optional(),
 });

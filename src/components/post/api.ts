@@ -1,5 +1,6 @@
 import { call, form } from "@/components/participate/participate-api";
 import type { Angle, PostText, Voice } from "@/lib/post/posts";
+import type { SpokenName } from "@/lib/post/names";
 import type { Changed } from "@/lib/post/writer";
 import type { LanguageCode } from "@/types/pramaan";
 
@@ -7,6 +8,8 @@ export interface About {
   languageCode: LanguageCode;
   event: string;
   said: string[];
+  /** English spellings to keep. */
+  names?: string[];
 }
 
 export interface FirstAnswer {
@@ -16,6 +19,7 @@ export interface FirstAnswer {
   name: string;
   nameNative: string;
   event: string;
+  names: SpokenName[];
 }
 
 const json = (body: object): RequestInit => ({ method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
