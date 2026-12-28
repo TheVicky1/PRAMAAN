@@ -14,6 +14,7 @@ import { eventLink } from "@/lib/events/links";
 import type { PublicEvent } from "@/lib/events/public-event";
 import { resetRateLimits } from "@/lib/intake/guards";
 import { ANGLES, PLATFORMS, TEXT_LIMIT, readyPost, voicesFor, withTags, type PostText } from "@/lib/post/posts";
+import { showsUntoldGender } from "@/lib/post/gender";
 import { CHATS_PER_MINUTE, bothScripts, changePost, understand, writePost } from "@/lib/post/writer";
 
 const CARD_ID = "7c9e6679-7425-40de-944b-e07fc1f90ae7";
@@ -184,6 +185,31 @@ describe("the routes", () => {
     expect(codes.slice(0, -1).every((code) => code === 200)).toBe(true);
     expect(codes.at(-1)).toBe(503);
     expect(fetch).toHaveBeenCalledTimes(CHATS_PER_MINUTE);
+  });
+});
+
+describe("a man or a woman", () => {
+  it.each([
+    ["मैं बहुत डर रहा था।", "मैं बहुत डर रही थी।"],
+    ["मैं यह फिर करूँगा।", "मैं यह फिर करूँगी।"],
+    ["Main kaam kar raha tha.", "Main kaam kar rahi thi."],
+    ["Main phir aaunga.", "Main phir aaungi."],
+    ["मी खूप घाबरलो.", "मी खूप घाबरले."],
+    ["હું શીખી રહ્યો છું.", "હું શીખી રહી છું."],
+    ["ਮੈਂ ਸਿੱਖ ਰਿਹਾ ਹਾਂ।", "ਮੈਂ ਸਿੱਖ ਰਹੀ ਹਾਂ।"],
+  ])("is never guessed: %s / %s", (man, woman) => {
+    for (const line of [man, woman]) {
+      expect(showsUntoldGender(line, ["We built an app."])).toBe(true);
+      expect(showsUntoldGender(line, [line])).toBe(false);
+    }
+    expect(showsUntoldGender(man, [woman])).toBe(true);
+    expect(showsUntoldGender(woman, [man])).toBe(true);
+  });
+
+  it("leaves lines alone that don't show it", () => {
+    for (const line of ["मुझे डर लगा।", "मैंने एक app बनाया।", "दादी पर्ची सुन रही थी।", "ऐप रात को चला था।", "हम रात भर काम कर रहे थे।", "The main data hub worked.", "Humne app banaya tha."]) {
+      expect([line, showsUntoldGender(line, [])]).toEqual([line, false]);
+    }
   });
 });
 
