@@ -182,8 +182,12 @@ describe("the two logins", () => {
 
   it("a participant is not an organiser, even in the other cookie", async () => {
     await signUp();
-    jar.set(SESSION_COOKIE_NAME, jar.get(PARTICIPANT_COOKIE)!);
-    expect((await organiserMe()).status).toBe(401);
+    const token = jar.get(PARTICIPANT_COOKIE)!;
+    // Organiser tokens are signed without a kind, so the kind is also tried as part of the token.
+    for (const value of [token, `participant-session:${token}`]) {
+      jar.set(SESSION_COOKIE_NAME, value);
+      expect((await organiserMe()).status).toBe(401);
+    }
   });
 
   it("refuses an expired or changed login", async () => {

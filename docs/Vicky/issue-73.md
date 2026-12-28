@@ -42,7 +42,7 @@ For the screens: `Participant` is in `src/lib/participant/session.ts` and `Parti
 
 ## 4. How it works
 
-**Two logins.** The cookies have different names, and every token is signed with its kind in front (`participant-session:`, `card-claim:`, `card-draft:`). So a token made for one use fails in every other, even though they share `AUTH_SECRET`.
+**Two logins.** The cookies have different names, and every token here is signed with its kind in front (`participant-session:`, `card-claim:`, `card-draft:`), even though they share `AUTH_SECRET`. Organiser tokens have no kind. Putting the kind in front of a participant token gives a signature the organiser check accepts, but what is left can't be read as an organiser, so it is refused. There is a test for this.
 
 **Whose badge it is.** The claim token is signed, holds only the card ID and lasts 90 days. It goes only to the phone that sent the badge. Saving is one `UPDATE` that works only if the badge has no owner or is already yours, so two people can't both get it.
 
@@ -72,4 +72,5 @@ A database with the old schema, an organiser and an approved badge was migrated 
 - Anyone who gets the claim token can save the badge until its holder does, so it must not go in a link or a post.
 - Logging out clears the cookie on that phone. A copied cookie works until it expires, after 7 days. Organiser login is the same.
 - scrypt runs at Node's default cost, which is lower than OWASP suggests today. It is shared with organiser login, so it should be raised for both together.
+- Ten wrong tries a minute on one account also stop its owner for the rest of that minute.
 - The limits are kept in memory and start again when the server restarts.
