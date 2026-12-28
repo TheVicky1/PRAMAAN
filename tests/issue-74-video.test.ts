@@ -54,7 +54,6 @@ beforeEach(() => {
   });
 });
 afterEach(() => {
-  vi.useRealTimers();
   vi.unstubAllGlobals();
 });
 
@@ -110,12 +109,9 @@ describe("makeVideo", () => {
   });
 
   it("gives up on a browser that never finishes", async () => {
-    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
     bunny.stuck = true;
-    const making = makeVideo(picture, VOICE);
-    while (!bunny.started) await new Promise((resolve) => setImmediate(resolve));
-    await vi.advanceTimersByTimeAsync(45_000);
-    expect(await making).toBeNull();
+    expect(await makeVideo(picture, VOICE, 500)).toBeNull();
+    expect(bunny.started).toBe(true);
     expect(bunny.cancelled).toBe(1);
   });
 });

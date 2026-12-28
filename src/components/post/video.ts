@@ -131,8 +131,9 @@ async function encode(bunny: Bunny, recipe: Recipe, picture: HTMLCanvasElement, 
 }
 
 async function make(picture: HTMLCanvasElement, audioBase64: string, stopped: AbortSignal): Promise<File | null> {
-  // Downloaded only when somebody asks for a video.
-  const [bunny, sound] = await Promise.all([import("mediabunny"), soundTrack(audioBase64)]);
+  const sound = await soundTrack(audioBase64);
+  // Downloaded only when somebody asks for a video, and the sound is good.
+  const bunny = await import("mediabunny");
   for await (const recipe of recipes(bunny, picture)) {
     if (stopped.aborted) return null;
     // An encoder can say yes and still fail, so the next way gets a try.
@@ -152,13 +153,13 @@ async function make(picture: HTMLCanvasElement, audioBase64: string, stopped: Ab
  *
  * @param audioBase64 the WAV from POST /api/post/voice
  */
-export async function makeVideo(picture: HTMLCanvasElement, audioBase64: string): Promise<File | null> {
+export async function makeVideo(picture: HTMLCanvasElement, audioBase64: string, giveUpAfterMs = GIVE_UP_AFTER_MS): Promise<File | null> {
   if (typeof VideoEncoder === "undefined" || typeof OfflineAudioContext === "undefined") return null;
   const stop = new AbortController();
   let timer: ReturnType<typeof setTimeout> | undefined;
   try {
     const late = new Promise<null>((resolve) => {
-      timer = setTimeout(() => { stop.abort(); resolve(null); }, GIVE_UP_AFTER_MS);
+      timer = setTimeout(() => { stop.abort(); resolve(null); }, giveUpAfterMs);
     });
     return await Promise.race([make(picture, audioBase64, stop.signal), late]);
   } catch {
