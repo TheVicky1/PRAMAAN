@@ -1,5 +1,4 @@
 import type { Metadata } from "next";
-import { headers } from "next/headers";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { ReviewQueue } from "@/components/organiser/ReviewQueue";
@@ -8,17 +7,10 @@ import { FOCUS, PageTitle } from "@/components/organiser/ui";
 import { getAuthenticatedOrganiser } from "@/lib/auth/session";
 import { dbQuery } from "@/lib/db/pool";
 import { participantLink } from "@/lib/events/links";
+import { siteOrigin } from "@/lib/events/site-origin";
 import { isValidUuid } from "@/lib/safety/gov-id-guard";
 
 export const metadata: Metadata = { title: "Event | PRAMAAN" };
-
-async function siteOrigin() {
-  const configured = process.env.NEXT_PUBLIC_APP_URL?.trim();
-  if (configured) return configured;
-  const incoming = await headers();
-  const host = incoming.get("host") ?? "localhost:3000";
-  return `${incoming.get("x-forwarded-proto") ?? "http"}://${host}`;
-}
 
 export default async function EventPage({ params }: { params: Promise<{ eventId: string }> }) {
   const session = await getAuthenticatedOrganiser();

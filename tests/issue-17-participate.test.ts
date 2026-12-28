@@ -17,6 +17,8 @@ const event: PublicEvent = {
   name: "Vaigai Hack Night",
   themeConfig: { primaryColor: "#0b6f67", accentColor: "#ffc72c", badgeStyle: "arch", fields: ["name", "college", "role"] },
   logoUrl: null,
+  hashtag: null,
+  socialHandles: null,
   issuerName: "Meena",
 };
 const card: CardDraft = { languageCode: "ta-IN", fullNameEn: "Kartik Rao", fullNameNative: "கார்த்திக் ராவ்", fields: { college: "IIT Madras" } };
@@ -201,13 +203,13 @@ describe("the draft on the phone", () => {
 
 describe("screens", () => {
   it("offers all ten languages in their own script, or skips to the fixed one", () => {
-    const open = renderToStaticMarkup(createElement(ParticipantFlow, { event }));
+    const open = renderToStaticMarkup(createElement(ParticipantFlow, { origin: "https://pramaan.example", event }));
     for (const { nativeName, englishName } of SUPPORTED_LANGUAGES) {
       expect(open).toContain(nativeName);
       expect(open).toContain(englishName);
     }
     expect(open).toContain('lang="or"');
-    const fixed = renderToStaticMarkup(createElement(ParticipantFlow, { event: { ...event, themeConfig: { ...event.themeConfig, language: "bn-IN" } } }));
+    const fixed = renderToStaticMarkup(createElement(ParticipantFlow, { origin: "https://pramaan.example", event: { ...event, themeConfig: { ...event.themeConfig, language: "bn-IN" } } }));
     expect(fixed).toContain(phrase("tapToSpeak", "bn-IN").native);
     expect(fixed).not.toContain("Change language");
   });
