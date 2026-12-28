@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { CardDownloads } from "@/components/card/CardDownloads";
 import { IdCard } from "@/components/card/IdCard";
 import { SocialShareKit } from "@/components/card/SocialShareKit";
+import { HelpDesk } from "@/components/helpdesk/HelpDesk";
 import { SECONDARY } from "@/components/organiser/ui";
 import { cardLink, eventLink } from "@/lib/events/links";
 import type { PublicEvent } from "@/lib/events/public-event";
@@ -110,6 +111,8 @@ export function SentStep({ event, origin, cardId, sentEarlier, onAnother }: {
           <Notice>You had already sent this badge, so your last change was not added. If something is wrong, make another badge.</Notice>
         )}
         {problem && <p className="text-lg text-ink-soft">Could not check for news just now. Trying again soon.</p>}
+        {/* A new status starts it again, or it would keep giving the old answer. */}
+        <HelpDesk key={card.status} cardId={card.cardId} />
         {card.status !== "valid" && another}
       </div>
       <div className="space-y-5">

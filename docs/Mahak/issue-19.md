@@ -4,13 +4,13 @@
 
 People can ask two questions about their card: "Is my card approved?" and "Where do I collect my badge?" The answers show as text. When the voice agent is set up, they can also ask by voice in the language of their card.
 
-Not done yet: creating the agent in the Sarvam dashboard, placing the help desk on the two pages, and the 10-language check.
+Not done yet: the 10-language check.
 
 ## 2. Approach & How It Was Solved
 
 - `GET /api/voice-agent/status?cardId=...`: read-only answers for one card. It does not return the person's name or card details.
 - `GET /api/voice-agent/session/...`: asks Sarvam for a one-time call link. Our API key stays on the server.
-- `src/components/helpdesk/HelpDesk.tsx`: the help desk box. To use it on a page: `<HelpDesk cardId={cardId} />`.
+- `src/components/helpdesk/HelpDesk.tsx`: the help desk box. It is on the page people see after sending a badge (`SentStep.tsx`) and on `/verify/[cardId]`.
 - `src/lib/helpdesk/`: the answers and the call link.
 - `src/vendor/sarvam-voice-agents.js`: the browser part of Sarvam's web SDK (MIT licence).
 
