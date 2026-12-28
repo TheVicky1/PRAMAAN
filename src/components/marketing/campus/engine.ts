@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
 import { LETTER_ROW, LETTERS, printClosing, printDay, type LivePrint } from "./live-print";
+import { nextQuality } from "./quality";
 import { BLUR_FRAGMENT, COMPOSITE_FRAGMENT, DEPTH_FRAGMENT, FRAGMENT, SCREEN_VERTEX, VERTEX } from "./shaders";
 
 /** A camera position. Widths and offsets are in view-plane units: 1 is as far to the side as ahead. */
@@ -90,6 +91,18 @@ async function loadModel(url: string, signal: AbortSignal) {
   return { buffer, header, start: 4 + length };
 }
 
+/** An ordinary image is unpacked while it is sent to the graphics chip, which stops the page. A bitmap is unpacked in the background. */
+async function loadPicture(url: string, signal: AbortSignal) {
+  const response = await fetch(url, { signal });
+  if (!response.ok) throw new Error(`Could not load ${url}`);
+  const bitmap = await createImageBitmap(await response.blob(), { imageOrientation: "flipY", premultiplyAlpha: "none", colorSpaceConversion: "none" });
+  const texture = new THREE.Texture(bitmap);
+  texture.flipY = false;
+  texture.needsUpdate = true;
+  texture.addEventListener("dispose", () => bitmap.close());
+  return texture;
+}
+
 /** A curved leaf one unit long and one unit wide. */
 function createLeaf() {
   const steps = 5;
@@ -116,11 +129,14 @@ function createLeaf() {
   return leaf;
 }
 
+/** Large sharp screens are drawn a little softer, so they cost no more than a laptop. */
+const MAX_PIXELS = 4_000_000;
 const BLOCK_COLORS = ["#fff4d9", "#f28fb0", "#ffffff", "#3aa596", "#ffd257", "#e2694b", "#fff4d9", "#8d9bf0", "#ffffff", "#f28fb0"];
 const smooth = (x: number) => {
   const t = Math.min(1, Math.max(0, x));
   return t * t * (3 - 2 * t);
 };
+const nextFrame = () => new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
 const mix = (a: number, b: number, t: number) => a + (b - a) * t;
 
 /**
@@ -131,12 +147,12 @@ export async function startCampus(
   canvas: HTMLCanvasElement,
   track: HTMLElement,
   name: SceneName,
-  { onReady, onLost }: { onReady: () => void; onLost: () => void },
+  { onReady, onLost, onSlow }: { onReady: () => void; onLost: () => void; onSlow: () => void },
   signal: AbortSignal
 ): Promise<void> {
   if (signal.aborted) return;
   const setup: SceneSetup = SCENES[name];
-  const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, alpha: false, powerPreference: "high-performance" });
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, alpha: false, powerPreference: "high-performance", failIfMajorPerformanceCaveat: true });
   const cleanups: (() => void)[] = [() => renderer.dispose()];
   let frame = 0;
   const stop = () => {
@@ -148,13 +164,16 @@ export async function startCampus(
 
   const [model, inkTexture, print] = await Promise.all([
     loadModel(setup.model, signal),
-    new THREE.TextureLoader().loadAsync(setup.ink),
+    loadPicture(setup.ink, signal),
     setup.print(),
   ]);
   if (signal.aborted) return;
 
   renderer.outputColorSpace = THREE.LinearSRGBColorSpace;
   renderer.autoClear = false;
+  // The depth pass already hides what is behind, so nothing needs sorting.
+  renderer.sortObjects = false;
+  renderer.debug.checkShaderErrors = process.env.NODE_ENV !== "production";
   const liveTexture = new THREE.CanvasTexture(print.canvas);
   for (const texture of [inkTexture, liveTexture]) {
     texture.anisotropy = 8;
@@ -337,7 +356,7 @@ export async function startCampus(
     const { clientWidth: width, clientHeight: height } = canvas;
     if (!width || !height) return;
     const small = Math.min(width, height) < 600;
-    const ratio = Math.min(devicePixelRatio || 1, small ? 1.6 : 1.75) * quality;
+    const ratio = Math.min(devicePixelRatio || 1, small ? 1.6 : 1.75, Math.sqrt(MAX_PIXELS / (width * height))) * quality;
     renderer.setPixelRatio(ratio);
     renderer.setSize(width, height, false);
     const w = canvas.width;
@@ -421,6 +440,24 @@ export async function startCampus(
     bursts[burstIndex++ % bursts.length].set(x, y ?? clear - reach - 0.02 - Math.random() * 0.05, time, reach);
   };
 
+  // ---- Shaders are compiled and pictures sent to the graphics chip before the first
+  // draw, a piece at a time, so the page keeps scrolling while the scene gets ready.
+  resize();
+  const passes = new THREE.Scene().add(new THREE.Mesh(quad.geometry, blur), new THREE.Mesh(quad.geometry, composite));
+  await Promise.all([
+    renderer.compileAsync(shadowScene, sunCamera),
+    renderer.compileAsync(depthScene, camera),
+    renderer.compileAsync(scene, camera),
+    renderer.compileAsync(passes, screenCamera),
+  ]);
+  for (const texture of [inkTexture, liveTexture]) {
+    await nextFrame();
+    if (signal.aborted) return;
+    renderer.initTexture(texture);
+  }
+  await nextFrame();
+  if (signal.aborted) return;
+
   // ---- Shadow map, drawn with the campus fully built
   shared.uBuilt.value = 1000;
   renderer.setRenderTarget(shadowTarget);
@@ -431,8 +468,8 @@ export async function startCampus(
   let clock = 0;
   let last = 0;
   let visible = false;
-  let slow = 0;
   let counted = 0;
+  let countedFor = 0;
   const render = (now: number) => {
     frame = 0;
     if (!visible || signal.aborted) return;
@@ -467,15 +504,19 @@ export async function startCampus(
     if (setup.night) drawGlow();
     drawScreen(composite, null);
 
-    if (elapsed < 0.25 && clock > 1) {
-      counted++;
-      if (elapsed > 0.024) slow++;
-      if (counted === 45) {
-        if (slow > 22 && quality > 0.55) {
-          quality *= 0.82;
-          resize();
-        }
-        counted = slow = 0;
+    // One long gap is a hidden tab or a busy page, so it counts as a quarter second at most.
+    countedFor += Math.min(0.25, elapsed);
+    if (++counted >= 45 || (countedFor > 1 && counted >= 4)) {
+      const next = nextQuality(quality, countedFor / counted);
+      counted = countedFor = 0;
+      if (next === null) {
+        onSlow();
+        stop();
+        return;
+      }
+      if (next !== quality) {
+        quality = next;
+        resize();
       }
     }
     frame = requestAnimationFrame(render);
@@ -491,6 +532,5 @@ export async function startCampus(
   watcher.observe(canvas);
   cleanups.push(() => resizer.disconnect(), () => watcher.disconnect());
   canvas.addEventListener("webglcontextlost", onLost, { signal });
-  resize();
   onReady();
 }
