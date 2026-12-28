@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import type { PublicEvent } from "@/lib/events/public-event";
+import { me } from "@/components/app/me";
 import { claims } from "@/components/participant/claims";
 import type { LanguageCode } from "@/types/pramaan";
 import { CheckStep } from "./CheckStep";
@@ -82,6 +83,7 @@ export function ParticipantFlow({ event, origin }: {
       savedBadge.write(event.id, null);
       savedCaptions.write(sent.cardId, null);
       claims.write(sent.cardId, null);
+      me.update(sent.cardId, null);
       restart();
       setSent(null);
       setLanguage(fixedLanguage);
