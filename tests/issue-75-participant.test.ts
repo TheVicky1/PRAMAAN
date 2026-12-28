@@ -69,7 +69,7 @@ describe("participant requests", () => {
 
   it.each([["30", "30 seconds"], ["900", "15 minutes"], ["86400", "24 hours"]])("say a wait of %s as %s", async (seconds, words) => {
     answer(429, {}, { "Retry-After": seconds });
-    await expect(signIn({ email: "a@b.in", password: "x" }, signal)).rejects.toMatchObject({ message: expect.stringContaining(`in ${words}.`) });
+    await expect(signIn({ email: "a@b.in", password: "x" }, signal)).rejects.toMatchObject({ message: `Too many tries. Try again in ${words}.` });
   });
 
   it("treat 401 as nobody signed in, and other failures as failures", async () => {
@@ -122,6 +122,9 @@ describe("saving a badge", () => {
     const blocked = () => { throw new Error("blocked"); };
     vi.stubGlobal("localStorage", { getItem: blocked, setItem: blocked, removeItem: blocked });
     expect(() => claims.write(MINE, { token: "mine" })).not.toThrow();
+    // Held until the page is reloaded, so the badge can still be saved.
+    expect(claims.read(MINE)).toEqual({ token: "mine" });
+    claims.write(MINE, null);
     expect(claims.read(MINE)).toBeNull();
   });
 

@@ -12,8 +12,12 @@ export default function PlatformStartPage() {
       <h1 className="font-display text-[clamp(2.5rem,6vw,4rem)] leading-tight">Where to start</h1>
 
       <div className="hand-drawn mt-6 flex flex-wrap items-center justify-between gap-x-8 gap-y-4 bg-white p-6 sm:px-8">
-        <p className="text-xl leading-snug"><strong className="font-semibold">Just looking?</strong> Make a sample badge by speaking. No account needed.</p>
-        <Link href="/participate/demo" className={`hand-drawn bg-signal px-6 py-2.5 text-lg font-semibold hover:bg-cream ${FOCUS}`}>Make a sample badge</Link>
+        <p className="max-w-[46ch] text-xl leading-snug"><strong className="font-semibold">Just looking?</strong> Make a sample badge by speaking, or talk for 20 seconds and get a finished post. No account needed.</p>
+        <div className="flex flex-wrap gap-x-4 gap-y-3">
+          {[{ href: "/participate/demo", action: "Make a sample badge" }, { href: "/post", action: "Make a post" }].map(({ href, action }) => (
+            <Link key={href} href={href} className={`hand-drawn bg-signal px-6 py-2.5 text-lg font-semibold hover:bg-cream ${FOCUS}`}>{action}</Link>
+          ))}
+        </div>
       </div>
 
       {/* The drawings are decorative: each panel's text already says where it goes. */}

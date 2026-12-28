@@ -95,5 +95,6 @@ describe("Issue #15 marketing sections", () => {
       expect(html).toContain(choice);
     }
     expect(html).toContain('href="/participate/demo"');
+    expect(html).toContain('href="/post"');
   });
 });

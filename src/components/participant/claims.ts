@@ -10,9 +10,13 @@ export type Claim = { token: string } | "saved" | null;
 const key = (cardId: string) => `pramaan-claim:${cardId}`;
 const SAVED = "saved";
 
-/** Private browsing can refuse storage. The badge is still sent, it just can't be saved to an account. */
+/** Private browsing can refuse storage. What it refused is kept here until the page is reloaded. */
+const refused = new Map<string, Claim>();
+
 export const claims = {
   read: (cardId: string): Claim => {
+    const held = refused.get(cardId);
+    if (held) return held;
     try {
       const kept = localStorage.getItem(key(cardId));
       return kept === SAVED ? SAVED : kept ? { token: kept } : null;
@@ -21,11 +25,12 @@ export const claims = {
     }
   },
   write: (cardId: string, claim: Claim) => {
+    refused.delete(cardId);
     try {
       if (claim) localStorage.setItem(key(cardId), claim === SAVED ? SAVED : claim.token);
       else localStorage.removeItem(key(cardId));
     } catch {
-      // Nothing to do.
+      if (claim) refused.set(cardId, claim);
     }
   },
 };

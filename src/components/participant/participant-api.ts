@@ -27,8 +27,11 @@ async function ask<T>(path: string, init: RequestInit, signal: AbortSignal, word
   try {
     return await call<T>(`/api/participant/${path}`, init, signal);
   } catch (error) {
-    // Being offline, a slow reply and the wait after too many tries already have good words.
-    if (!(error instanceof ParticipateError) || error.status === 0 || error.status === 429) throw error;
+    // Being offline and a slow reply already have good words.
+    if (!(error instanceof ParticipateError) || error.status === 0) throw error;
+    if (error.status === 429) {
+      throw words[429] ? new ParticipateError(`${words[429]} Try again in ${error.wait}.`, error.code, 429, error.wait) : error;
+    }
     throw new ParticipateError(words[error.status] ?? GENERIC, error.code, error.status);
   }
 }
@@ -37,12 +40,14 @@ export const register = async (input: { name: string; email: string; password: s
   (await ask<{ participant: Participant }>("register", post(input), signal, {
     400: "Check your name and email. The password needs at least 8 characters.",
     409: "This email already has an account. Sign in instead.",
+    429: "Too many tries.",
   })).participant;
 
 export const signIn = async (input: { email: string; password: string }, signal: AbortSignal) =>
   (await ask<{ participant: Participant }>("login", post(input), signal, {
     400: "Check your email and password.",
     401: "The email or password is not right.",
+    429: "Too many tries.",
   })).participant;
 
 export const signOut = (signal: AbortSignal) =>

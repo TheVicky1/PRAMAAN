@@ -72,7 +72,7 @@ A flagged badge says "waiting", the same as on the badge page today.
 | File | Responsibility |
 | :--- | :--- |
 | `src/app/app/participant/page.tsx` | The page and its title |
-| `src/components/participant/participant-api.ts` | The six requests and their error messages |
+| `src/components/participant/participant-api.ts` | The six requests, their error messages and types. `claimToken` on `ConfirmCardResponse` comes from #73 |
 | `src/components/participant/claims.ts` | Keeps each `claimToken` on the phone |
 | `src/components/participant/ParticipantHome.tsx` | Loading, login or badges; saves the badge the person came with |
 | `src/components/participant/MyBadges.tsx` | The list, log out, empty page |
@@ -82,7 +82,6 @@ A flagged badge says "waiting", the same as on the badge page today.
 | Modify `platform-links.ts`, `src/app/app/page.tsx` | The two choices and the demo link |
 | Modify `ParticipantFlow.tsx`, `SentStep.tsx` | Keep the token; show `SaveBadge` and the links |
 | Modify `IdCard.tsx` | Asks only for the card details it draws, so the list can use it |
-| Modify `src/types/pramaan.ts` | `Participant`, `ParticipantCard`, and an optional `claimToken` on `ConfirmCardResponse`. If #73 merges first, use Vicky's types |
 | `tests/issue-75-participant.test.ts`, `docs/Harshita/issue-75.md` | Tests and log |
 
 ## Tasks
@@ -110,7 +109,7 @@ A flagged badge says "waiting", the same as on the badge page today.
 ### 4. Save your badge
 
 - [ ] `ParticipantFlow` keeps the token when a badge is sent.
-- [ ] Logged out: "Save your badge" opens `/app/participant?save=<cardId>`. After login the badge is saved, the address is cleaned, and the list opens.
+- [ ] Logged out: "Save your badge" opens `/app/participant?badge=<cardId>`. After login the badge is saved, the address is cleaned, and the list opens.
 - [ ] Logged in: saved by itself, then "Saved to Asha's account" with a link to My badges.
 - [ ] 409: "This badge is already in another account." It still works from the event link.
 - [ ] No token (an older badge): no save box. Everything else works as today.

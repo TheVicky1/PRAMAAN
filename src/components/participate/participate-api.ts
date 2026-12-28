@@ -19,7 +19,7 @@ function waitFor(seconds: number): string {
 }
 
 export class ParticipateError extends Error {
-  constructor(message: string, readonly code = "UNKNOWN", readonly status = 0) {
+  constructor(message: string, readonly code = "UNKNOWN", readonly status = 0, /** After too many requests, like "40 seconds". */ readonly wait = "") {
     super(message);
     this.name = "ParticipateError";
   }
@@ -68,8 +68,8 @@ export async function call<T>(path: string, init: RequestInit, signal: AbortSign
 
   const { error, code } = (data ?? {}) as { error?: string; code?: string };
   if (response.status === 429) {
-    const seconds = Number(response.headers.get("Retry-After")) || 60;
-    throw new ParticipateError(`Many people are using this right now. Try again in ${waitFor(seconds)}.`, "RATE_LIMITED", 429);
+    const wait = waitFor(Number(response.headers.get("Retry-After")) || 60);
+    throw new ParticipateError(`Many people are using this right now. Try again in ${wait}.`, "RATE_LIMITED", 429, wait);
   }
   // Only messages the routes wrote on purpose carry a code.
   throw new ParticipateError((code && error) || GENERIC, code, response.status);
