@@ -90,9 +90,10 @@ describe("Issue #15 marketing sections", () => {
 
   it("links the platform start page to every platform area", () => {
     const html = renderToStaticMarkup(createElement(PlatformStartPage));
-    for (const { href, label } of PLATFORM_LINKS) {
+    for (const { href, choice } of PLATFORM_LINKS) {
       expect(html).toContain(`href="${href}"`);
-      expect(html).toContain(label);
+      expect(html).toContain(choice);
     }
+    expect(html).toContain('href="/participate/demo"');
   });
 });
