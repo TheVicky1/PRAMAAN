@@ -1,5 +1,4 @@
 import type { ComponentProps, ReactNode } from "react";
-import type { OrganiserApiError } from "./organiser-api";
 
 export const FOCUS = "focus-visible:outline-3 focus-visible:outline-offset-3 focus-visible:outline-cobalt";
 export const PRIMARY = `hand-drawn inline-block bg-ink px-6 py-2.5 text-lg font-semibold text-white hover:bg-geru disabled:cursor-progress disabled:opacity-60 ${FOCUS}`;
@@ -26,7 +25,7 @@ export function TextField({ label, hint, id, ...input }: FieldProps & ComponentP
   );
 }
 
-export function Problem({ error, onRetry }: { error: OrganiserApiError | null; onRetry?: () => void }) {
+export function Problem({ error, onRetry }: { error: { message: string; sessionEnded?: boolean } | null; onRetry?: () => void }) {
   if (!error) return null;
   return (
     <div role="alert" className="flex flex-wrap items-center gap-x-5 gap-y-2 rounded-lg border-2 border-geru bg-white px-4 py-3 text-lg">
