@@ -1,0 +1,138 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+const bunny = vi.hoisted(() => ({ video: new Set<string>(), audio: new Set<string>(), stuck: false, throws: false, small: false, breaks: false, noDownload: false, made: [] as { video: { codec: string; fullCodecString?: string }; frames: number }[], cancelled: 0, aacAdded: 0, started: false }));
+
+vi.mock("mediabunny", () => {
+  class Source {
+    frames = 0;
+    constructor(_from: unknown, readonly config: { codec: string; fullCodecString?: string }) {}
+    add() { bunny.started = true; this.frames += 1; return bunny.stuck ? new Promise(() => {}) : Promise.resolve(); }
+    close() {}
+  }
+  return {
+    canEncodeVideo: async (codec: string, { fullCodecString, height }: { fullCodecString?: string; height: number }) => {
+      if (bunny.small && codec === "avc" && height > 1280) return false;
+      if (bunny.throws && fullCodecString) throw new TypeError("Type error");
+      return bunny.video.has(codec);
+    },
+    canEncodeAudio: async (codec: string) => bunny.audio.has(codec),
+    Quality: class {},
+    Mp4OutputFormat: class {},
+    WebMOutputFormat: class {},
+    BufferTarget: class { buffer: ArrayBuffer | null = null; },
+    CanvasSource: Source,
+    AudioBufferSource: class extends Source { constructor(config: { codec: string }) { super(null, config); } add() { return Promise.resolve(); } },
+    Output: class {
+      source!: Source;
+      constructor(readonly options: { target: { buffer: ArrayBuffer | null } }) {}
+      addVideoTrack(source: Source) { this.source = source; }
+      addAudioTrack() {}
+      async start() {}
+      async finalize() { if (bunny.breaks && this.source.config.codec === "avc") throw new Error("encoder stopped"); bunny.made.push({ video: this.source.config, frames: this.source.frames }); this.options.target.buffer = new ArrayBuffer(8); }
+      async cancel() { bunny.cancelled += 1; }
+    },
+  };
+});
+vi.mock("@mediabunny/aac-encoder", () => ({ registerAacEncoder: () => { if (bunny.noDownload) throw new Error("offline"); bunny.aacAdded += 1; bunny.audio.add("aac"); } }));
+
+import { makeVideo, timing, videoSize } from "@/components/post/video";
+
+const pen = { fillStyle: "", fillRect: vi.fn(), drawImage: vi.fn() };
+const picture = { width: 1080, height: 1920 } as HTMLCanvasElement;
+const VOICE = btoa("a sound");
+
+beforeEach(() => {
+  Object.assign(bunny, { video: new Set(["avc", "vp9"]), audio: new Set(["aac", "opus"]), stuck: false, throws: false, small: false, breaks: false, noDownload: false, made: [], cancelled: 0, aacAdded: 0, started: false });
+  vi.stubGlobal("VideoEncoder", class {});
+  vi.stubGlobal("document", { createElement: () => ({ getContext: () => pen }) });
+  vi.stubGlobal("OfflineAudioContext", class {
+    destination = {};
+    constructor(_channels: number, private length: number, private rate: number) {}
+    async decodeAudioData() { return { duration: 2 }; }
+    createBufferSource() { return { connect() {}, start() {} }; }
+    async startRendering() { return { duration: this.length / this.rate }; }
+  });
+});
+afterEach(() => {
+  vi.useRealTimers();
+  vi.unstubAllGlobals();
+});
+
+describe("makeVideo", () => {
+  it("makes a six second MP4", async () => {
+    const file = await makeVideo(picture, VOICE);
+    expect([file?.name, file?.type]).toEqual(["talking-post.mp4", "video/mp4"]);
+    expect(bunny.made).toEqual([{ video: expect.objectContaining({ codec: "avc", fullCodecString: "avc1.42e028" }), frames: 90 }]);
+    expect(bunny.aacAdded).toBe(0);
+  });
+
+  it("brings its own AAC encoder when the browser has none, instead of giving up on MP4", async () => {
+    bunny.audio.delete("aac");
+    expect((await makeVideo(picture, VOICE))?.type).toBe("video/mp4");
+    expect(bunny.aacAdded).toBe(1);
+  });
+
+  it("makes a smaller MP4 before it settles for a WebM", async () => {
+    bunny.small = true;
+    expect((await makeVideo(picture, VOICE))?.type).toBe("video/mp4");
+    expect(pen.drawImage).toHaveBeenLastCalledWith(picture, 0, 0, 720, 1280);
+  });
+
+  it.each([["fails half way", "breaks"], ["can't get the AAC encoder", "noDownload"]] as const)("falls back to a WebM when MP4 %s", async (_what, problem) => {
+    bunny.audio.delete("aac");
+    bunny[problem] = true;
+    expect((await makeVideo(picture, VOICE))?.type).toBe("video/webm");
+  });
+
+  it("tries another kind of H.264 when the browser throws on the first", async () => {
+    bunny.throws = true;
+    expect((await makeVideo(picture, VOICE))?.type).toBe("video/mp4");
+    expect(bunny.made[0].video.fullCodecString).toBeUndefined();
+  });
+
+  it("makes a WebM only when MP4 isn't possible", async () => {
+    bunny.video.delete("avc");
+    const file = await makeVideo(picture, VOICE);
+    expect([file?.name, file?.type]).toEqual(["talking-post.webm", "video/webm"]);
+  });
+
+  it.each([
+    ["has no video encoder", () => vi.stubGlobal("VideoEncoder", undefined)],
+    ["has no sound tools", () => vi.stubGlobal("OfflineAudioContext", undefined)],
+    ["can't make any kind of video", () => bunny.video.clear()],
+  ])("gives null when the browser %s", async (_what, breakIt) => {
+    breakIt();
+    expect(await makeVideo(picture, VOICE)).toBeNull();
+  });
+
+  it("gives null for a sound it can't read", async () => {
+    expect(await makeVideo(picture, "%%%")).toBeNull();
+  });
+
+  it("gives up on a browser that never finishes", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    bunny.stuck = true;
+    const making = makeVideo(picture, VOICE);
+    while (!bunny.started) await new Promise((resolve) => setImmediate(resolve));
+    await vi.advanceTimersByTimeAsync(45_000);
+    expect(await making).toBeNull();
+    expect(bunny.cancelled).toBe(1);
+  });
+});
+
+describe("the shape of the video", () => {
+  it("lasts at least six seconds and never cuts a long name", () => {
+    expect(timing(2).seconds).toBe(6);
+    const long = timing(9);
+    expect(long.seconds).toBeGreaterThan(long.voiceAt + 9);
+  });
+
+  it.each([
+    [1080, 1920, 1080, 1920],
+    [1080, 1350, 1080, 1350],
+    [2160, 3840, 1080, 1920],
+    [1001, 1251, 1002, 1252],
+  ])("turns %i x %i into %i x %i", (width, height, w, h) => {
+    expect(videoSize(width, height)).toEqual({ width: w, height: h });
+  });
+});

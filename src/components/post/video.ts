@@ -1,0 +1,169 @@
+// Makes a talking post on the person's own device: the picture stays on the
+// screen while the voice says their name. Nothing is uploaded.
+
+import type { AudioEncodingConfig, OutputFormat, VideoEncodingConfig } from "mediabunny";
+
+/** Shorter than this and WhatsApp Status is over before people look up. */
+const MIN_SECONDS = 6;
+const SILENCE_BEFORE = 0.7;
+const SILENCE_AFTER = 1;
+/** The picture does not move. This many still plays everywhere and keeps the file small. */
+const FRAMES_PER_SECOND = 15;
+const SAMPLE_RATE = 48_000;
+/** WhatsApp Status is 1080 x 1920. Some phones can only encode a smaller one. */
+const LONGEST_SIDES = [1920, 1280] as const;
+/** Some browsers say they can make a video and then never finish. */
+const GIVE_UP_AFTER_MS = 45_000;
+
+type Bunny = typeof import("mediabunny");
+
+interface Recipe {
+  size: { width: number; height: number };
+  format: OutputFormat;
+  type: string;
+  extension: string;
+  video: VideoEncodingConfig;
+  audio: AudioEncodingConfig;
+}
+
+/**
+ * How long the video is, and when the voice starts in it.
+ * @param voiceSeconds length of the voice
+ */
+export function timing(voiceSeconds: number): { seconds: number; voiceAt: number } {
+  return { seconds: Math.max(MIN_SECONDS, SILENCE_BEFORE + voiceSeconds + SILENCE_AFTER), voiceAt: SILENCE_BEFORE };
+}
+
+/** The size of the video. Encoders need even numbers. */
+export function videoSize(width: number, height: number, longest: number = LONGEST_SIDES[0]): { width: number; height: number } {
+  const scale = Math.min(1, longest / Math.max(width, height));
+  const even = (side: number) => Math.max(2, Math.round((side * scale) / 2) * 2);
+  return { width: even(width), height: even(height) };
+}
+
+/** The voice with silence around it, in stereo, because some players skip mono. */
+async function soundTrack(audioBase64: string): Promise<AudioBuffer> {
+  const bytes = Uint8Array.from(atob(audioBase64), (letter) => letter.charCodeAt(0));
+  // An offline context needs no tap from the person, and changes the sample rate by itself.
+  const voice = await new OfflineAudioContext(2, 1, SAMPLE_RATE).decodeAudioData(bytes.buffer);
+  const { seconds, voiceAt } = timing(voice.duration);
+  const mix = new OfflineAudioContext(2, Math.ceil(seconds * SAMPLE_RATE), SAMPLE_RATE);
+  const player = mix.createBufferSource();
+  player.buffer = voice;
+  player.connect(mix.destination);
+  player.start(voiceAt);
+  return mix.startRendering();
+}
+
+/** Asks the browser, and takes an error as a no. Safari throws for some settings. */
+const can = (question: Promise<boolean>) => question.catch(() => false);
+
+/** Every way this browser says it can make the video, best first. */
+async function* recipes(bunny: Bunny, picture: { width: number; height: number }): AsyncGenerator<Recipe> {
+  const { canEncodeAudio, canEncodeVideo, Mp4OutputFormat, Quality, WebMOutputFormat } = bunny;
+  const quality = new Quality({ bitrate: 2_500_000 });
+  const sound = { numberOfChannels: 2, sampleRate: SAMPLE_RATE, quality: new Quality({ bitrate: 128_000 }) };
+  const canShow = (codec: "avc" | "vp9" | "vp8", size: { width: number; height: number }, fullCodecString?: string) =>
+    can(canEncodeVideo(codec, { ...size, frameRate: FRAMES_PER_SECOND, quality, fullCodecString }));
+
+  let aac: boolean | undefined;
+  // A smaller MP4 is better than a WebM, because WhatsApp may not play a WebM.
+  for (const longest of LONGEST_SIDES) {
+    const size = videoSize(picture.width, picture.height, longest);
+    // Baseline first: iOS 26.2 was seen to freeze on the others (mediabunny issue 587).
+    for (const fullCodecString of ["avc1.42e028", undefined]) {
+      if (!(await canShow("avc", size, fullCodecString))) continue;
+      aac ??= (await can(canEncodeAudio("aac", sound))) || (await can(addAac().then(() => canEncodeAudio("aac", sound))));
+      if (!aac) break;
+      yield { size, format: new Mp4OutputFormat({ fastStart: "in-memory" }), type: "video/mp4", extension: "mp4", video: { codec: "avc", quality, keyFrameInterval: 1, fullCodecString }, audio: { codec: "aac", quality: sound.quality } };
+    }
+  }
+  const size = videoSize(picture.width, picture.height);
+  for (const codec of ["vp9", "vp8"] as const) {
+    if ((await canShow(codec, size)) && (await can(canEncodeAudio("opus", sound)))) {
+      yield { size, format: new WebMOutputFormat(), type: "video/webm", extension: "webm", video: { codec, quality, keyFrameInterval: 1 }, audio: { codec: "opus", quality: sound.quality } };
+    }
+  }
+}
+
+/** Older iPhones and Linux have no AAC encoder, so theirs is downloaded. */
+const addAac = () => import("@mediabunny/aac-encoder").then(({ registerAacEncoder }) => registerAacEncoder());
+
+/** A copy at the right size. A see-through picture would turn black in a video, so it gets a white back. */
+function still(picture: HTMLCanvasElement, { width, height }: { width: number; height: number }): HTMLCanvasElement {
+  const copy = document.createElement("canvas");
+  copy.width = width;
+  copy.height = height;
+  const pen = copy.getContext("2d");
+  if (!pen) throw new Error("No canvas");
+  pen.fillStyle = "#ffffff";
+  pen.fillRect(0, 0, width, height);
+  pen.drawImage(picture, 0, 0, width, height);
+  return copy;
+}
+
+async function encode(bunny: Bunny, recipe: Recipe, picture: HTMLCanvasElement, sound: AudioBuffer, stopped: AbortSignal): Promise<File | null> {
+  const target = new bunny.BufferTarget();
+  const output = new bunny.Output({ format: recipe.format, target });
+  const cancel = () => void output.cancel().catch(() => undefined);
+  stopped.addEventListener("abort", cancel, { once: true });
+  try {
+    const frames = new bunny.CanvasSource(still(picture, recipe.size), recipe.video);
+    const voice = new bunny.AudioBufferSource(recipe.audio);
+    output.addVideoTrack(frames, { frameRate: FRAMES_PER_SECOND });
+    output.addAudioTrack(voice);
+    await output.start();
+    const count = Math.ceil(sound.duration * FRAMES_PER_SECOND);
+    const addFrames = async () => {
+      for (let frame = 0; frame < count && !stopped.aborted; frame += 1) await frames.add(frame / FRAMES_PER_SECOND, 1 / FRAMES_PER_SECOND);
+      frames.close();
+    };
+    await Promise.all([addFrames(), voice.add(sound).then(() => voice.close())]);
+    if (stopped.aborted) return null;
+    await output.finalize();
+    return target.buffer ? new File([target.buffer], `talking-post.${recipe.extension}`, { type: recipe.type }) : null;
+  } catch (error) {
+    cancel();
+    throw error;
+  } finally {
+    stopped.removeEventListener("abort", cancel);
+  }
+}
+
+async function make(picture: HTMLCanvasElement, audioBase64: string, stopped: AbortSignal): Promise<File | null> {
+  // Downloaded only when somebody asks for a video.
+  const [bunny, sound] = await Promise.all([import("mediabunny"), soundTrack(audioBase64)]);
+  for await (const recipe of recipes(bunny, picture)) {
+    if (stopped.aborted) return null;
+    // An encoder can say yes and still fail, so the next way gets a try.
+    const file = await encode(bunny, recipe, picture, sound, stopped).catch(() => null);
+    if (file) return file;
+  }
+  return null;
+}
+
+/**
+ * A short video of the picture with the voice in it. MP4 where the browser can
+ * make one, else WebM. Null when it can't make either, so the page can keep
+ * offering the picture.
+ *
+ * Browsers open their share sheet only soon after a tap, and this takes a few
+ * seconds. So make the video first and share it with a second tap.
+ *
+ * @param audioBase64 the WAV from POST /api/post/voice
+ */
+export async function makeVideo(picture: HTMLCanvasElement, audioBase64: string): Promise<File | null> {
+  if (typeof VideoEncoder === "undefined" || typeof OfflineAudioContext === "undefined") return null;
+  const stop = new AbortController();
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    const late = new Promise<null>((resolve) => {
+      timer = setTimeout(() => { stop.abort(); resolve(null); }, GIVE_UP_AFTER_MS);
+    });
+    return await Promise.race([make(picture, audioBase64, stop.signal), late]);
+  } catch {
+    return null;
+  } finally {
+    clearTimeout(timer);
+  }
+}
