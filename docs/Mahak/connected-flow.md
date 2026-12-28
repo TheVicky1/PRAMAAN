@@ -1,0 +1,43 @@
+# One connected flow
+
+Say your name once, and every page after that already knows you.
+
+## What changed
+
+| Step | Before | Now |
+|---|---|---|
+| Landing page | The main button opened the organiser sign-in | "Say your name" starts a badge. Someone with a badge sees "See your badge" |
+| Waiting for approval | Nothing to do | "Been to the event already?" opens the studio for that event, with the name and language from the badge |
+| Approval | Only shown on the badge page | Shown at the top of every page |
+| Naam Yatra | No page linked to it | The landing page opens a saved journey to show how a name breaks. It ends with "Get your badge" |
+| End of the name test | A dead end | Leads to the scores, and from there to a badge |
+| Telling the story | Names were spelled the way Sarvam heard them | "Did I get these names right?" A tap fixes a teammate or college, and every post keeps that spelling |
+| After making a post | A dead end | "Make another post", or a badge for people who have none |
+| Scanning a valid badge | A dead end | "Get yours" for the same event |
+| Organiser's event page | No way to see the participant's side | "Try it as a participant" and "See the public page" |
+
+Every page now has the same header. The landing page has the same menu over its own artwork.
+
+## How it works
+
+- `src/components/app/me.ts` keeps the last badge opened on this phone: its id, status, language, both names and the event.
+- `src/components/app/MeStrip.tsx` shows it with one next step. It asks for the badge's status every 15 seconds while it waits.
+- `src/components/app/SiteHeader.tsx` is the header. The menu is hidden while a badge is being made, so nobody loses their work.
+- `src/components/app/NextStep.tsx` is the box at the end of a page.
+- `src/lib/post/names.ts` finds and replaces a name in the story. The names come from the same Sarvam request as the question, so there are no extra calls.
+- The name test and its scores are no longer part of a visitor's way. The footer and the start page link to them.
+
+## Privacy
+
+- The name stays in the phone's storage. It is never put into a link.
+- "Not you?" clears it from the strip and the forms. The badge itself still opens from the event link on that phone.
+- The strip is hidden on the page that opens after a scan, so a volunteer never sees two names at once.
+- "Get yours" carries only the event. It is not shown for a badge that is not valid.
+
+Tests: `tests/connected-flow.test.ts` and `tests/issue-72-post.test.ts`.
+
+## Screenshots
+
+![A name that breaks on the landing page](screenshots/connected-flow/names-break.jpg)
+![Fixing a name in the studio](screenshots/connected-flow/fix-a-name.jpg)
+![The waiting page](screenshots/connected-flow/waiting.jpg)
