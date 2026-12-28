@@ -25,7 +25,8 @@
 ## 3. Fallbacks & Edge Cases
 
 - No rejected clip yet: "Not enough data yet", never 0%.
-- No results yet: the page explains the tests and hides the empty charts and the export.
+- No results yet: the page explains the four tests and hides the empty charts and the export.
+- "Add your name" is always on the page and opens the submit form (#18).
 - Database down: the page says so, and both routes answer 503 without error details.
 - Examples need `consent_publish_name = true` and only cover own name, surname, hometown and college. Parents' names and addresses are never shown.
 - A recording can hold more than the name. Transcripts that are much longer than the name, or have 4 digits in a row, are left out of the examples. They still count in the totals.
