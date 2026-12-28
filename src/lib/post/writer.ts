@@ -302,7 +302,7 @@ export async function bothScripts(name: string, languageCode: LanguageCode, deps
   return { english, native: isNative ? name : other || name };
 }
 
-export const LOOKS = ["story", "burst", "bubble", "arch", "name", "poster"] as const;
+export const LOOKS = ["story", "burst", "bubble", "note", "name", "poster"] as const;
 export type Look = (typeof LOOKS)[number];
 
 const ChangeSchema = z.object({
@@ -338,7 +338,7 @@ export async function changePost({ post, wish, voice, languageCode, event, said 
           'Reply with JSON only: {"post","background","design","photo"}.',
           "post: if they want different words, an object with all six values (headline, detail, linkedin, whatsapp, x, instagram) written again the way they ask. Shorter means about half the words. If they only ask about the picture, post is null.",
           "background: a colour like #1d4ed8 if they ask for a colour, else null.",
-          "design: only if they ask for a different design or layout, one of story (dark, big letters), burst (rays), bubble (chat bubble), arch (palace arch), name (big name), poster. Else null.",
+          "design: only if they ask for a different design or layout, one of story (dark, big letters), burst (rays), bubble (chat bubble), note (thank-you note on paper), name (big name), poster. Else null.",
           "photo: true only if they ask to add their photo.",
           `Rules: ${RULES} They may add new facts in their request, and you may use those.`,
           `Language: ${languageRule(voice, languageCode).replace("all six values", "the values")}`,

@@ -8,7 +8,7 @@ export const TEMPLATES = [
   { id: "story", name: "Big words" },
   { id: "burst", name: "Rays" },
   { id: "bubble", name: "Chat" },
-  { id: "arch", name: "Arch" },
+  { id: "note", name: "Note" },
   { id: "name", name: "Big name" },
   { id: "poster", name: "Poster" },
   { id: "badge", name: "Your badge" },
@@ -16,7 +16,7 @@ export const TEMPLATES = [
 export type TemplateId = (typeof TEMPLATES)[number]["id"];
 
 /** Each kind of post starts with its own look, so the four never look alike. */
-export const FIRST_LOOK: Record<Angle, TemplateId> = { story: "story", proud: "burst", funny: "bubble", thanks: "arch" };
+export const FIRST_LOOK: Record<Angle, TemplateId> = { story: "story", proud: "burst", funny: "bubble", thanks: "note" };
 
 export const FONTS = {
   painted: "Painted",
@@ -87,7 +87,7 @@ export const unitOf = (platform: Platform) => Math.min(PLATFORM[platform].width,
 
 export function backgroundOf(design: Design, event: PublicEvent): string {
   const { primaryColor, accentColor } = event.themeConfig;
-  return design.background ?? { story: INK, burst: accentColor, bubble: PINK, badge: accentColor, name: primaryColor, poster: CREAM, arch: primaryColor }[design.template];
+  return design.background ?? { story: INK, burst: accentColor, bubble: PINK, badge: accentColor, name: primaryColor, poster: CREAM, note: primaryColor }[design.template];
 }
 
 const letters = (text: string) =>
@@ -201,15 +201,15 @@ function templateLayers(design: Design, facts: PictureFacts): Layer[] {
         ...title(90, 5.4, onBlock),
       ];
     }
-    case "arch": {
-      const inside = { color: INK, width: 64 };
+    case "note": {
+      const written = { color: INK, align: "left", width: 72 } as const;
       return [
-        ...title(8.5, 6.4),
-        ...face(35, 30),
-        ...headline(photo ? 55 : 42, photo ? 9 : 10.5, photo ? 2 : 4, inside),
-        ...detail(photo ? 67 : 64.5, 4.6, inside),
-        ...native(photo ? 77 : 76.5, 8, 1, inside),
-        ...english(photo ? 86 : 85.5, 4.8, inside),
+        ...headline(photo ? 49 : 32, photo ? 9 : 13, photo ? 2 : 4, written),
+        ...detail(photo ? 61.5 : 56, 5, written),
+        ...face(27, 28, 30),
+        ...title(photo ? 70.5 : 68, 4.6, { ...written, color: "#55506f" }),
+        ...native(80, 7.4, 1, { ...written, font: "painted" }),
+        ...english(86.5, 4.2, written),
       ];
     }
   }

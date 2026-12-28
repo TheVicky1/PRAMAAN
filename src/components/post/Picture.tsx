@@ -135,15 +135,18 @@ function Backdrop({ design, facts, unit, background }: { design: Design; facts: 
           <div style={{ position: "absolute", left: 0, right: 0, top: 0, height: unit * 2.5, background: accentColor }} />
         </>
       );
-    case "arch":
+    case "note": {
+      // A page from a notebook. It must never look like a badge, because anyone can make one.
+      const line = unit * 7.5;
+      const tape = (side: "left" | "right"): CSSProperties => ({ position: "absolute", [side]: "3%", top: "5.5%", width: unit * 20, height: unit * 6, background: accentColor, opacity: 0.92, transform: `rotate(${side === "left" ? -32 : 32}deg)` });
       return (
-        <div
-          style={{
-            position: "absolute", left: "10%", right: "10%", top: "16%", bottom: "7.5%", background: "#ffffff",
-            border: `${unit * 1.6}px solid ${accentColor}`, borderRadius: `50% 50% ${unit * 2}px ${unit * 2}px / ${unit * 34}px ${unit * 34}px ${unit * 2}px ${unit * 2}px`,
-          }}
-        />
+        <>
+          <div style={{ position: "absolute", left: "7%", right: "7%", top: "7%", bottom: "7.5%", background: `repeating-linear-gradient(#fffdf6 0 ${line - unit * 0.3}px, #cfe0ee ${line - unit * 0.3}px ${line}px)` }} />
+          <div style={tape("left")} />
+          <div style={tape("right")} />
+        </>
       );
+    }
   }
 }
 
