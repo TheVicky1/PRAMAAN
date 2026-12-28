@@ -6,6 +6,7 @@ import { POST as writeRoute } from "@/app/api/post/write/route";
 import { X_LIMIT, lengthOnX } from "@/components/card/captions";
 import { TEMPLATES, addLayer, changeLayer, fitSize, layersOf, newDesign, removeLayer, sizeRange, startHistory, step, switchTemplate, undo, unitOf, type Design, type PictureFacts } from "@/components/post/design";
 import { applyChange, captionFor, ownEvent } from "@/components/post/made";
+import { BadgePreview } from "@/components/organiser/BadgePreview";
 import { eventOnThisPhone, findMyBadge } from "@/components/post/my-badge";
 import { Picture } from "@/components/post/Picture";
 import { PLATFORM, openLink, postText } from "@/components/post/platforms";
@@ -15,7 +16,8 @@ import type { PublicEvent } from "@/lib/events/public-event";
 import { resetRateLimits } from "@/lib/intake/guards";
 import { ANGLES, PLATFORMS, TEXT_LIMIT, readyPost, voicesFor, withTags, type PostText } from "@/lib/post/posts";
 import { showsUntoldGender } from "@/lib/post/gender";
-import { CHATS_PER_MINUTE, bothScripts, changePost, understand, writePost } from "@/lib/post/writer";
+import { CHATS_PER_MINUTE, SCRIPTS_PER_MINUTE } from "@/lib/post/share";
+import { bothScripts, changePost, understand, writePost } from "@/lib/post/writer";
 
 const CARD_ID = "7c9e6679-7425-40de-944b-e07fc1f90ae7";
 const event: PublicEvent = {
@@ -69,7 +71,7 @@ it("offers Hinglish only to Hindi speakers", () => {
 describe("the writer", () => {
   const deps = (...replies: unknown[]) => {
     const chatComplete = vi.fn(async (_request: { messages: { role: string; content: string }[] }) => { void _request; const next = replies.shift(); return typeof next === "string" ? next : JSON.stringify(next); });
-    return { chatComplete, transliterateName: vi.fn(async ({ targetLanguageCode }: { targetLanguageCode: string }) => (targetLanguageCode === "en-IN" ? "karthik rao" : "ऐश्वर्या")) };
+    return { take: vi.fn(), giveBack: vi.fn(), chatComplete, transliterateName: vi.fn(async ({ targetLanguageCode }: { targetLanguageCode: string }) => (targetLanguageCode === "en-IN" ? "karthik rao" : "ऐश्वर्या")) };
   };
   const fine = { lines: [{ line: 1, kind: "same" }, { line: 2, kind: "style" }] };
   const madeUp = { lines: [{ line: 1, kind: "new" }] };
@@ -114,6 +116,24 @@ describe("the writer", () => {
     expect(seen.chatComplete.mock.calls[0][0].messages[1].content).not.toContain("दादी");
   });
 
+  it("converts an answer once for the four mixed posts", async () => {
+    const seen = deps(post, post, post, post, fine, fine, fine, fine);
+    await Promise.all(ANGLES.map((angle) => writePost({ ...request, angle, voice: "mixed", said: ["दादी के लिए"] }, seen)));
+    expect(seen.transliterateName).toHaveBeenCalledTimes(1);
+  });
+
+  it("tells the checker that it happened at the event", async () => {
+    const seen = deps(post, fine);
+    await writePost({ ...request, said: [...said] }, seen);
+    expect(seen.chatComplete.mock.calls[1][0].messages[1].content).toContain("This happened at Sangam Hackathon.");
+  });
+
+  it("keeps links and names in the captions nobody asked to change", async () => {
+    const edited = { ...post, linkedin: "Thank you @ravi!\n\n#proud https://good.example/x" };
+    const changed = await changePost({ ...about, said: [...said], voice: "english", post: edited, wish: "Make WhatsApp shorter" }, deps({ post: { ...edited, whatsapp: "Built it." } }, fine));
+    expect(changed!.post).toEqual({ ...edited, whatsapp: "Built it." });
+  });
+
   it("finds the name, the event and one question", async () => {
     expect(await understand("…", "hi-IN", deps({ name: "Asha", event: "null", question: "क्यों?" }))).toEqual({ name: "Asha", event: "", question: "क्यों?" });
     expect(await understand("…", "hi-IN", deps("sorry"))).toEqual({ name: "", event: "", question: "" });
@@ -141,7 +161,7 @@ describe("a spoken change", () => {
     const next = applyChange({ text: post, design }, { post: { ...post, headline: "New" }, background: "#112233", design: null });
     expect(next.design).toMatchObject({ background: "#112233", photo: "data:,", changes: { headline: { x: 30 } } });
     expect(next.design.changes.headline.text).toBeUndefined();
-    expect(applyChange({ text: post, design }, { post: null, background: null, design: "arch" })).toMatchObject({ text: post, design: { template: "arch", photo: "data:," } });
+    expect(applyChange({ text: post, design }, { post: null, background: null, design: "note" })).toMatchObject({ text: post, design: { template: "note", photo: "data:," } });
   });
 });
 
@@ -186,6 +206,21 @@ describe("the routes", () => {
     expect(codes.at(-1)).toBe(503);
     expect(fetch).toHaveBeenCalledTimes(CHATS_PER_MINUTE);
   });
+
+  it("finish as many posts as they can when ten people come at once", async () => {
+    sarvam(JSON.stringify({ ...post, lines: [{ line: 1, kind: "same" }] }));
+    const codes = await Promise.all(Array.from({ length: 40 }, async (_, call) => (await writeRoute(send(body, `4.4.4.${call}`))).status));
+    expect(codes.filter((code) => code === 200)).toHaveLength(CHATS_PER_MINUTE / 2);
+    expect(fetch).toHaveBeenCalledTimes(CHATS_PER_MINUTE);
+  });
+
+  it("leave enough script conversions for badges, and still give the name back", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => Response.json({ transliterated_text: "आशा" })));
+    let last: unknown;
+    for (let call = 0; call < SCRIPTS_PER_MINUTE + 5; call += 1) last = await (await nameRoute(send({ name: "Asha", languageCode: "hi-IN" }, `5.5.5.${call}`))).json();
+    expect(last).toEqual({ english: "Asha", native: "Asha" });
+    expect(fetch).toHaveBeenCalledTimes(SCRIPTS_PER_MINUTE);
+  });
 });
 
 describe("a man or a woman", () => {
@@ -207,7 +242,8 @@ describe("a man or a woman", () => {
   });
 
   it("leaves lines alone that don't show it", () => {
-    for (const line of ["मुझे डर लगा।", "मैंने एक app बनाया।", "दादी पर्ची सुन रही थी।", "ऐप रात को चला था।", "हम रात भर काम कर रहे थे।", "The main data hub worked.", "Humne app banaya tha."]) {
+    for (const line of ["मुझे डर लगा।", "मैंने एक app बनाया।", "दादी पर्ची सुन रही थी।", "ऐप रात को चला था।", "हम रात भर काम कर रहे थे।", "The main data hub worked.", "Humne app banaya tha.",
+      "मी ते app बनवलं.", "मी आणि माझे मित्र तिथे भेटलो.", "मी स्टेजवर होतं ते सांगितलं.", "मैं और मेरी टीम वहाँ थे, डेमो बंद हो गया था।", "मैं खुश था पर डेमो बंद हो गया था।", "Main aur meri team wahan the, demo band ho gaya tha."]) {
       expect([line, showsUntoldGender(line, [])]).toEqual([line, false]);
     }
   });
@@ -233,6 +269,14 @@ describe("the design", () => {
       const html = renderToStaticMarkup(h(Picture, { design: { ...newDesign(template), photo }, facts, platform: "x" }));
       for (const text of [facts.headline, facts.detail, "Kartik Rao", "ராவ்", "Vaigai Hack Night"]) expect(html).toContain(text);
       expect(html.includes("data:image/jpeg")).toBe(photo !== null);
+    }
+  });
+
+  it("draws nothing like a badge for people who have none", () => {
+    const badgeHtml = renderToStaticMarkup(h(BadgePreview, { event, issuerName: event.issuerName, holder }));
+    expect(badgeHtml).toContain("50% 50%");
+    for (const { id } of TEMPLATES.filter((template) => template.id !== "badge")) {
+      expect(renderToStaticMarkup(h(Picture, { design: newDesign(id), facts, platform: "linkedin" }))).not.toContain("50% 50%");
     }
   });
 
@@ -288,9 +332,9 @@ describe("the design", () => {
     let design: Design = { ...addLayer(newDesign(), "added-1", "Hi", true), photo: "data:," };
     design = changeLayer(design, { id: "headline", kind: "text" }, { text: "Hello!", x: 10 });
     design = changeLayer(design, { id: "added-1", kind: "text" }, { x: 20 });
-    const next = switchTemplate({ ...design, background: "#ffffff" }, "arch");
+    const next = switchTemplate({ ...design, background: "#ffffff" }, "note");
     expect(next.changes).toEqual({ headline: { text: "Hello!" }, "added-1": { x: 20 } });
-    expect(next).toMatchObject({ template: "arch", background: null, photo: "data:," });
+    expect(next).toMatchObject({ template: "note", background: null, photo: "data:," });
     expect(next.added).toHaveLength(1);
   });
 
