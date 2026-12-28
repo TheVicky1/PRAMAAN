@@ -3,7 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { cache } from "react";
 import { BadgePreview } from "@/components/organiser/BadgePreview";
-import { PRIMARY, PageTitle } from "@/components/organiser/ui";
+import { PRIMARY, PageTitle, SECONDARY } from "@/components/organiser/ui";
 import { eventLink } from "@/lib/events/links";
 import { loadPublicEvent } from "@/lib/events/public-event";
 import { siteOrigin } from "@/lib/events/site-origin";
@@ -53,6 +53,8 @@ export default async function PublicEventPage({ params }: Props) {
         <p className="mt-6 max-w-[40ch] text-xl leading-snug">Going to this event? Say your name in your own language and get a badge with it written in English and in your script.</p>
         <Link href={`/participate/${event.id}`} className={`mt-6 ${PRIMARY}`}>Get your badge</Link>
         <p className="mt-3 max-w-[40ch] text-lg leading-snug text-ink-soft">The organiser checks every badge before it can be used.</p>
+        <p className="mt-8 max-w-[40ch] text-xl leading-snug">Already been there? Talk for 20 seconds and get a finished post about it.</p>
+        <Link href={`/post?event=${event.id}`} className={`mt-4 ${SECONDARY}`}>Make your post</Link>
       </div>
       <figure>
         <BadgePreview event={event} issuerName={event.issuerName} />
