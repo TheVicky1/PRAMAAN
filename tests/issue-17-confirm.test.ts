@@ -83,7 +83,7 @@ describe("POST /api/cards/confirm", () => {
     const draft = signed();
     const res = await send({ draftToken: signDraft(draft) });
     expect(res.status).toBe(201);
-    expect(await res.json()).toEqual({ cardId: draft.cardId, status: "pending", sentEarlier: false });
+    expect(await res.json()).toEqual({ cardId: draft.cardId, status: "pending", sentEarlier: false, claimToken: expect.any(String) });
     expect(reasons()).toEqual([]);
   });
 
@@ -91,9 +91,9 @@ describe("POST /api/cards/confirm", () => {
     const draft = signed();
     const corrected = afterVoiceCorrection(draft, { ...draft.draft, fields: { college: "IIT Delhi", role: "Mentor" } });
     const sent = [draft, draft, corrected].map(async (one) => (await send({ draftToken: signDraft(one) })).json());
-    const saved = { cardId: draft.cardId, status: "pending", sentEarlier: false };
+    const saved = { cardId: draft.cardId, status: "pending", sentEarlier: false, claimToken: expect.any(String) };
     // The change came too late, and the holder is told so.
-    expect(await Promise.all(sent)).toEqual([saved, saved, { ...saved, sentEarlier: true }]);
+    expect(await Promise.all(sent)).toEqual([saved, saved, { ...saved, sentEarlier: true, claimToken: expect.any(String) }]);
     expect(cards.size).toBe(1);
     expect(JSON.parse(String([...cards.values()][0][6])).college).toBe("IIT Madras");
   });

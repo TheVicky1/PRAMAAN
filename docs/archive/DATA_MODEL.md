@@ -69,6 +69,18 @@ Stores issued and pending participant badges. `id` is a random UUID used directl
 | `approved_by` | `uuid` | `REFERENCES organisers(id) ON DELETE SET NULL` | Organiser who approved the card |
 | `approved_at` | `timestamptz` | `NULL` | Issuance timestamp shown on `/verify/[cardId]` |
 | `created_at` | `timestamptz` | `NOT NULL DEFAULT now()` | Creation timestamp |
+| `participant_id` | `uuid` | `REFERENCES participants(id) ON DELETE SET NULL` | Account the badge is saved to. `NULL` until its holder saves it |
+
+### 3a. `participants`
+People who made a badge and want to find it again. Separate from `organisers`.
+
+| Column | Type | Constraints | Description |
+| :--- | :--- | :--- | :--- |
+| `id` | `uuid` | `PRIMARY KEY DEFAULT gen_random_uuid()` | Participant UUID |
+| `email` | `text` | `UNIQUE NOT NULL` | Lowercased login email |
+| `name` | `text` | `NOT NULL` | Account name. The badge keeps its own name |
+| `password_hash` | `text` | `NOT NULL` | Same format as `organisers` |
+| `created_at` | `timestamptz` | `NOT NULL DEFAULT now()` | Account creation timestamp |
 
 ### 4. `agnipariksha_volunteers`
 Stores consented volunteers participating in the Indian Name Trial.

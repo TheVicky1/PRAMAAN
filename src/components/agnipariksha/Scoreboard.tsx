@@ -1,4 +1,5 @@
 import { Download } from "lucide-react";
+import Link from "next/link";
 import type { ReactNode } from "react";
 import { STEP_ORDER, percent } from "@/lib/agnipariksha/stats";
 import {
@@ -24,7 +25,12 @@ function Frame({ children }: { children: ReactNode }) {
   return (
     <div className="min-h-dvh bg-[#fff8e9] text-[#1b1642]">
       <header className="border-b-4 border-[#1b1642] bg-[#ffc72c]">
-        <p className="mx-auto max-w-4xl px-5 py-3 text-lg font-bold">Agnipariksha: the name test</p>
+        <div className="mx-auto flex max-w-4xl flex-wrap items-center justify-between gap-x-6 px-5 py-2 text-lg">
+          <p className="py-1 font-bold">Agnipariksha: the name test</p>
+          <Link href="/" className="rounded-sm py-1 font-semibold underline underline-offset-4 focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-[#2f44e0]">
+            Back to PRAMAAN
+          </Link>
+        </div>
       </header>
       <main className="mx-auto max-w-4xl px-5 pt-10 pb-20">{children}</main>
     </div>
@@ -229,18 +235,29 @@ export function Scoreboard({ stats }: { stats: AgniparikshaStatsResponse }) {
           ? `We tested ${stats.totalItems} real ${stats.totalItems === 1 ? "name" : "names"} of people and places in four ways. For the spoken test, the person who gave the name was the judge.`
           : "We are testing real names of people and places in four ways. No results are in yet."}
       </p>
+      <div className="mt-6 flex flex-wrap items-center gap-x-5 gap-y-2">
+        <Link href="/agnipariksha/submit" className={`${INK_BUTTON} bg-[#1b1642] text-lg text-[#fff8e9]`}>
+          Add your name
+        </Link>
+        <p className="text-[#55506f]">Takes about 8 minutes, in any of 10 languages. For ages 18 and up.</p>
+      </div>
+      <section aria-labelledby="tests" className="mt-12">
+        <h2 id="tests" className="mb-5 text-3xl font-bold">
+          The four tests
+        </h2>
+        <ul>
+          {hasData
+            ? stats.byStep.map((row) => <StepRow key={row.step} row={row} />)
+            : STEP_ORDER.map((step) => (
+                <li key={step} className="grid gap-x-10 gap-y-1 border-t-2 border-[#1b1642]/15 py-4 sm:grid-cols-[8rem_1fr] sm:items-baseline">
+                  <h3 className="text-2xl font-bold">{STEP[step].name}</h3>
+                  <p className="text-lg">{STEP[step].what}</p>
+                </li>
+              ))}
+        </ul>
+      </section>
       {hasData ? (
         <>
-          <section aria-labelledby="tests" className="mt-12">
-            <h2 id="tests" className="mb-5 text-3xl font-bold">
-              The four tests
-            </h2>
-            <ul>
-              {stats.byStep.map((row) => (
-                <StepRow key={row.step} row={row} />
-              ))}
-            </ul>
-          </section>
           <GapNumber stats={stats} />
           <LanguageTable stats={stats} />
           <Examples examples={stats.consentedExamples} />

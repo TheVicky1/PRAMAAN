@@ -35,6 +35,7 @@
 - [x] Dual-Script Card Renderer (`IdCard.tsx`) + PNG/PDF Download (Harshita, `#21`)
 - [x] Public QR Verification Page (`/verify/[cardId]`) with `VALID`/`REVOKED`/`EXPIRED` + *"Hear this name"* (Harshita, `#21`)
 - [x] Public Event Page (`/event/[eventId]`) + Ready-to-Post Social Kit (LinkedIn, X, WhatsApp + privacy-safe share image omitting ID/QR) (Harshita, `#21`)
+- [x] Participant accounts: separate login, saving a badge with a signed claim token, and "My badges" APIs (`/api/participant/*`) (Abhinav for Vicky, `#73`)
 
 ## Phase 4: Agnipariksha — Indian Name Trial Suite (Dec 27–28)
 - [x] Consent-first Volunteer Submission Portal (`/agnipariksha/submit`) (Harshita, `#18`)
