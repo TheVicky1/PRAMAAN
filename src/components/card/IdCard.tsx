@@ -1,13 +1,13 @@
 import type { Ref } from "react";
 import { QrCode } from "@/components/app/QrCode";
-import { BadgePreview } from "@/components/organiser/BadgePreview";
+import { BadgePreview, type BadgeHolder } from "@/components/organiser/BadgePreview";
 import type { PublicEvent } from "@/lib/events/public-event";
-import type { PublicVerifyResponse } from "@/types/pramaan";
+import type { CardStatus } from "@/types/pramaan";
 
 /** The organiser's badge design with a code that opens the live record. No code until it is approved. */
 export function IdCard({ event, card, link, ref }: {
   event: PublicEvent;
-  card: PublicVerifyResponse;
+  card: BadgeHolder & { status: CardStatus };
   /** The card's verify page. */
   link: string;
   /** The part that is downloaded. */
@@ -23,7 +23,7 @@ export function IdCard({ event, card, link, ref }: {
   );
   return (
     <div ref={ref} className="mx-auto w-full max-w-[22rem]">
-      <BadgePreview event={event} issuerName={card.issuerName} holder={card} footer={code} />
+      <BadgePreview event={event} issuerName={event.issuerName} holder={card} footer={code} />
     </div>
   );
 }

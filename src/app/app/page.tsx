@@ -11,12 +11,21 @@ export default function PlatformStartPage() {
     <>
       <h1 className="font-display text-[clamp(2.5rem,6vw,4rem)] leading-tight">Where to start</h1>
 
+      <div className="hand-drawn mt-6 flex flex-wrap items-center justify-between gap-x-8 gap-y-4 bg-white p-6 sm:px-8">
+        <p className="max-w-[46ch] text-xl leading-snug"><strong className="font-semibold">Just looking?</strong> Make a sample badge by speaking, or talk for 20 seconds and get a finished post. No account needed.</p>
+        <div className="flex flex-wrap gap-x-4 gap-y-3">
+          {[{ href: "/participate/demo", action: "Make a sample badge" }, { href: "/post", action: "Make a post" }].map(({ href, action }) => (
+            <Link key={href} href={href} className={`hand-drawn bg-signal px-6 py-2.5 text-lg font-semibold hover:bg-cream ${FOCUS}`}>{action}</Link>
+          ))}
+        </div>
+      </div>
+
       {/* The drawings are decorative: each panel's text already says where it goes. */}
-      <ul className="mt-8 grid gap-5 md:grid-cols-2">
+      <ul className="mt-5 grid gap-5 md:grid-cols-2">
         <li className="md:col-span-2">
           <Link href={organiser.href} className={`hand-drawn group grid h-full overflow-hidden bg-signal lg:grid-cols-[2fr_3fr] ${FOCUS}`}>
             <span className="flex flex-col items-start p-6 sm:p-9 max-lg:order-last">
-              <span className="font-display text-4xl sm:text-5xl">{organiser.label}</span>
+              <span className="font-display text-4xl sm:text-5xl">{organiser.choice}</span>
               <span className="mt-3 max-w-[30ch] text-xl leading-snug">{organiser.summary}</span>
               <span className="hand-drawn mt-7 bg-ink px-6 py-2.5 text-lg font-semibold text-white group-hover:bg-geru lg:mt-auto">
                 {organiser.action}
@@ -51,7 +60,7 @@ export default function PlatformStartPage() {
                 className="aspect-8/5 w-full border-b-[2.5px] border-ink object-cover"
               />
               <span className="flex grow flex-col items-start p-6 sm:p-8">
-                <span className="font-display text-3xl sm:text-4xl">{link.label}</span>
+                <span className="font-display text-3xl sm:text-4xl">{link.choice}</span>
                 <span className="mb-7 mt-2 max-w-[32ch] text-xl leading-snug">{link.summary}</span>
                 <span className={`hand-drawn mt-auto px-6 py-2.5 text-lg font-semibold ${button}`}>{link.action}</span>
               </span>

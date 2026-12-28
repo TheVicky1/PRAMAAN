@@ -10,10 +10,16 @@ import type {
 } from "@/types/pramaan";
 
 const TIMEOUT_MS = 90_000;
-const GENERIC = "Something went wrong. Try again.";
+export const GENERIC = "Something went wrong. Try again.";
+
+/** Limits can last a minute or a day. */
+function waitFor(seconds: number): string {
+  const [count, unit] = seconds < 120 ? [seconds, "second"] : seconds < 7200 ? [Math.ceil(seconds / 60), "minute"] : [Math.ceil(seconds / 3600), "hour"];
+  return `${count} ${unit}${count === 1 ? "" : "s"}`;
+}
 
 export class ParticipateError extends Error {
-  constructor(message: string, readonly code = "UNKNOWN", readonly status = 0) {
+  constructor(message: string, readonly code = "UNKNOWN", readonly status = 0, /** After too many requests, like "40 seconds". */ readonly wait = "") {
     super(message);
     this.name = "ParticipateError";
   }
@@ -47,7 +53,8 @@ export async function call<T>(path: string, init: RequestInit, signal: AbortSign
     response = await fetch(path, { ...init, signal: request.signal });
     // A crashed route answers with an HTML page, so the body may not be JSON.
     data = await response.json().catch((error: unknown) => {
-      if (error instanceof SyntaxError) return null;
+      // By name: Safari throws a DOMException here, not a SyntaxError.
+      if (error instanceof Error && error.name === "SyntaxError") return null;
       throw error;
     });
   } catch {
@@ -61,8 +68,8 @@ export async function call<T>(path: string, init: RequestInit, signal: AbortSign
 
   const { error, code } = (data ?? {}) as { error?: string; code?: string };
   if (response.status === 429) {
-    const seconds = Number(response.headers.get("Retry-After")) || 60;
-    throw new ParticipateError(`Many people are using this right now. Try again in ${seconds} seconds.`, "RATE_LIMITED", 429);
+    const wait = waitFor(Number(response.headers.get("Retry-After")) || 60);
+    throw new ParticipateError(`Many people are using this right now. Try again in ${wait}.`, "RATE_LIMITED", 429, wait);
   }
   // Only messages the routes wrote on purpose carry a code.
   throw new ParticipateError((code && error) || GENERIC, code, response.status);
@@ -104,7 +111,8 @@ export const sendDocument = (where: Where, document: File, spoken: VoiceIntakeRe
   );
 
 export const confirmCard = (body: ConfirmCardRequest, signal: AbortSignal) =>
-  call<ConfirmCardResponse>(
+  // The token lets this phone save the badge to an account.
+  call<ConfirmCardResponse & { claimToken?: string }>(
     "/api/cards/confirm",
     { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) },
     signal
