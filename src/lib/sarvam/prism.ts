@@ -1,4 +1,4 @@
-import { SarvamApiError, sarvamFetchJson } from "./client";
+import { SarvamApiError, sarvamFetchJson, type SarvamRequestOptions } from "./client";
 
 export type PrismVerdict = "auto_match" | "needs_review" | "mismatch";
 
@@ -88,4 +88,39 @@ export async function verifyMatchWithPrism(params: {
     probability,
     verdict: classifyPrismBand(isMatch, probability),
   };
+}
+
+/**
+ * Asks Prism several yes/no questions about one text and returns the
+ * probability of "yes" for each. Throws if any answer is missing.
+ */
+export async function askPrism(
+  state: string,
+  questions: Record<string, string>,
+  request?: SarvamRequestOptions
+): Promise<Record<string, number>> {
+  const data = await sarvamFetchJson<PrismApiResponse>(
+    PRISM_ENDPOINT,
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        model: "sarvam-prism",
+        state,
+        questions: Object.fromEntries(
+          Object.entries(questions).map(([key, instructions]) => [key, { type: "noul", instructions }])
+        ),
+      }),
+    },
+    request
+  );
+  return Object.fromEntries(
+    Object.keys(questions).map((key) => {
+      const noul = data?.answers?.[key]?.noul;
+      if (typeof noul !== "number" || !Number.isFinite(noul)) {
+        throw new SarvamApiError("Prism returned no probability.", 502, PRISM_ENDPOINT);
+      }
+      return [key, Math.max(0, Math.min(1, noul))];
+    })
+  );
 }

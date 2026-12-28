@@ -1,4 +1,4 @@
-import { sarvamFetchJson } from "./client";
+import { sarvamFetchJson, type SarvamRequestOptions } from "./client";
 
 export interface ChatMessage {
   role: "system" | "user" | "assistant";
@@ -11,6 +11,10 @@ export interface ChatCompletionParams {
   temperature?: number;
   maxTokens?: number;
   reasoningEffort?: "none" | "low" | "medium" | "high";
+  /** The answer is JSON that follows this schema. */
+  jsonSchema?: { name: string; schema: Record<string, unknown> };
+  /** How long to wait, and how often to try again. */
+  request?: SarvamRequestOptions;
 }
 
 interface ChatCompletionResponse {
@@ -39,8 +43,12 @@ export async function chatComplete(
         temperature: params.temperature ?? 0.2,
         max_tokens: params.maxTokens ?? 1024,
         reasoning_effort: params.reasoningEffort ?? "none",
+        ...(params.jsonSchema && {
+          response_format: { type: "json_schema", json_schema: { ...params.jsonSchema, strict: true } },
+        }),
       }),
-    }
+    },
+    params.request
   );
 
   return (data?.choices?.[0]?.message?.content ?? "").trim();
