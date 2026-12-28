@@ -1,10 +1,11 @@
 services:
   - type: web
-    name: pramaan-web
+    name: getpramaan
     runtime: node
     plan: free
-    buildCommand: npm ci && npm run build
-    startCommand: npm run start
+    region: singapore
+    buildCommand: npm ci --include=dev && npm run build
+    startCommand: npm run db:migrate && npm run start
     healthCheckPath: /api/health
     envVars:
       - key: NODE_ENV
@@ -30,10 +31,15 @@ services:
       - key: VOICE_AGENT_APP_ID
         sync: false
       - key: NEXT_PUBLIC_APP_URL
+        value: https://getpramaan.onrender.com
+      - key: DEMO_EVENT_ID
+        sync: false
+      - key: YATRA_TTS_MODEL
         sync: false
 
 databases:
   - name: pramaan-db
     plan: free
+    region: singapore
     databaseName: pramaan
     user: pramaan_user
