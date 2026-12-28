@@ -3,7 +3,7 @@ import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { ReviewQueue } from "@/components/organiser/ReviewQueue";
 import { ShareLink } from "@/components/organiser/ShareLink";
-import { FOCUS, PageTitle } from "@/components/organiser/ui";
+import { FOCUS, PageTitle, SECONDARY } from "@/components/organiser/ui";
 import { getAuthenticatedOrganiser } from "@/lib/auth/session";
 import { dbQuery } from "@/lib/db/pool";
 import { participantLink } from "@/lib/events/links";
@@ -33,6 +33,15 @@ export default async function EventPage({ params }: { params: Promise<{ eventId:
         <PageTitle>{event.name}</PageTitle>
       </div>
       <ShareLink link={participantLink(event.id, await siteOrigin())} eventName={event.name} />
+      <section aria-labelledby="try-heading" className="mt-10">
+        <h2 id="try-heading" className="font-display text-3xl leading-tight">See it the way they will</h2>
+        <p className="mt-1.5 max-w-[60ch] text-lg leading-snug">Make one badge yourself before you share the link. It shows up in the review queue below like any other.</p>
+        {/* New tabs, so the queue stays open to approve the test badge. */}
+        <div className="mt-4 flex flex-wrap items-center gap-x-6 gap-y-3">
+          <a href={`/participate/${event.id}`} target="_blank" rel="noopener" className={SECONDARY}>Try it as a participant</a>
+          <a href={`/event/${event.id}`} target="_blank" rel="noopener" className={`rounded-sm py-1.5 text-lg font-semibold underline underline-offset-4 ${FOCUS}`}>See the public page</a>
+        </div>
+      </section>
       <section aria-labelledby="review-heading" className="mt-12">
         <h2 id="review-heading" className="mb-5 font-display text-3xl leading-tight">Review queue</h2>
         <ReviewQueue eventId={event.id} />
