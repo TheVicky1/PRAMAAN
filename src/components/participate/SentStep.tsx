@@ -1,11 +1,12 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { CardDownloads } from "@/components/card/CardDownloads";
 import { IdCard } from "@/components/card/IdCard";
 import { SocialShareKit } from "@/components/card/SocialShareKit";
 import { HelpDesk } from "@/components/helpdesk/HelpDesk";
-import { SECONDARY } from "@/components/organiser/ui";
+import { PRIMARY, SECONDARY } from "@/components/organiser/ui";
 import { cardLink, eventLink } from "@/lib/events/links";
 import type { PublicEvent } from "@/lib/events/public-event";
 import type { CardStatus, PublicVerifyResponse } from "@/types/pramaan";
@@ -107,6 +108,9 @@ export function SentStep({ event, origin, cardId, sentEarlier, onAnother }: {
             {!waiting && card.status !== "valid" && `Ask ${event.issuerName} what to do next.`}
           </p>
         </div>
+        {card.status === "valid" && (
+          <Link href={`/app/participant/post/${card.cardId}`} className={PRIMARY}>Make your post</Link>
+        )}
         {sentEarlier && (
           <Notice>You had already sent this badge, so your last change was not added. If something is wrong, make another badge.</Notice>
         )}
