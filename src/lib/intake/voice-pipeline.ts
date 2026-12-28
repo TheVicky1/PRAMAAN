@@ -630,7 +630,7 @@ export async function buildReadBack(
 }
 
 async function buildCaptions(
-  draft: Pick<CardDraft, "languageCode" | "fields">,
+  draft: Pick<CardDraft, "languageCode">,
   event: EventInfo,
   deps: VoiceDeps
 ): Promise<{ en: string; native: string }> {
@@ -643,7 +643,8 @@ async function buildCaptions(
           content:
             "Write one short first-person social media caption (under 200 characters) about receiving an event card. Do not include the person's name, hashtags, handles or quotes. Reply with the caption only.",
         },
-        { role: "user", content: JSON.stringify({ event: event.name, details: draft.fields }) },
+        // Only the event. The caption is public, and the details can be private.
+        { role: "user", content: JSON.stringify({ event: event.name }) },
       ],
       temperature: 0.6,
       maxTokens: 120,
@@ -672,8 +673,8 @@ export async function runVoiceIntake(
   const normalised = normaliseStructured(structured, event.requiredFields);
   const { fields } = normalised;
   let { fullNameEn, missingFields } = normalised;
-  // Needs the fields only, so it does not wait for the name. It never rejects.
-  const captionsReady = buildCaptions({ languageCode, fields }, event, deps);
+  // Needs only the event, so it does not wait for the name. It never rejects.
+  const captionsReady = buildCaptions({ languageCode }, event, deps);
   if (fullNameEn && !hasLatinLetter(fullNameEn)) {
     // The model put native script in the English slot.
     fullNameEn = await toLatinName(fullNameEn, languageCode, deps);

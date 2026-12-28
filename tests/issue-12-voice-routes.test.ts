@@ -603,6 +603,13 @@ describe("POST /api/voice-intake", () => {
     expect(s.transliterateName).not.toHaveBeenCalled();
   });
 
+  it("never sends the person's details to the caption writer", async () => {
+    await voiceIntake(post("voice-intake", intakeParts()));
+    const sent = JSON.stringify(s.chatComplete.mock.calls);
+    expect(sent).toContain("Sarvam Hackathon");
+    for (const detail of ["Aarav", "IIT Delhi", "Mentor"]) expect(sent).not.toContain(detail);
+  });
+
   it("falls back to fixed text when captions or translation fail", async () => {
     s.chatComplete.mockRejectedValue(new SarvamApiError("down", 503, "/v2/chat/completions"));
     s.translateText.mockRejectedValue(new SarvamApiError("down", 503, "/translate"));

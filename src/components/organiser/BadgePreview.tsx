@@ -42,12 +42,16 @@ export interface BadgeHolder {
 }
 
 /** A badge drawn from an event's theme, with a made-up holder unless one is given. */
-export function BadgePreview({ event, issuerName, sampleLanguage = "ta-IN", holder }: {
+export function BadgePreview({ event, issuerName, sampleLanguage = "ta-IN", holder, hideDetails = false, footer }: {
   event: PreviewEvent;
   issuerName: string;
   /** Script for the made-up holder when the event has no fixed language. */
   sampleLanguage?: LanguageCode;
   holder?: BadgeHolder;
+  /** Leaves out everything but the name, for pictures that get posted. */
+  hideDetails?: boolean;
+  /** Goes under the issuer, such as a QR code. */
+  footer?: ReactNode;
 }) {
   const { primaryColor, accentColor, badgeStyle, fields, hostName } = event.themeConfig;
   const language = holder?.languageCode ?? event.themeConfig.language ?? sampleLanguage;
@@ -56,7 +60,7 @@ export function BadgePreview({ event, issuerName, sampleLanguage = "ta-IN", hold
   const nameNative = holder ? holder.fullNameNative : person.nameNative.join(" ");
   const nameEn = holder ? holder.fullNameEn : person.nameEn.join(" ");
   const centred = badgeStyle === "classic" || badgeStyle === "arch";
-  const shown = fields.filter((field) => !isNameField(field) && (!holder || holder.fields[field]));
+  const shown = fields.filter((field) => !hideDetails && !isNameField(field) && (!holder || holder.fields[field]));
 
   const valueOf = (field: string) => {
     if (holder) return holder.fields[field];
@@ -78,7 +82,7 @@ export function BadgePreview({ event, issuerName, sampleLanguage = "ta-IN", hold
   );
   const name = (
     <div className="wrap-anywhere">
-      <p lang={htmlLang(language)} className="font-native text-[2rem] font-bold leading-[1.35]">
+      <p lang={htmlLang(language)} className="font-native text-[clamp(1rem,14cqw-1rem,2rem)] font-bold leading-[1.35]">
         {/* An arch is narrow at the top, so the surname gets its own line. */}
         {badgeStyle === "arch" ? nameLines(nameNative).map((part, index) => <span key={index} className="block">{part}</span>) : nameNative}
       </p>
@@ -95,10 +99,15 @@ export function BadgePreview({ event, issuerName, sampleLanguage = "ta-IN", hold
       ))}
     </dl>
   );
-  const issuer = <p className="mt-6 wrap-anywhere">Issued by {issuerName}</p>;
+  const issuer = (
+    <>
+      <p className="mt-6 wrap-anywhere">Issued by {issuerName}</p>
+      {footer}
+    </>
+  );
 
   const frame = (className: string, style: { background?: string; color?: string; borderColor?: string }, children: ReactNode) => (
-    <div data-style={badgeStyle} className={`mx-auto w-full max-w-[22rem] overflow-hidden rounded-2xl border-[3px] ${className}`} style={style}>
+    <div data-style={badgeStyle} className={`@container mx-auto w-full max-w-[22rem] overflow-hidden rounded-2xl border-[3px] ${className}`} style={style}>
       {children}
     </div>
   );
