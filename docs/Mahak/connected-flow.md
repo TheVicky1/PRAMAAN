@@ -30,7 +30,8 @@ Every page now has the same header. The landing page has the same menu over its 
 ## Privacy
 
 - The name stays in the phone's storage. It is never put into a link.
-- "Not you?" clears it from the strip and the forms. The badge itself still opens from the event link on that phone.
+- "Not you?" asks first and then takes the badge off the phone, so the next person starts fresh. A badge saved in an account is still there.
+- Signing out clears the strip.
 - The strip is hidden on the page that opens after a scan, so a volunteer never sees two names at once.
 - "Get yours" carries only the event. It is not shown for a badge that is not valid.
 

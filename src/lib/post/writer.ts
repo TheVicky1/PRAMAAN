@@ -366,7 +366,7 @@ function keepUntouched(before: PostText, after: PostText | null): PostText | nul
 }
 
 /** Changes a post the way the person asked. Null when nothing usable came back. */
-export async function changePost({ post, wish, voice, languageCode, event, said }: ChangeRequest, deps: WriterDeps = defaults): Promise<Changed | null> {
+export async function changePost({ post, wish, voice, languageCode, event, said, names = [] }: ChangeRequest, deps: WriterDeps = defaults): Promise<Changed | null> {
   const ask = () => deps.chatComplete({
     messages: [
       {
@@ -380,9 +380,10 @@ export async function changePost({ post, wish, voice, languageCode, event, said 
           "photo: true only if they ask to add their photo.",
           `Rules: ${RULES} They may add new facts in their request, and you may use those.`,
           `Language: ${languageRule(voice, languageCode).replace("all six values", "the values")}`,
+          ...(names.length > 0 && voice !== "native" ? ["When you use one of the names in `names`, write it with exactly those letters. Do not add a name only because it is in the list."] : []),
         ].join("\n"),
       },
-      { role: "user", content: JSON.stringify({ request: wish, post, event, said }) },
+      { role: "user", content: JSON.stringify({ request: wish, post, event, said, ...(names.length > 0 && voice !== "native" && { names }) }) },
     ],
     temperature: 0.5,
     maxTokens: 2000,

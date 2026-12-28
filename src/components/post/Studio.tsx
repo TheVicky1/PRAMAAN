@@ -107,10 +107,14 @@ export function Studio({ event: known, badge, badgeId = null, origin }: {
   const link = known ? eventLink(known.id, origin) : `${origin.replace(/\/+$/, "")}/post`;
 
   /** Writes the four posts at the same time. Each one shows as soon as it is ready. */
+  /** Every spelling the person checked: their own name, and the names in their story. */
+  const spelledNames = (own: string, story: string) => {
+    const mine = own.trim();
+    return [...(isEnglish(mine) && mine.length <= NAME_LIMIT ? [mine] : []), ...spellings(story, names)];
+  };
   const writeAll = (inVoice: Voice, answers: string[], about: string, again: readonly Angle[] = ANGLES, own = name) => {
     const { signal } = leaving.current;
-    const mine = own.trim();
-    const spelled = [...(isEnglish(mine) && mine.length <= NAME_LIMIT ? [mine] : []), ...spellings(answers[0] ?? "", names)];
+    const spelled = spelledNames(own, answers[0] ?? "");
     for (const one of again) {
       const key = draftKey(inVoice, one);
       setDrafts((old) => ({ ...old, [key]: { state: "writing" } }));
@@ -206,7 +210,7 @@ export function Studio({ event: known, badge, badgeId = null, origin }: {
 
   const key = draftKey(voice, angle);
   const draft = drafts[key];
-  const about = { languageCode: language, event: event.name.trim(), said };
+  const about = { languageCode: language, event: event.name.trim(), said, names: spelledNames(name, said[0] ?? "") };
   return (
     <div className={`min-h-svh font-brand transition-colors duration-500 motion-reduce:transition-none ${COLOUR[step]}`}>
       <SiteHeader menu={step === "talk" || step === "finish"} />

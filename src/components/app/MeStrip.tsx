@@ -2,8 +2,9 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { postEditor } from "@/components/participant/links";
+import { forgetBadge } from "@/components/participate/forget";
 import { getCard, toProblem } from "@/components/participate/participate-api";
 import { htmlLang } from "@/lib/languages";
 import type { CardStatus } from "@/types/pramaan";
@@ -24,6 +25,8 @@ export function MeStrip() {
   const me = useMe();
   const pathname = usePathname();
   const cardId = me?.cardId;
+  /** The badge they were asked about. Taking it off the phone can't be undone. */
+  const [asked, setAsked] = useState<string | null>(null);
   const waiting = me?.status === "pending" || me?.status === "flagged";
 
   // The organiser may decide at any time, so the news reaches people on every page.
@@ -51,6 +54,20 @@ export function MeStrip() {
   const next = me.status === "valid"
     ? { href: postEditor(me.cardId), label: "Make your post" }
     : { href: `/participate/${me.eventId}`, label: "See your badge" };
+  const plain = `py-1 text-ink-soft underline underline-offset-4 hover:text-ink ${RING}`;
+  if (asked === me.cardId) {
+    return (
+      <section aria-label="You" className="border-b-2 border-ink bg-white text-ink">
+        <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-x-5 gap-y-1 px-5 py-2.5 sm:px-8">
+          <p role="alert" className="min-w-0 text-lg leading-snug wrap-anywhere">Remove {me.fullNameEn}&rsquo;s badge from this phone?</p>
+          <p className="flex shrink-0 items-center gap-5 sm:ml-auto">
+            <button type="button" onClick={() => forgetBadge(me.eventId, me.cardId)} className={`py-1 text-lg font-semibold underline decoration-geru decoration-3 underline-offset-4 ${RING}`}>Remove it</button>
+            <button type="button" autoFocus onClick={() => setAsked(null)} className={plain}>Keep it</button>
+          </p>
+        </div>
+      </section>
+    );
+  }
   return (
     <section aria-label="You" className="border-b-2 border-ink bg-white text-ink">
       <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-x-5 gap-y-1 px-5 py-2.5 sm:px-8">
@@ -61,7 +78,7 @@ export function MeStrip() {
         </p>
         <p className="flex shrink-0 items-center gap-5 sm:ml-auto">
           <Link href={next.href} className={`py-1 text-lg font-semibold underline decoration-geru decoration-3 underline-offset-4 ${RING}`}>{next.label}</Link>
-          <button type="button" onClick={() => memory.write(null)} className={`py-1 text-ink-soft underline underline-offset-4 hover:text-ink ${RING}`}>Not you?</button>
+          <button type="button" onClick={() => setAsked(me.cardId)} className={plain}>Not you?</button>
         </p>
       </div>
     </section>
