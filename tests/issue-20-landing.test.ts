@@ -44,10 +44,11 @@ describe("Issue #20 landing page", () => {
     expect(SARVAM_TOOLS.find((tool) => tool.id === "voice-agents")?.does).toContain("still building");
   });
 
-  it("names the issuer on every sample badge and on the share picture", () => {
+  it("names the issuer on every sample badge", () => {
     expect(html(LanguageShowcase).match(/Issued by/g)).toHaveLength(1);
     expect(html(SarvamSection).match(/Issued by/g)).toHaveLength(1);
-    expect(html(SharePost).match(/Issued by/g)).toHaveLength(2);
+    // The share section shows posts, and a post must not look like a badge.
+    expect(html(SharePost)).not.toContain("Issued by");
   });
 
   it("says how long Sarvam keeps an uploaded letter", () => {

@@ -21,7 +21,7 @@ const STEPS = [
   },
   {
     title: "Post it",
-    body: "The same card becomes a finished post with the caption already written. Pick LinkedIn, WhatsApp or X and it opens ready to share.",
+    body: "Talk about your event and get four finished posts, with captions already written for LinkedIn, WhatsApp, X and Instagram. Pick the one that sounds like you.",
   },
 ] as const;
 
