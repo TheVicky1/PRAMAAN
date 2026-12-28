@@ -11,12 +11,14 @@ const clock = (seconds: number) => `0:${String(seconds).padStart(2, "0")}`;
 interface Props {
   language: LanguageCode;
   /** Runs inside the tap that starts and the tap that stops. */
-  onTap: () => void;
+  onTap?: () => void;
   onRecorded: (audio: File) => void;
   onActive?: (active: boolean) => void;
+  aimSeconds?: number;
+  maxMs?: number;
 }
 
-export function RecordButton({ language, onTap, onRecorded, onActive }: Props) {
+export function RecordButton({ language, onTap, onRecorded, onActive, aimSeconds = AIM_SECONDS, maxMs = MAX_RECORDING_MS }: Props) {
   const [phase, setPhase] = useState<"idle" | "asking" | "recording">("idle");
   const [progress, setProgress] = useState({ elapsedMs: 0, level: 0 });
   const [problem, setProblem] = useState<string | null>(null);
@@ -33,7 +35,7 @@ export function RecordButton({ language, onTap, onRecorded, onActive }: Props) {
     setPhase("asking");
     onActive?.(true);
     try {
-      recording.current = await startRecording(setProgress, left.signal);
+      recording.current = await startRecording(setProgress, left.signal, maxMs);
       setPhase("recording");
       const audio = await recording.current.result;
       if (!left.signal.aborted) onRecorded(audio);
@@ -49,7 +51,7 @@ export function RecordButton({ language, onTap, onRecorded, onActive }: Props) {
   const active = phase === "recording";
   const tap = () => {
     if (phase === "asking") return;
-    onTap();
+    onTap?.();
     if (active) recording.current?.stop();
     else void start();
   };
@@ -79,14 +81,14 @@ export function RecordButton({ language, onTap, onRecorded, onActive }: Props) {
 
       {active ? (
         <div className="w-full max-w-xs text-center">
-          <p aria-hidden="true" className="text-3xl font-semibold tabular-nums">{clock(seconds)} <span className="text-ink-soft">/ {clock(AIM_SECONDS)}</span></p>
+          <p aria-hidden="true" className="text-3xl font-semibold tabular-nums">{clock(seconds)} <span className="text-ink-soft">/ {clock(aimSeconds)}</span></p>
           <div aria-hidden="true" className="mt-2 h-3 overflow-hidden rounded-full border-2 border-ink bg-white">
-            <div className="h-full bg-peacock" style={{ width: `${Math.min(100, (seconds / AIM_SECONDS) * 100)}%` }} />
+            <div className="h-full bg-peacock" style={{ width: `${Math.min(100, (seconds / aimSeconds) * 100)}%` }} />
           </div>
-          {seconds >= AIM_SECONDS && <p className="mt-2 text-lg">Finish now. It stops at {MAX_RECORDING_MS / 1000} seconds.</p>}
+          {seconds >= aimSeconds && <p className="mt-2 text-lg">Finish now. It stops at {maxMs / 1000} seconds.</p>}
         </div>
       ) : (
-        <p className="text-lg text-ink-soft">{phase === "asking" ? "Allow the microphone when your phone asks." : `About ${AIM_SECONDS} seconds is enough.`}</p>
+        <p className="text-lg text-ink-soft">{phase === "asking" ? "Allow the microphone when your phone asks." : `About ${aimSeconds} seconds is enough.`}</p>
       )}
       <p role="status" className="sr-only">{active ? "Recording" : ""}</p>
       {problem && <Notice>{problem}</Notice>}

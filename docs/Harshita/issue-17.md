@@ -1,7 +1,7 @@
 # Issue #17: Participant Voice & Document Flow
 
 - **Issue:** [#17](https://github.com/TheVicky1/PRAMAAN/issues/17)
-- **PR:** to be added
+- **PR:** [#62](https://github.com/TheVicky1/PRAMAAN/pull/62)
 - **Assignee:** Harshita Gupta (`@CodedStars-hub`)
 - **Status:** Implemented, awaiting review
 

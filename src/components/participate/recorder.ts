@@ -17,9 +17,9 @@ export const pickFormat = (isSupported: (mimeType: string) => boolean) =>
   FORMATS.find(({ mimeType }) => isSupported(mimeType)) ?? null;
 
 const MESSAGES = {
-  unsupported: "This browser can't record sound here. Open the link in Chrome or Safari, or upload a letter instead.",
-  denied: "The microphone is blocked. Allow it in your browser's settings for this site, then try again. You can also upload a letter.",
-  "no-microphone": "No microphone was found. Connect one and try again, or upload a letter.",
+  unsupported: "This browser can't record sound here. Open the link in Chrome or Safari.",
+  denied: "The microphone is blocked. Allow it in your browser's settings for this site, then try again.",
+  "no-microphone": "No microphone was found. Connect one and try again.",
   busy: "The microphone could not start. Another app or call may be using it. Close that and try again.",
   silent: "We couldn't hear anything. Check that the microphone isn't muted, then try again.",
   "too-short": "That was too short. Speak for a few seconds before you stop.",
@@ -72,7 +72,8 @@ function meter(stream: MediaStream) {
 /** Asks for the microphone and starts at once. The microphone is let go however this ends. */
 export async function startRecording(
   onProgress: (progress: { elapsedMs: number; level: number }) => void,
-  signal: AbortSignal
+  signal: AbortSignal,
+  maxMs = MAX_RECORDING_MS
 ): Promise<Recording> {
   const format =
     typeof MediaRecorder === "undefined" || !navigator.mediaDevices?.getUserMedia
@@ -124,7 +125,7 @@ export async function startRecording(
     if (level !== null) loudest = Math.max(loudest ?? 0, level);
     onProgress({ elapsedMs: performance.now() - startedAt, level: level ?? 0 });
   }, 100);
-  const limit = setTimeout(stop, MAX_RECORDING_MS);
+  const limit = setTimeout(stop, maxMs);
   document.addEventListener("visibilitychange", onHidden);
   stream.getTracks().forEach((track) => track.addEventListener("ended", stop));
 

@@ -57,7 +57,8 @@ export function spokenSentence(name: string, languageCode: LanguageCode): string
   return `${NAME_WORD[languageCode]}: ${name.trim()}.`;
 }
 
-const AUDIO_EXTENSION: Record<string, string> = {
+/** The recording types Hear can use. */
+export const AUDIO_EXTENSION: Record<string, string> = {
   "audio/webm": "webm",
   "audio/mp4": "mp4",
   "audio/x-m4a": "m4a",

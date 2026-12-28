@@ -20,14 +20,17 @@ export function Bilingual({ id, language }: { id: PhraseKey; language: LanguageC
   );
 }
 
-/** The heading takes focus when a step opens, so screen readers follow along. */
 export function StepTitle({ id, language }: { id: PhraseKey; language: LanguageCode }) {
+  return <DualTitle {...phrase(id, language)} language={language} />;
+}
+
+/** The heading takes focus when a step opens, so screen readers follow along. */
+export function DualTitle({ native, english, language }: { native: string; english: string; language: LanguageCode }) {
   const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => {
     heading.current?.focus({ preventScroll: true });
     window.scrollTo({ top: 0 });
   }, []);
-  const { native, english } = phrase(id, language);
   return (
     <h1 ref={heading} tabIndex={-1} className="outline-none">
       <span lang={htmlLang(language)} className="block font-native text-[clamp(1.5rem,6vw,2.25rem)] font-bold leading-snug">{native}</span>
