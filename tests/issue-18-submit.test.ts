@@ -17,7 +17,7 @@ const answers = (change: Record<string, unknown> = {}) => ({
   key: KEY, languageCode: "ta-IN", agreed: true, items: [FULL_NAME], ...change,
 });
 
-async function submit(body: unknown, clips: Record<string, File> = { full_name: clip() }, length?: string | null) {
+async function submit(body: unknown, clips: Record<string, File> = { full_name: clip() }, length?: string | null, address?: string) {
   const form = new FormData();
   form.append("answers", typeof body === "string" ? body : JSON.stringify(body));
   for (const [slot, file] of Object.entries(clips)) form.append(`audio_${slot}`, file);
@@ -25,6 +25,7 @@ async function submit(body: unknown, clips: Record<string, File> = { full_name: 
   const bytes = await packed.arrayBuffer();
   const headers = new Headers({ "content-type": packed.headers.get("content-type")! });
   if (length !== null) headers.set("content-length", length ?? String(bytes.byteLength));
+  if (address) headers.set("x-forwarded-for", address);
   const response = await POST(new Request("http://x/api/agnipariksha/submit", { method: "POST", headers, body: bytes }));
   return { status: response.status, headers: response.headers, body: await response.json() };
 }
@@ -110,6 +111,31 @@ describe("POST /api/agnipariksha/submit", () => {
     const limited = await submit(answers());
     expect(limited.status).toBe(429);
     expect(Number(limited.headers.get("Retry-After"))).toBeGreaterThan(0);
+  });
+
+  it("limits all recordings together to 2 MB", async () => {
+    const items = [FULL_NAME, HOMETOWN, { ...HOMETOWN, slot: "district" }];
+    const most = { full_name: clip(MAX_CLIP_BYTES), hometown: clip(MAX_CLIP_BYTES - 1) };
+    expect((await submit(answers({ items }), { ...most, district: clip(1) })).status).toBe(201);
+    dbQuery.mockClear();
+    expect((await submit(answers({ items }), { ...most, district: clip(2) })).status).toBe(413);
+    expect(dbQuery).not.toHaveBeenCalled();
+  });
+
+  it("limits everyone together to 200 a day, without counting bad or failed ones", async () => {
+    const log = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    let sender = 0;
+    const send = (body: unknown = answers()) => submit(body, undefined, undefined, `10.0.0.${sender++}`);
+    expect((await send(answers({ agreed: false }))).status).toBe(400);
+    dbQuery.mockRejectedValueOnce(new Error("down"));
+    expect((await send()).status).toBe(500);
+    for (let i = 0; i < 200; i++) expect((await send()).status).toBe(201);
+    dbQuery.mockClear();
+    const full = await send();
+    expect([full.status, full.body.code]).toEqual([503, "FULL_TODAY"]);
+    expect(Number(full.headers.get("Retry-After"))).toBeGreaterThan(3600);
+    expect(dbQuery).not.toHaveBeenCalled();
+    log.mockRestore();
   });
 
   it("does not repeat a name when saving fails", async () => {

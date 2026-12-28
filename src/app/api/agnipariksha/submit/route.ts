@@ -1,12 +1,12 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { MAX_CLIP_BYTES, MAX_NAME_LENGTH, REQUIRED_SLOT, SLOTS, VOLUNTEER_ITEMS, spellingProblem } from "@/lib/agnipariksha/items";
+import { MAX_CLIP_BYTES, MAX_NAME_LENGTH, MAX_TOTAL_CLIP_BYTES, REQUIRED_SLOT, SLOTS, VOLUNTEER_ITEMS, spellingProblem } from "@/lib/agnipariksha/items";
 import { judgePath } from "@/lib/agnipariksha/judge-link";
 import { AUDIO_EXTENSION } from "@/lib/agnipariksha/runner";
 import { saveSubmission, type Submission } from "@/lib/agnipariksha/submit";
 import { contentLengthProblem } from "@/lib/intake/content-length";
 import { cleanName } from "@/lib/intake/doc-fields";
-import { MAX_UPLOAD_BYTES, checkRateLimit, clientIp, hasAllowedType } from "@/lib/intake/guards";
+import { checkRateLimit, clientIp, giveBackRateLimit, hasAllowedType } from "@/lib/intake/guards";
 import { LanguageCodeSchema, apiError } from "@/lib/intake/voice-http";
 
 export const runtime = "nodejs";
@@ -14,6 +14,10 @@ export const dynamic = "force-dynamic";
 
 /** Friends on one college network share an address. */
 const LIMIT_PER_MINUTE = 20;
+/** Anyone can send, and recordings fill the database, so all addresses share one daily limit. */
+const EVERYONE = { key: "agnipariksha-submit-all", limit: 200, windowMs: 24 * 60 * 60_000 };
+
+const tooLargeTogether = () => apiError(413, "The recordings are too large together.", "TOO_LARGE");
 
 const Name = z.string().max(MAX_NAME_LENGTH).transform(cleanName);
 
@@ -41,9 +45,9 @@ function parseJson(value: FormDataEntryValue | null): unknown {
 
 /** Saves one volunteer's names. Public, and stores nothing unless all of it is valid. */
 export async function POST(request: Request): Promise<NextResponse> {
-  const sizeProblem = contentLengthProblem(request, MAX_UPLOAD_BYTES);
+  const sizeProblem = contentLengthProblem(request, MAX_TOTAL_CLIP_BYTES);
   if (sizeProblem === 411) return apiError(411, "Content-Length is required.", "LENGTH_REQUIRED");
-  if (sizeProblem === 413) return apiError(413, "The recordings are too large together.", "TOO_LARGE");
+  if (sizeProblem === 413) return tooLargeTogether();
 
   const limit = checkRateLimit(`agnipariksha-submit:${clientIp(request)}`, LIMIT_PER_MINUTE, 60_000);
   if (!limit.ok) {
@@ -59,6 +63,7 @@ export async function POST(request: Request): Promise<NextResponse> {
   const { items, key, languageCode, consentPublishName, consentPublishAudio } = parsed.data;
 
   const saved: Submission["items"] = [];
+  let totalBytes = 0;
   for (const item of items) {
     const title = VOLUNTEER_ITEMS.find(({ slot }) => slot === item.slot)!.title;
     const problem = spellingProblem(item.expectedEn, item.expectedNative, languageCode);
@@ -68,13 +73,25 @@ export async function POST(request: Request): Promise<NextResponse> {
     if (!(clip instanceof Blob) || clip.size === 0) return apiError(422, `${title}: the recording is missing.`, "AUDIO_REQUIRED");
     if (clip.size > MAX_CLIP_BYTES) return apiError(413, `${title}: the recording is too long.`, "AUDIO_TOO_LARGE");
     if (!hasAllowedType(clip, Object.keys(AUDIO_EXTENSION))) return apiError(415, `${title}: this type of recording can't be used.`, "BAD_AUDIO_TYPE");
+    totalBytes += clip.size;
+    if (totalBytes > MAX_TOTAL_CLIP_BYTES) return tooLargeTogether();
     saved.push({ ...item, audio: Buffer.from(await clip.arrayBuffer()), mime: clip.type });
+  }
+
+  // Counted last, so bad requests do not use up everyone's day. Not a 429,
+  // because the page would then show the wait in seconds.
+  const everyone = checkRateLimit(EVERYONE.key, EVERYONE.limit, EVERYONE.windowMs);
+  if (!everyone.ok) {
+    return apiError(503, "We have all the names we can take today. Please try again later.", "FULL_TODAY", {
+      "Retry-After": String(everyone.retryAfterSeconds),
+    });
   }
 
   try {
     const volunteerId = await saveSubmission({ key, languageCode, consentPublishName, consentPublishAudio, items: saved });
     return NextResponse.json({ judgePath: judgePath(volunteerId) }, { status: 201 });
   } catch (error) {
+    giveBackRateLimit(EVERYONE.key);
     // Database messages can repeat the names.
     console.error("agnipariksha-submit failed", error instanceof Error ? error.name : "unknown");
     return apiError(500, "Your answers could not be saved. Please try again.", "SAVE_FAILED");

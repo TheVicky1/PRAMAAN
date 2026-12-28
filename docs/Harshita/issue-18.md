@@ -41,7 +41,8 @@ Agnipariksha needs real names from about 25 people. At `/agnipariksha/submit` a 
 6. **Found in review:** taking back a permission after a test had run was ignored. A permission can now always be taken back. Spellings and recordings stay frozen once a test has run.
 7. **Found in review:** an old tab could bring back answers that were already sent. Sent and deleted answers are now remembered by key and refused in every tab.
 8. **Found in review:** deleting a volunteer left their accepted respelling behind. See the next section.
-9. **No voice typing:** the Speak buttons are hidden where the browser has none. If it is blocked, fails, hears nothing or writes the wrong script, a message says so and typing still works.
+9. **Junk uploads:** the page is public and recordings go into the database. All recordings of one person can be 2 MB together, and everyone together can send 200 times a day. Refused and failed requests are not counted. The count is in memory, so a restart sets it back to zero.
+10. **No voice typing:** the Speak buttons are hidden where the browser has none. If it is blocked, fails, hears nothing or writes the wrong script, a message says so and typing still works.
 
 ## 5. Downstream Usage Notes
 - **Removing a person** (their id is in their private link, after `t=` and before the dot). Delete the fixes first, because the link to them is lost with the volunteer:

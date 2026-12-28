@@ -27,6 +27,8 @@ export const REQUIRED_SLOT: ItemSlot = "full_name";
 
 export const MAX_NAME_LENGTH = 120;
 export const MAX_CLIP_BYTES = 1024 * 1024;
+/** All recordings of one person together. Twelve full 15 second clips are about 1.5 MB. */
+export const MAX_TOTAL_CLIP_BYTES = 2 * 1024 * 1024;
 
 /** A house number is fine to say, a PIN code or phone number is not. Spaces and dashes don't hide one. */
 const hasLongNumber = (text: string) => /\p{Nd}{4}/u.test(text.replace(/(?<=\p{Nd})[\s-]+(?=\p{Nd})/gu, ""));
