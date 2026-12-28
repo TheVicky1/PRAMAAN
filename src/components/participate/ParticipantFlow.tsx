@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import type { PublicEvent } from "@/lib/events/public-event";
+import { claims } from "@/components/participant/claims";
 import type { LanguageCode } from "@/types/pramaan";
 import { CheckStep } from "./CheckStep";
 import { afterCorrection, afterTyping, detailFields, fromDocument, fromVoice, savedBadge, savedCaptions, shownCard, type Draft } from "./flow";
@@ -22,14 +23,14 @@ export function ParticipantFlow({ event, origin }: {
   const fixedLanguage = event.themeConfig.language ?? null;
   const [language, setLanguage] = useState<LanguageCode | null>(fixedLanguage);
   const [draft, setDraft] = useState<Draft | null>(null);
-  const [sent, setSent] = useState<{ cardId: string; sentEarlier: boolean } | null>(null);
+  const [sent, setSent] = useState<{ cardId: string; sentEarlier: boolean; justSent: boolean } | null>(null);
   const player = usePlayer();
   const { busy, problem, retry, run, reset } = useRequest();
 
   // The phone's memory is only readable after the page has loaded.
   useEffect(() => {
     const cardId = savedBadge.read(event.id);
-    if (cardId) setSent({ cardId, sentEarlier: false });
+    if (cardId) setSent({ cardId, sentEarlier: false, justSent: false });
   }, [event.id]);
 
   const sound = useRef<AbortController | null>(null);
@@ -80,6 +81,7 @@ export function ParticipantFlow({ event, origin }: {
     const another = () => {
       savedBadge.write(event.id, null);
       savedCaptions.write(sent.cardId, null);
+      claims.write(sent.cardId, null);
       restart();
       setSent(null);
       setLanguage(fixedLanguage);
@@ -103,10 +105,11 @@ export function ParticipantFlow({ event, origin }: {
     hush();
     run(
       (signal) => confirmCard({ eventId: event.id, draftToken: current.token, edits: current.edits }, signal),
-      ({ cardId, sentEarlier }) => {
+      ({ cardId, sentEarlier, claimToken }) => {
         savedBadge.write(event.id, cardId);
         savedCaptions.write(cardId, current.captions);
-        setSent({ cardId, sentEarlier });
+        if (claimToken) claims.write(cardId, { token: claimToken });
+        setSent({ cardId, sentEarlier, justSent: true });
       }
     );
   };

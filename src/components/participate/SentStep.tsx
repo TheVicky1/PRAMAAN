@@ -1,17 +1,21 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { CardDownloads } from "@/components/card/CardDownloads";
 import { IdCard } from "@/components/card/IdCard";
 import { SocialShareKit } from "@/components/card/SocialShareKit";
 import { HelpDesk } from "@/components/helpdesk/HelpDesk";
-import { SECONDARY } from "@/components/organiser/ui";
+import { PRIMARY, SECONDARY } from "@/components/organiser/ui";
+import { SaveBadge } from "@/components/participant/SaveBadge";
+import { claims } from "@/components/participant/claims";
+import { MY_BADGES, postEditor } from "@/components/participant/links";
 import { cardLink, eventLink } from "@/lib/events/links";
 import type { PublicEvent } from "@/lib/events/public-event";
 import type { CardStatus, PublicVerifyResponse } from "@/types/pramaan";
 import { savedCaptions } from "./flow";
 import { getCard, toProblem, type ParticipateError } from "./participate-api";
-import { Notice, StepTitle } from "./ui";
+import { LINK, Notice, StepTitle } from "./ui";
 
 const POLL_MS = 10_000;
 const isWaiting = (status: CardStatus) => status === "pending" || status === "flagged";
@@ -61,19 +65,22 @@ function useBadge(cardId: string) {
   return { card, problem, retry: () => setAttempt((count) => count + 1) };
 }
 
-export function SentStep({ event, origin, cardId, sentEarlier, onAnother }: {
+export function SentStep({ event, origin, cardId, sentEarlier, justSent, onAnother }: {
   event: PublicEvent;
   origin: string;
   cardId: string;
   sentEarlier: boolean;
+  /** False when the badge was found in the phone's memory. */
+  justSent: boolean;
   onAnother: () => void;
 }) {
   const { card, problem, retry } = useBadge(cardId);
   const drawing = useRef<HTMLDivElement>(null);
+  const [claim, setClaim] = useState(() => claims.read(cardId));
   const another = (
     <div>
       <button type="button" onClick={onAnother} className={SECONDARY}>Make another badge</button>
-      <p className="mt-2 text-ink-soft">This phone will then show the new badge instead.</p>
+      <p className="mt-2 text-ink-soft">This phone will then show the new badge instead.{claim && claim !== "saved" && " Save this one first if you want to keep it."}</p>
     </div>
   );
 
@@ -107,6 +114,13 @@ export function SentStep({ event, origin, cardId, sentEarlier, onAnother }: {
             {!waiting && card.status !== "valid" && `Ask ${event.issuerName} what to do next.`}
           </p>
         </div>
+        {card.status === "valid" && (
+          <nav aria-label="Your badge" className="flex flex-wrap items-center gap-x-6 gap-y-3">
+            <Link href={postEditor(cardId)} className={PRIMARY}>Make your post</Link>
+            {claim !== "saved" && <Link href={MY_BADGES} className={LINK}>My badges</Link>}
+          </nav>
+        )}
+        {(waiting || card.status === "valid") && <SaveBadge cardId={cardId} claim={claim} justSent={justSent} onClaim={setClaim} />}
         {sentEarlier && (
           <Notice>You had already sent this badge, so your last change was not added. If something is wrong, make another badge.</Notice>
         )}
