@@ -2,12 +2,11 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import PlatformStartPage from "@/app/app/page";
-import { PLATFORM_LINKS } from "@/components/app/platform-links";
+import { NAV_LINKS, PLATFORM_LINKS } from "@/components/app/platform-links";
 import { FaqFooter } from "@/components/marketing/FaqFooter";
 import { LanguageShowcase } from "@/components/marketing/LanguageShowcase";
 import { Hero } from "@/components/marketing/Hero";
 import { SafetySection } from "@/components/marketing/SafetySection";
-import { SarvamSection } from "@/components/marketing/SarvamSection";
 import { SharePost } from "@/components/marketing/SharePost";
 import { LANGUAGE_SAMPLES } from "@/components/marketing/language-samples";
 import { SUPPORTED_LANGUAGES } from "@/types/pramaan";
@@ -55,13 +54,11 @@ describe("Issue #15 marketing sections", () => {
     expect(renderToStaticMarkup(createElement(FaqFooter))).toContain('id="faq"');
   });
 
-  it("gives every link in the main navigation a section to land on", () => {
-    const page = [Hero, LanguageShowcase, SarvamSection, SharePost, SafetySection, FaqFooter]
-      .map((section) => renderToStaticMarkup(createElement(section)))
-      .join("");
-    const anchors = [...page.matchAll(/href="#([^"]+)"/g)].map(([, id]) => id);
-    expect(anchors).toHaveLength(5);
-    for (const id of anchors) expect(page).toContain(`id="${id}"`);
+  it("starts with a badge and has the same menu as every other page", () => {
+    const hero = renderToStaticMarkup(createElement(Hero));
+    for (const { href, label } of NAV_LINKS) expect(hero).toMatch(new RegExp(`href="${href}"[^>]*>${label}<`));
+    expect(hero).toMatch(/href="\/participate\/demo"[^>]*>Say your name</);
+    expect(hero).toContain('href="/app/organiser"');
   });
 
   it("offers a ready-made post for LinkedIn, WhatsApp and X, and never links to verification", () => {
