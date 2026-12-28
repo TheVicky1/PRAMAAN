@@ -1,9 +1,10 @@
 # Issue #75: Participant Login & "My Badges"
 
 - **Issue:** [#75](https://github.com/TheVicky1/PRAMAAN/issues/75)
+- **PR:** [#80](https://github.com/TheVicky1/PRAMAAN/pull/80)
 - **Assignee:** Harshita Gupta (`@CodedStars-hub`)
 - **Branch:** `feat/participant-dashboard`
-- **Status:** Implemented. Merge after #78 (#73) and #79 (#72)
+- **Status:** Implemented. #78 (#73) is merged and included. Merge after #79 (#72)
 
 ---
 
@@ -46,9 +47,9 @@ A participant could only find their badge on the phone that made it. They can no
 - `SocialShareKit`, `SharePicture` and `captions.ts` were not changed.
 
 ## 6. Verification
-- `npm test`: 44 files, 722 tests passed. Typecheck and lint: 0 errors. Production build: succeeded.
+- `npm test`: 46 files, 750 tests passed, with #78 included. Typecheck and lint: 0 errors. Production build: succeeded.
 - Production build, throwaway Postgres and **a pretend version of the #73 APIs**, in Chromium and in WebKit (Safari's engine): send a badge, make an account, see the badge from a second browser, approval, PNG and PDF downloads, a second badge saved by itself, lost connection, wrong password, taken email, 409, ended session, older badge. No sideways scroll at 320, 390, 768 and 1440 px.
-- With #78 (the real #73 APIs) merged in a copy: 747 tests, types and build pass. The journey also passes on a real database: make an account, save, open from a second browser, approval, download, a second badge saved by itself, sign out, taken email. The same email can have both kinds of account, and neither sign-in opens the other.
-- With #78 and #79 (the post page from #72) merged in a copy: 797 tests, types and build pass. "Make your post" opens the studio from the badge page and from My badges on another phone, in both browser engines.
+- With the real #73 APIs, the journey passes in both browser engines on a real database: make an account, save, open from a second browser, approval, download, a second badge saved by itself, sign out, taken email. The same email can have both kinds of account, and neither sign-in opens the other.
+- With #79 (the post page from #72) merged in a copy: 803 tests, types and build pass. "Make your post" opens the studio from the badge page and from My badges on another phone, in both browser engines.
 - **Not tested:** real phones.
 - Screenshots: `docs/Harshita/screenshots/issue-75/`
