@@ -43,7 +43,7 @@ This table is about the page. `GET /api/verify/[cardId]` still returns the name 
 ## 4. Fallbacks & Edge Cases
 1. **Logo from another website** that refuses copying: the card is saved without it, and the page says so.
 2. **Slow connection:** the picture waits for the right font.
-3. **No Sarvam caption** (a letter, or a cleared phone): a ready sentence in English and the person's language.
+3. **No Sarvam caption** (a letter, a change to the badge, or a cleared phone): a ready sentence in English and the person's language.
 4. **LinkedIn takes only a link**, so the caption is copied for pasting. No site accepts a picture through a link; phones that can share files get one button for picture and caption.
 5. **Sound fails:** separate messages for too many listeners, a card that is no longer valid, and everything else.
 6. **Very long names and five long details** make a tall card. On A6 its QR code shrinks to about 18 mm. Usual cards keep it above 25 mm.

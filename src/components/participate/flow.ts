@@ -16,7 +16,7 @@ export interface Draft {
   readBackToken: string | null;
   /** What was typed on this phone. The server applies it on confirm. */
   edits: Edits;
-  /** Sarvam's captions, for the sharing kit. A letter has none. */
+  /** Sarvam's captions, for the sharing kit. A letter has none, and a change drops them because they still say the old details. */
   captions: Captions | null;
 }
 
@@ -51,10 +51,11 @@ export const afterCorrection = (draft: Draft, reply: VoiceCorrectResponse): Draf
   readBackAudio: reply.readBackAudioBase64,
   readBackToken: reply.readBackToken ?? null,
   edits: {},
+  captions: null,
 });
 
 /** The read-back goes, because it still says the old details. */
-export const afterTyping = (draft: Draft, edits: Edits): Draft => ({ ...draft, edits, readBackText: "", readBackAudio: null, readBackToken: null });
+export const afterTyping = (draft: Draft, edits: Edits): Draft => ({ ...draft, edits, readBackText: "", readBackAudio: null, readBackToken: null, captions: null });
 
 /** The badge as it will be sent. */
 export const shownCard = ({ card, edits }: Pick<Draft, "card" | "edits">): CardDraft => ({

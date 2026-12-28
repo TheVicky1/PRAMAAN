@@ -6,10 +6,10 @@ import { X_LIMIT, lengthOnX, readyCaptions, shareLinks } from "@/components/card
 import { fileName, pdfPage } from "@/components/card/export";
 import { IdCard } from "@/components/card/IdCard";
 import { SocialShareKit } from "@/components/card/SocialShareKit";
-import { fromDocument, fromVoice, savedCaptions } from "@/components/participate/flow";
+import { afterCorrection, afterTyping, fromDocument, fromVoice, savedCaptions } from "@/components/participate/flow";
 import { cardLink, eventLink } from "@/lib/events/links";
 import type { PublicEvent } from "@/lib/events/public-event";
-import { SUPPORTED_LANGUAGES, type CardStatus, type DocIntakeResponse, type EventThemeConfig, type PublicVerifyResponse, type VoiceIntakeResponse } from "@/types/pramaan";
+import { SUPPORTED_LANGUAGES, type CardStatus, type DocIntakeResponse, type EventThemeConfig, type PublicVerifyResponse, type VoiceCorrectResponse, type VoiceIntakeResponse } from "@/types/pramaan";
 
 const CARD_ID = "7c9e6679-7425-40de-944b-e07fc1f90ae7";
 const event: PublicEvent = {
@@ -95,6 +95,12 @@ describe("captions kept on the phone", () => {
     expect(fromVoice(voice).captions).toEqual({ english: "Hi", native: "வணக்கம்" });
     expect(fromVoice({ ...voice, socialCaptionEn: "" }).captions).toBeNull();
     expect(fromDocument(voice as unknown as DocIntakeResponse).captions).toBeNull();
+  });
+
+  it("are dropped after a spoken or typed change, because they say the old details", () => {
+    const reply = { updatedDraft: cardDraft, draftToken: "t2", readBackText: "", readBackAudioBase64: null } as unknown as VoiceCorrectResponse;
+    expect(afterCorrection(fromVoice(voice), reply).captions).toBeNull();
+    expect(afterTyping(fromVoice(voice), { fields: { role: "Speaker" } }).captions).toBeNull();
   });
 
   it("survive closing the page, and broken or blocked storage", () => {
