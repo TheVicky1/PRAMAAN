@@ -61,12 +61,11 @@ describe("Issue #15 marketing sections", () => {
     expect(hero).toContain('href="/app/organiser"');
   });
 
-  it("offers a ready-made post for LinkedIn, WhatsApp and X, and never links to verification", () => {
+  it("shows the four posts of the real page, links to it, and never links to verification", () => {
     const html = renderToStaticMarkup(createElement(SharePost));
-    for (const platform of ["LinkedIn", "WhatsApp", "X"]) {
-      expect(html).toContain(`value="${platform}"`);
-    }
-    expect(html).toContain("Ready to post on LinkedIn");
+    for (const name of ["The story", "Proud", "Funny", "Thank you"]) expect(html).toContain(name);
+    expect(html.match(/type="radio"/g)).toHaveLength(4);
+    expect(html).toContain('href="/post"');
     expect(html).not.toContain("/verify");
   });
 
@@ -80,6 +79,7 @@ describe("Issue #15 marketing sections", () => {
       "/agnipariksha",
       "/app/organiser",
       "/participate/demo",
+      "/post",
     ]) {
       expect(footer).toContain(`href="${href}"`);
     }

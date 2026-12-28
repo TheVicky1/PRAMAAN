@@ -49,6 +49,7 @@ const FOOTER_GROUPS = [
     links: [
       { label: "Organiser dashboard", href: "/app/organiser" },
       { label: "Participant demo", href: "/participate/demo" },
+      { label: "Make a post", href: "/post" },
     ],
   },
   {

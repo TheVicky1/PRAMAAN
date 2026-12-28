@@ -50,6 +50,7 @@
 - [ ] **Dictate:** Organiser spoken bulk roster import (`/api/dictate-roster`) (Abhinav, `#14`)
 - [ ] **Voice Agents:** Event help-desk web widget + `/api/voice-agent/status` (Mahak, `#19`)
 - [x] **Cowork:** `/api/mcp` MCP connector for organiser chat approvals (Vicky, Issue #11, PR #33 & #35)
+- [x] Talking Post: voice API and on-device video maker, tested in desktop Chrome, real phone still to check (Abhinav, `#74`)
 
 ## Phase 6: 10-Language QA, Polish & Submission (Dec 28–29)
 - [ ] Test & check off all 10 languages end-to-end (`hi-IN`, `ta-IN`, `te-IN`, `kn-IN`, `ml-IN`, `bn-IN`, `mr-IN`, `gu-IN`, `pa-IN`, `od-IN`/`or-IN`) (Mahak, `#19`)

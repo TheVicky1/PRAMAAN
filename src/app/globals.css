@@ -96,7 +96,7 @@ body {
     }
   }
 
-  /* The badge turns over as it lands in the post, leaving its QR code behind. */
+  /* The spoken words swing back and the finished post lands in front of them. */
   .post-scene .post-card { transform: translateY(24%) rotateX(38deg) scale(0.86); opacity: 0; }
   .post-scene .post-badge { transform: translate3d(-34%, -30%, 260px) rotateY(-28deg) rotateZ(-9deg); opacity: 0; }
   .post-scene .source-card { transform: translateY(-60%) rotateZ(6deg); }
