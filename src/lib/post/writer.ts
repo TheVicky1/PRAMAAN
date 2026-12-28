@@ -1,7 +1,9 @@
 // Turns what a person said into posts. Nothing here is stored.
 
 import { z } from "zod";
+import { checkRateLimit } from "@/lib/intake/guards";
 import { chatComplete, transliterateName } from "@/lib/sarvam";
+import { SarvamApiError } from "@/lib/sarvam/client";
 import { LANGUAGE_BY_CODE, type LanguageCode } from "@/types/pramaan";
 import { TEXT_LIMIT, shorten, type Angle, type PostText, type Voice } from "./posts";
 
@@ -9,7 +11,21 @@ export interface WriterDeps {
   chatComplete: typeof chatComplete;
   transliterateName: typeof transliterateName;
 }
-const defaults: WriterDeps = { chatComplete, transliterateName };
+
+/**
+ * Sarvam allows 60 chat requests a minute for the whole project. Posts leave
+ * some of them free, because a badge can't be made without one.
+ */
+export const CHATS_PER_MINUTE = 40;
+
+const defaults: WriterDeps = {
+  chatComplete: async (params) => {
+    const { ok } = checkRateLimit("post-chats", CHATS_PER_MINUTE, 60_000);
+    if (!ok) throw new SarvamApiError("Posts have used their share for this minute.", 429, "/v2/chat/completions");
+    return chatComplete(params);
+  },
+  transliterateName,
+};
 
 const TONE: Record<Angle, string> = {
   story: "THE STORY. Open in the middle of the hardest or most human moment, then say what was done and for whom.",

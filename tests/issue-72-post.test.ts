@@ -1,6 +1,7 @@
 import { createElement as h } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { POST as nameRoute } from "@/app/api/post/name/route";
 import { POST as writeRoute } from "@/app/api/post/write/route";
 import { X_LIMIT, lengthOnX } from "@/components/card/captions";
 import { TEMPLATES, addLayer, changeLayer, fitSize, layersOf, newDesign, removeLayer, sizeRange, startHistory, step, switchTemplate, undo, unitOf, type Design, type PictureFacts } from "@/components/post/design";
@@ -13,7 +14,7 @@ import { eventLink } from "@/lib/events/links";
 import type { PublicEvent } from "@/lib/events/public-event";
 import { resetRateLimits } from "@/lib/intake/guards";
 import { ANGLES, PLATFORMS, TEXT_LIMIT, readyPost, voicesFor, withTags, type PostText } from "@/lib/post/posts";
-import { bothScripts, changePost, understand, writePost } from "@/lib/post/writer";
+import { CHATS_PER_MINUTE, bothScripts, changePost, understand, writePost } from "@/lib/post/writer";
 
 const CARD_ID = "7c9e6679-7425-40de-944b-e07fc1f90ae7";
 const event: PublicEvent = {
@@ -166,12 +167,23 @@ describe("the routes", () => {
   });
 
   it("stop one address, not everyone", async () => {
-    sarvam(JSON.stringify({ ...post, lines: [{ line: 1, kind: "same" }] }));
-    for (let call = 0; call < 80; call += 1) expect((await writeRoute(send(body))).status).toBe(200);
-    const stopped = await writeRoute(send(body));
+    vi.stubGlobal("fetch", vi.fn(async () => Response.json({ transliterated_text: "आशा" })));
+    const name = { name: "Asha", languageCode: "hi-IN" };
+    for (let call = 0; call < 40; call += 1) expect((await nameRoute(send(name))).status).toBe(200);
+    const stopped = await nameRoute(send(name));
     expect(stopped.status).toBe(429);
     expect(stopped.headers.get("Retry-After")).toBeTruthy();
-    expect((await writeRoute(send(body, "2.2.2.2"))).status).toBe(200);
+    expect((await nameRoute(send(name, "2.2.2.2"))).status).toBe(200);
+  });
+
+  it("leave enough of Sarvam's minute for badges, and say they are busy", async () => {
+    sarvam(JSON.stringify({ ...post, lines: [{ line: 1, kind: "same" }] }));
+    const codes: number[] = [];
+    // Each post takes two requests: one to write and one to check.
+    for (let call = 0; call < CHATS_PER_MINUTE / 2 + 1; call += 1) codes.push((await writeRoute(send(body, `3.3.3.${call}`))).status);
+    expect(codes.slice(0, -1).every((code) => code === 200)).toBe(true);
+    expect(codes.at(-1)).toBe(503);
+    expect(fetch).toHaveBeenCalledTimes(CHATS_PER_MINUTE);
   });
 });
 
