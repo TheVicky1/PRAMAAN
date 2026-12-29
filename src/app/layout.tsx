@@ -1,12 +1,8 @@
-import type { Metadata } from "next";
 import { fontVariables } from "@/lib/fonts";
+import { siteMetadata } from "@/lib/site-metadata";
 import "./globals.css";
 
-export const metadata: Metadata = {
-  title: "PRAMAAN — Voice-First Dual-Script ID Cards",
-  description:
-    "ID cards and badges you create by talking in your own Indian language, with dual-script rendering and QR verification.",
-};
+export const metadata = siteMetadata;
 
 export default function RootLayout({
   children,
