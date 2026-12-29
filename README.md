@@ -247,7 +247,7 @@ What you say is sent to Sarvam AI to be understood. More in [Security & Privacy]
 
 ## Run it yourself
 
-**You need:** [Node.js](https://nodejs.org/) 22.6 or newer, PostgreSQL (or Docker), and a [Sarvam AI](https://www.sarvam.ai/) API key.
+**You need:** [Node.js](https://nodejs.org/) 22.6 or newer, [Docker](https://www.docker.com/) (or your own PostgreSQL), and a [Sarvam AI](https://www.sarvam.ai/) API key.
 
 **1. Get the code**
 
@@ -285,7 +285,31 @@ npm run db:migrate
 npm run dev
 ```
 
-Open **http://localhost:3000**. To check your Sarvam key, run `npm run smoke:day1`.
+Open **http://localhost:3000**.
+
+**5. Check that it works.** In a second terminal:
+
+```bash
+curl http://localhost:3000/api/health   # should say "database":"connected"
+npm run smoke:day1                      # should show PASS four times
+```
+
+<details>
+<summary><b>Something not working?</b></summary>
+
+<br />
+
+| What you see | What to do |
+| :--- | :--- |
+| `port is already allocated` in step 2 | Another database is using port 5432. Run `docker rm pramaan-postgres`, then repeat step 2 with `-p 5433:5432`, and use `localhost:5433` in `DATABASE_URL` |
+| `Cannot connect to the Docker daemon` | Open Docker Desktop, wait for it to start, and try again |
+| `Database migration failed` | Check that the database is running (`docker start pramaan-postgres`) and that `DATABASE_URL` is right |
+| A `MODULE_TYPELESS_PACKAGE_JSON` warning | Safe to ignore |
+| `SARVAM_API_KEY is not set`, or every check says FAIL | Put your key in `.env.local`, not `.env.example`, and restart `npm run dev` |
+| The microphone doesn't start | Allow it in the browser, and use `localhost` or an `https` address |
+| `/participate/demo` says it is not set up | Create an event and put its id in `DEMO_EVENT_ID` |
+
+</details>
 
 ### Try the whole thing in 5 minutes
 
