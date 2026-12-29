@@ -120,7 +120,7 @@ export function LanguageShowcase() {
                     }}
                     className="sr-only"
                   />
-                  <span className="block font-native text-lg font-semibold lg:text-[clamp(1rem,min(2.8svh,1.55vw),1.6rem)] leading-snug">
+                  <span lang={htmlLang(language.code)} className="block font-native text-lg font-semibold lg:text-[clamp(1rem,min(2.8svh,1.55vw),1.6rem)] leading-snug">
                     {language.nativeName}
                   </span>
                   <span className="sr-only leading-snug sm:not-sr-only sm:block sm:text-sm sm:opacity-85">

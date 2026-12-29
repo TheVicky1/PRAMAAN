@@ -124,7 +124,7 @@ describe("the limit everyone shares", () => {
         sent.push({ path: new URL(url).pathname, body: {} });
         return url.endsWith("/text-to-speech")
           ? Response.json({ audios: ["UklGRg=="] })
-          : Response.json({ transliterated_text: `${JSON.parse(String(init.body)).input}a` });
+          : Response.json({ transliterated_text: JSON.parse(String(init.body)).target_language_code === "en-IN" ? "Ram" : "রাম" });
       });
       for (let i = 0; i < 15; i++) expect((await from(`10.0.0.${i}`, `Ram ${letters[i]}`)).status).toBe(200);
 
