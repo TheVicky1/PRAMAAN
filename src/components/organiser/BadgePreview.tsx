@@ -280,7 +280,7 @@ export function BadgePreview({ event, issuerName, sampleLanguage = "ta-IN", hold
     <div
       data-style={badgeStyle}
       onClick={editable ? () => editable.onSelect(null) : undefined}
-      className={`@container mx-auto w-full max-w-[22rem] ${isSignature ? "flex min-h-[32rem] flex-col" : ""} ${editable ? "overflow-visible" : "overflow-hidden"} rounded-2xl border-[3px] ${className}`}
+      className={`@container mx-auto w-full max-w-[22rem] ${isSignature ? `flex flex-col ${hideDetails ? "" : "min-h-[32rem]"}` : ""} ${editable ? "overflow-visible" : "overflow-hidden"} rounded-2xl border-[3px] ${className}`}
       style={style}
     >
       {children}

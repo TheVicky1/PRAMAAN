@@ -876,6 +876,8 @@ describe("document retention", () => {
 describe("POST /api/doc-intake with the sound later", () => {
   it("sends a signed read-back in place of the audio", async () => {
     mockDb();
+    // Without this the second check really calls Sarvam, and a slow answer fails the test.
+    mockSecondModel(READING);
     const body = await (await POST(buildRequest({ audioLater: true }))).json();
     expect(sarvam.synthesizeSpeech).not.toHaveBeenCalled();
     expect(body.readBackAudioBase64).toBeNull();

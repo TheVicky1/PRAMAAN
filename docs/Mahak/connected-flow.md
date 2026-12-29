@@ -25,7 +25,7 @@ Every page now has the same header. The landing page has the same menu over its 
 | Making a post while waiting | Lost when the tab closed, and empty again after the approval | Saved on the phone with the badge. After approval, "Put it on your post" opens the same post with the badge on it |
 | Starting with a post | "Get your badge" asked for the name and language again | The badge opens already filled in. Only missing details, such as the college, are asked for |
 | The approval | One small line at the top changed | A pink band on every page. The badge page shows Sent, Checked, Approved, and has "Hear my name" |
-| Sharing | Two tools on the badge page | One studio. It asks "Have you been yet?", and "No, I'm going" makes a post in one tap |
+| Sharing | Two tools on the badge page | One studio. It offers "I'm going" for before the event, ready in one tap, and "What I did there" for once it has started |
 | Microphone and language | Two looks, and each page asked for the language | The same button and picker. A language picked on one page is remembered on the other |
 
 **My badges** opens without an account when this phone has a badge. It shows the newest badge with its post next to it and one main button. Other badges are short rows that open. An account is only needed to see badges on another phone. "Not you?" and signing out take every badge and post off the phone.

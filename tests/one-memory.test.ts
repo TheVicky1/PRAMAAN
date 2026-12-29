@@ -272,10 +272,13 @@ describe("a post for before the event", () => {
     expect([...long.x].length).toBeLessThanOrEqual(TEXT_LIMIT.x);
   });
 
-  it("asks one question first", () => {
+  it("says which post is for before the event and which is for after it starts", () => {
     const nothing = () => undefined;
     const html = renderToStaticMarkup(h(WhenStep, { eventName: "Vaigai", askName: false, name: "", busy: false, problem: null, onName: nothing, onGoing: nothing, onBeen: nothing }));
-    expect(html).toContain("Have you been to Vaigai yet?");
+    expect(html).toContain("Make a post about Vaigai");
+    const order = ["Before the event", "I’m going", "Once it has started", "What I did there"].map((words) => html.indexOf(words));
+    expect(order.every((at) => at >= 0)).toBe(true);
+    expect(order).toEqual([...order].sort((a, b) => a - b));
   });
 });
 
