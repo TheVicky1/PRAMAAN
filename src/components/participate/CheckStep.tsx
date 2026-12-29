@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { ActionBar } from "@/components/app/ActionBar";
 import { BadgePreview } from "@/components/organiser/BadgePreview";
 import { PRIMARY, SECONDARY } from "@/components/organiser/ui";
 import type { PublicEvent } from "@/lib/events/public-event";
@@ -14,7 +14,12 @@ import { Bilingual, LINK, StepTitle, WIDE } from "./ui";
 
 const TITLES = { check: "checkBadge", speak: "sayWhatToChange", type: "typeCorrection" } as const;
 
-export function CheckStep({ event, draft, fromPost = false, playing, loadingSound, soundFailed, onHear, onTap, onChange, onConfirm, onCorrection, onType, onLetter, onRestart }: {
+export type CheckMode = keyof typeof TITLES;
+
+export function CheckStep({ mode, onMode, event, draft, fromPost = false, playing, loadingSound, soundFailed, onHear, onTap, onChange, onConfirm, onCorrection, onType, onLetter, onRestart }: {
+  /** What they are doing with the badge: looking, or changing it. */
+  mode: CheckMode;
+  onMode: (mode: CheckMode) => void;
   event: PublicEvent;
   draft: Draft;
   /** The name came with a post they made, so they never said it for this badge. */
@@ -32,10 +37,9 @@ export function CheckStep({ event, draft, fromPost = false, playing, loadingSoun
   onLetter: (file: File) => void;
   onRestart: () => void;
 }) {
-  const [mode, setMode] = useState<"check" | "speak" | "type">("check");
   const change = (next: "speak" | "type") => {
     onChange();
-    setMode(next);
+    onMode(next);
   };
   const card = shownCard(draft);
   const language = card.languageCode;
@@ -49,23 +53,22 @@ export function CheckStep({ event, draft, fromPost = false, playing, loadingSoun
   );
 
   return (
-    <div className="grid gap-8 md:grid-cols-2 md:gap-12">
-      <div>
+    <div className="fill flex flex-col gap-5 md:grid md:grid-cols-2 md:gap-8">
+      <div className="flex flex-col gap-4">
         <StepTitle key={mode} id={TITLES[mode]} language={language} />
         {/* On a phone the badge would push the record button and the form off the screen. */}
-        <div className={`mt-6 ${mode === "check" ? "" : "hidden md:block"}`}><BadgePreview event={event} issuerName={event.issuerName} holder={card} /></div>
+        <div className={`grow place-items-center hand-drawn-md md:grid md:bg-mist md:p-6 ${mode === "check" ? "" : "max-md:hidden"}`}><BadgePreview event={event} issuerName={event.issuerName} holder={card} /></div>
       </div>
 
-      <div className="space-y-5 md:pt-6">
+      <div className="max-md:contents md:flex md:flex-col md:justify-center md:gap-5">
         {mode === "type" && (
-          <TypeForm card={card} details={details} onClose={() => setMode("check")} onSave={(edits) => { onType(edits); setMode("check"); }} />
+          <TypeForm card={card} details={details} onClose={() => onMode("check")} onSave={(edits) => { onType(edits); onMode("check"); }} />
         )}
 
         {mode === "speak" && (
           <>
             <p className="text-xl leading-snug">For example, &ldquo;My college is NIT Surathkal, not NIT Surat.&rdquo;</p>
-            <RecordButton language={language} onTap={onTap} onRecorded={onCorrection} />
-            <button type="button" onClick={() => setMode("check")} className={LINK}>Go back</button>
+            <div className="hand-drawn bg-white p-6"><RecordButton language={language} onTap={onTap} onRecorded={onCorrection} /></div>
           </>
         )}
 
@@ -95,19 +98,22 @@ export function CheckStep({ event, draft, fromPost = false, playing, loadingSoun
               </div>
             )}
 
-            <div className="space-y-3">
-              {hasName && <button type="button" onClick={onConfirm} className={`${PRIMARY} ${WIDE}`}><Bilingual id="looksGood" language={language} /></button>}
-              {speakButton(hasName ? SECONDARY : PRIMARY)}
-              <button type="button" onClick={() => change("type")} className={`${SECONDARY} ${WIDE}`}><Bilingual id="typeCorrection" language={language} /></button>
+            {/* On a phone the bar is last, so it can stay at the bottom while the rest scrolls. */}
+            <ActionBar>
+                {hasName ? <button type="button" onClick={onConfirm} className={`${PRIMARY} ${WIDE}`}><Bilingual id="looksGood" language={language} /></button> : speakButton(PRIMARY)}
+            </ActionBar>
+            <div className="grid grid-cols-2 gap-3">
+              {hasName && speakButton(SECONDARY)}
+              <button type="button" onClick={() => change("type")} className={`${SECONDARY} ${WIDE} ${hasName ? "" : "col-span-2"}`}><Bilingual id="typeCorrection" language={language} /></button>
             </div>
 
             {draft.source === "voice" && hasName && (
-              <div className="border-t-2 border-line pt-5">
+              <div className="border-t-2 border-line pt-4">
                 <p className="mb-3 text-lg leading-snug">Have an admission letter? Add it and we compare the name on it with yours.</p>
                 <LetterUpload onTap={onTap} onChosen={onLetter}>Add my letter</LetterUpload>
               </div>
             )}
-            <button type="button" onClick={onRestart} className={LINK}>Start again</button>
+            <button type="button" onClick={onRestart} className={`self-start ${LINK}`}>Start again</button>
           </>
         )}
       </div>

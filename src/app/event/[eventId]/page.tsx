@@ -54,20 +54,24 @@ export default async function PublicEventPage({ params }: Props) {
   if (!event) notFound();
   const { hostName } = event.themeConfig;
   return (
-    <div className="grid items-center gap-10 md:grid-cols-2 md:gap-12">
-      <div>
-        <PageTitle>{event.name}</PageTitle>
-        <p className="mt-3 text-xl leading-snug wrap-anywhere">
-          {hostName && <span className="block font-semibold">{hostName}</span>}
-          Badges issued by {event.issuerName}
-        </p>
-        <p className="mt-6 max-w-[40ch] text-xl leading-snug">Going to this event? Say your name in your own language and get a badge with it written in English and in your script.</p>
-        <Link href={`/participate/${event.id}`} className={`mt-6 ${PRIMARY}`}>Get your badge</Link>
-        <p className="mt-3 max-w-[40ch] text-lg leading-snug text-ink-soft">The organiser checks every badge before it can be used.</p>
-        <p className="mt-8 max-w-[40ch] text-xl leading-snug">Already been there? Talk for 20 seconds and get a finished post about it.</p>
-        <Link href={`/post?event=${event.id}&say=been`} className={`mt-4 ${SECONDARY}`}>Make your post</Link>
+    <div className="fill grid gap-5 md:grid-cols-2 lg:gap-8">
+      <div className="flex flex-col gap-5">
+        <div className="hand-drawn flex grow flex-col justify-center bg-white p-5 sm:p-8">
+          <PageTitle>{event.name}</PageTitle>
+          <p className="mt-3 text-xl leading-snug wrap-anywhere">
+            {hostName && <span className="block font-semibold">{hostName}</span>}
+            Badges issued by {event.issuerName}
+          </p>
+          <p className="mt-5 max-w-[40ch] text-xl leading-snug">Going to this event? Say your name in your own language and get a badge with it written in English and in your script.</p>
+          <Link href={`/participate/${event.id}`} className={`mt-5 self-start max-sm:w-full max-sm:text-center ${PRIMARY}`}>Get your badge</Link>
+          <p className="mt-3 max-w-[40ch] text-lg leading-snug text-ink-soft">The organiser checks every badge before it can be used.</p>
+        </div>
+        <div className="hand-drawn flex flex-wrap items-center justify-between gap-x-6 gap-y-4 bg-signal p-5 sm:px-8 sm:py-6">
+          <p className="max-w-[32ch] text-xl leading-snug">Already been there? Talk for 20 seconds and get a finished post about it.</p>
+          <Link href={`/post?event=${event.id}&say=been`} className={SECONDARY}>Make your post</Link>
+        </div>
       </div>
-      <figure>
+      <figure className="hand-drawn grid place-content-center bg-mist p-5 sm:p-8">
         <BadgePreview event={event} issuerName={event.issuerName} />
         <figcaption className="mt-3 text-center text-lg text-ink-soft">A sample. This is not a real person.</figcaption>
       </figure>

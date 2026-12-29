@@ -69,7 +69,7 @@ export function HelpDesk({ cardId }: { cardId: string }) {
   return (
     <section
       aria-labelledby="helpdesk-title"
-      className="w-full max-w-md rounded-2xl border-2 border-ink bg-white p-5 text-ink"
+      className="w-full rounded-2xl border-2 border-ink bg-white p-5 text-ink"
     >
       <h2 id="helpdesk-title" className="text-xl font-bold">
         Help desk
