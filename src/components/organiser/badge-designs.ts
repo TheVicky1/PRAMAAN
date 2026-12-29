@@ -33,6 +33,28 @@ export const fieldLabel = (field: string) => {
   return words.charAt(0).toUpperCase() + words.slice(1);
 };
 
+/**
+ * A card's details in the order the event shows them on the badge. The database
+ * keeps them in its own order, so every list has to sort them again.
+ */
+export function detailsInOrder(fields: Record<string, string>, order: readonly string[]): [field: string, value: string][] {
+  const place = (field: string) => {
+    const at = order.findIndex((wanted) => wanted.toLowerCase() === field.toLowerCase());
+    return at < 0 ? order.length : at;
+  };
+  return Object.entries(fields)
+    .filter(([field, value]) => value && !isNameField(field))
+    .sort(([a], [b]) => place(a) - place(b));
+}
+
+/** Why a detail can't be added, or null when it can. */
+export function whyNotAdded(details: string[], field: string): string | null {
+  const clean = field.replace(/\s+/g, " ").trim();
+  if (isNameField(clean)) return "Their name is always shown, so it does not need adding.";
+  const same = details.find((detail) => detail.toLowerCase() === clean.toLowerCase());
+  return same ? `${fieldLabel(same)} is already chosen.` : null;
+}
+
 /** Adds a detail once, whatever its capitals, and never more than fit on a badge. */
 export function addDetail(details: string[], field: string): string[] {
   const clean = field.replace(/\s+/g, " ").trim();
