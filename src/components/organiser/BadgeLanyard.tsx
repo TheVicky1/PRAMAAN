@@ -22,3 +22,9 @@ export function BadgeLanyard({
       <rect x="46" y="40" width="28" height="10" rx="3" fill="#d9deea" stroke="#1b1642" strokeWidth="2.5" />
       <circle cx="60" cy="54" r="5" fill="#fff8e9" stroke="#1b1642" strokeWidth="2.5" />
       {/* Badge clip gripping the card slot */}
+      <rect x="52" y="57" width="16" height="15" rx="4" fill="#d9deea" stroke="#1b1642" strokeWidth="2.5" />
+      <line x1="56" y1="64" x2="64" y2="64" stroke="#1b1642" strokeWidth="2" strokeLinecap="round" />
+    </svg>
+  );
+}
+
