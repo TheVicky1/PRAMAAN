@@ -16,6 +16,8 @@ export interface Me {
   fullNameNative: string;
   eventId: string;
   eventName: string;
+  /** Approved, and the person has not opened it since. */
+  news?: true;
 }
 
 const KEY = "pramaan-me";
@@ -55,7 +57,16 @@ export const me = {
   /** Does nothing when the phone now remembers another badge. */
   update: (cardId: string, status: CardStatus | null) => {
     const kept = me.read();
-    if (kept?.cardId === cardId) me.write(status && { ...kept, status });
+    if (kept?.cardId !== cardId) return;
+    if (!status) return me.write(null);
+    const approvedNow = status === "valid" && (kept.news || kept.status === "pending" || kept.status === "flagged");
+    me.write({ ...kept, status, news: approvedNow ? true : undefined });
+  },
+  /** They have seen that it is approved. */
+  seen: (cardId: string) => {
+    const kept = me.read();
+    if (kept?.cardId !== cardId || !kept.news) return;
+    me.write({ ...kept, news: undefined });
   },
 };
 

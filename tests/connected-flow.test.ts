@@ -21,7 +21,7 @@ vi.mock("@/components/app/me", async (original) => ({
 import VerifyPage from "@/app/verify/[cardId]/page";
 import { SiteHeader } from "@/components/app/SiteHeader";
 import { me, type Me } from "@/components/app/me";
-import { forgetBadge, forgetLastBadge } from "@/components/participate/forget";
+import { forgetBadge, forgetPhone } from "@/components/participate/forget";
 import { savedBadge, savedCaptions } from "@/components/participate/flow";
 import { NameBreaks } from "@/components/marketing/NameBreaks";
 import { BROKEN_STOPS } from "@/components/marketing/broken-name";
@@ -40,12 +40,15 @@ const header = (at: string, props = {}) => {
 beforeEach(() => {
   remembered.me = null;
   const kept = new Map<string, string>();
-  vi.stubGlobal("localStorage", {
+  const local = {
+    get length() { return kept.size; },
+    key: (index: number) => [...kept.keys()][index] ?? null,
     getItem: (key: string) => kept.get(key) ?? null,
     setItem: (key: string, value: string) => void kept.set(key, value),
     removeItem: (key: string) => void kept.delete(key),
-  });
-  vi.stubGlobal("window", new EventTarget());
+  };
+  vi.stubGlobal("localStorage", local);
+  vi.stubGlobal("window", Object.assign(new EventTarget(), { localStorage: local }));
 });
 afterEach(() => vi.unstubAllGlobals());
 
@@ -53,7 +56,7 @@ describe("what the phone remembers", () => {
   it("keeps the last badge, follows its status and forgets it", () => {
     me.write(ME);
     me.update(CARD, "valid");
-    expect(me.read()).toEqual({ ...ME, status: "valid" });
+    expect(me.read()).toEqual({ ...ME, status: "valid", news: true });
     me.write(null);
     expect(me.read()).toBeNull();
   });
@@ -71,11 +74,11 @@ describe("what the phone remembers", () => {
   });
 
   it("forgets the last badge when someone signs out, and is fine with nothing to forget", () => {
-    forgetLastBadge();
+    forgetPhone();
     savedBadge.write(EVENT, CARD);
     savedCaptions.write(CARD, { english: "Hello", native: "नमस्ते" });
     me.write(ME);
-    forgetLastBadge();
+    forgetPhone();
     expect([me.read(), savedBadge.read(EVENT), savedCaptions.read(CARD)]).toEqual([null, null, null]);
   });
 

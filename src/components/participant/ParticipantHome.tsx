@@ -2,14 +2,17 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { forgetLastBadge } from "@/components/participate/forget";
+import { forgetPhone } from "@/components/participate/forget";
+import { me } from "@/components/app/me";
 import { AuthForm } from "@/components/app/AuthForm";
 import { PRIMARY, PageTitle } from "@/components/organiser/ui";
+import { savedBadge } from "@/components/participate/flow";
 import { toProblem } from "@/components/participate/participate-api";
 import { LINK, Notice } from "@/components/participate/ui";
 import { canSave, saveFromPhone } from "./claims";
 import { MY_BADGES } from "./links";
 import { MyBadges } from "./MyBadges";
+import { phoneBadges, together } from "./phone-badges";
 import { listBadges, register, signIn, signOut, signedOut, whoAmI, type MyBadge, type Participant } from "./participant-api";
 
 /** How often to look for an approval while a badge is waiting. */
@@ -21,7 +24,22 @@ type View =
   | { at: "form"; ended: boolean; saving: boolean }
   /** Someone was signed in already. On a shared phone that may not be the badge's owner. */
   | { at: "ask"; who: Participant }
-  | { at: "badges"; who: Participant; badges: MyBadge[] };
+  /** `who` is null for the badges on this phone, which need no account. */
+  | { at: "badges"; who: Participant | null; badges: MyBadge[] };
+
+/** The account's badges and the ones on this phone. */
+async function load(who: Participant | null, signal: AbortSignal): Promise<MyBadge[]> {
+  const [account, phone] = await Promise.all([who ? listBadges(signal) : [], phoneBadges(signal)]);
+  const badges = together(account, phone);
+  // Seeing it here is as good as seeing it on its own page.
+  const newest = me.read();
+  const shown = newest && badges.find(({ cardId }) => cardId === newest.cardId);
+  if (shown && !signal.aborted) {
+    me.update(shown.cardId, shown.status);
+    if (shown.status === "valid") me.seen(shown.cardId);
+  }
+  return badges;
+}
 
 export function ParticipantHome({ origin, badge }: {
   origin: string;
@@ -79,7 +97,7 @@ export function ParticipantHome({ origin, badge }: {
           setNotice({ message: problem.message, retry: problem.canRetry ? () => void open(who, true) : undefined });
         }
       }
-      const badges = await listBadges(signal);
+      const badges = await load(who, signal);
       if (signal.aborted) return;
       // Kept when saving failed, so "Try again" still knows which badge.
       if (!cardId || !canSave(cardId)) coming.current = null;
@@ -98,7 +116,12 @@ export function ParticipantHome({ origin, badge }: {
     try {
       const who = await whoAmI(signal);
       if (signal.aborted) return;
-      if (!who) return showForm(false);
+      if (!who) {
+        // Someone who came to save a badge signs in first. Anyone else sees what this phone has.
+        const badges = coming.current && canSave(coming.current) ? [] : await load(null, signal);
+        if (signal.aborted) return;
+        return badges.length > 0 ? setView({ at: "badges", who: null, badges }) : showForm(false);
+      }
       if (coming.current && canSave(coming.current)) return setView({ at: "ask", who });
       void open(who, false);
     } catch (error) {
@@ -112,11 +135,12 @@ export function ParticipantHome({ origin, badge }: {
   }, [start]);
 
   // An approval may come in, or another tab may change the account. Rests while the page is hidden.
-  const who = view.at === "badges" ? view.who : null;
+  const listed = view.at === "badges";
+  const who = listed ? view.who : null;
   const waiting = view.at === "badges" && view.badges.some(({ status }) => status === "pending" || status === "flagged");
   useEffect(() => {
     // Asking again now would cancel the sign-out.
-    if (!who || leaving) return;
+    if (!listed || leaving) return;
     let over = false;
     let timer: ReturnType<typeof setTimeout> | undefined;
     const later = () => {
@@ -128,16 +152,17 @@ export function ParticipantHome({ origin, badge }: {
       const signal = begin();
       try {
         const now = await whoAmI(signal);
-        const badges = now && await listBadges(signal);
+        const badges = await load(now, signal);
         if (signal.aborted) return;
-        if (now?.id !== who.id) {
+        if (who && now?.id !== who.id) {
           // The badge they came with belongs to whoever was here before.
           coming.current = null;
           setNotice(null);
           setSaved(false);
         }
-        if (!now || !badges) return showForm(true);
-        setView({ at: "badges", who: now.id === who.id ? who : now, badges });
+        if (who && !now) return showForm(true);
+        if (!now && badges.length === 0) return showForm(false);
+        setView({ at: "badges", who: now?.id === who?.id ? who : now, badges });
       } catch (error) {
         if (signal.aborted) return;
         if (signedOut(error)) {
@@ -156,18 +181,24 @@ export function ParticipantHome({ origin, badge }: {
       clearTimeout(timer);
       document.removeEventListener("visibilitychange", refresh);
     };
-  }, [who, waiting, leaving, showForm]);
+  }, [listed, who, waiting, leaving, showForm]);
 
   const leave = async () => {
     const signal = begin();
+    if (listed && !who) {
+      forgetPhone();
+      return showForm(false);
+    }
     setLeaving(true);
     setNotice(null);
     try {
       await signOut(signal);
-      // The next person on this phone should not be greeted by their name, or find the badge at the event's link.
-      forgetLastBadge();
-      // From the list, the next person to sign in may be someone else. From the question, they chose to switch.
-      if (view.at === "badges") coming.current = null;
+      // From the list, the next person may be someone else, who should find nothing here.
+      // From the question, they only chose another account, and their badge is still to be saved.
+      if (listed) {
+        forgetPhone();
+        coming.current = null;
+      }
       showForm(false);
     } catch (error) {
       if (!signal.aborted) setNotice({ message: toProblem(error).message });
@@ -208,6 +239,11 @@ export function ParticipantHome({ origin, badge }: {
             void open(someone, true);
           }}
         >
+          {savedBadge.all().length > 0 && (
+            <p className="mt-3 text-lg">
+              <button type="button" onClick={() => { coming.current = null; void start(); }} className={LINK}>Back to the badges on this phone</button>
+            </p>
+          )}
           <p className="mt-3 text-lg">
             Making a badge needs no account. <Link href="/participate/demo" className={LINK}>Make a sample badge</Link>
           </p>
@@ -218,8 +254,17 @@ export function ParticipantHome({ origin, badge }: {
   return (
     <div ref={page} tabIndex={-1} className="outline-none">
       {told}
-      {saved && <p role="status" className="mb-6 rounded-lg border-2 border-peacock bg-white px-4 py-3 text-lg leading-snug wrap-anywhere">Badge saved to {view.who.name}&rsquo;s account.</p>}
-      <MyBadges name={view.who.name} badges={view.badges} origin={origin} leaving={leaving} onSignOut={leave} />
+      {saved && view.who && <p role="status" className="mb-6 rounded-lg border-2 border-peacock bg-white px-4 py-3 text-lg leading-snug wrap-anywhere">Badge saved to {view.who.name}&rsquo;s account.</p>}
+      <MyBadges
+        name={view.who?.name ?? null}
+        badges={view.badges}
+        origin={origin}
+        leaving={leaving}
+        onLeave={leave}
+        savable={view.badges.map(({ cardId }) => cardId).filter(canSave)}
+        onSave={(cardId) => { coming.current = cardId; setSaved(false); void start(); }}
+        onSignIn={() => showForm(false)}
+      />
     </div>
   );
 }

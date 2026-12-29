@@ -458,7 +458,7 @@ describe("finding the badge", () => {
 
 describe("the page", () => {
   it("opens for anyone, and never holds the card's page or code", () => {
-    const html = renderToStaticMarkup(h(Studio, { event, badge: holder, origin: "https://pramaan.example" }));
+    const html = renderToStaticMarkup(h(Studio, { event, badge: holder, say: "been", origin: "https://pramaan.example" }));
     expect(html).toContain("What happened at Vaigai Hack Night?");
     for (const secret of ["/verify/", CARD_ID, "Scan to"]) expect(html).not.toContain(secret);
     expect(renderToStaticMarkup(h(Studio, { event: null, badge: null, origin: "https://pramaan.example/" }))).toContain("What happened at your event?");
