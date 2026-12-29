@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { PRIMARY, PageTitle } from "@/components/organiser/ui";
+import { FullMessage } from "@/components/app/FullMessage";
+import { PRIMARY } from "@/components/organiser/ui";
 import { isValidUuid } from "@/lib/safety/gov-id-guard";
 
 export const dynamic = "force-dynamic";
@@ -10,10 +11,8 @@ export default function DemoPage() {
   const eventId = process.env.DEMO_EVENT_ID?.trim() ?? "";
   if (isValidUuid(eventId)) redirect(`/participate/${eventId}`);
   return (
-    <>
-      <PageTitle>The demo event isn&rsquo;t open yet</PageTitle>
-      <p className="mb-6 mt-3 max-w-[44ch] text-xl leading-snug">You can make your own event and try its link instead.</p>
+    <FullMessage title="The demo event isn’t open yet" text="You can make your own event and try its link instead.">
       <Link href="/app/organiser" className={PRIMARY}>Create an event</Link>
-    </>
+    </FullMessage>
   );
 }
