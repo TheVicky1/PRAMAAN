@@ -2,6 +2,9 @@
 
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { SiteHeader } from "@/components/app/SiteHeader";
+import { backFrom } from "@/components/app/back";
+import { BackBar } from "@/components/app/BackBar";
+import { PAGE } from "@/components/app/page-width";
 import { journeyLink } from "@/components/app/platform-links";
 import { useMe } from "@/components/app/me";
 import { MAX_NAME_LENGTH, cleanName } from "@/lib/yatra/names";
@@ -201,11 +204,12 @@ export function Yatra() {
   }
 
   return (
-    <div className="flex min-h-dvh flex-col bg-paper font-brand text-ink">
+    <div className="app-screen flex min-h-dvh flex-col bg-paper font-brand text-ink">
       <SiteHeader />
+      <div className={`pt-2 sm:pt-3 ${PAGE}`}><BackBar back={backFrom("/yatra")} /></div>
 
       {start === null ? (
-        <main className="mx-auto grid w-full max-w-5xl grow items-center gap-10 px-5 py-10 lg:grid-cols-[1.2fr_1fr]">
+        <main className={`grid grow items-center gap-10 pb-24 pt-4 md:pb-10 lg:grid-cols-[1.2fr_1fr] ${PAGE}`}>
           <div>
             <h1 className="font-display text-[clamp(2.4rem,8vw,4.2rem)] leading-[1.05] text-balance">What happens to your name on the way?</h1>
             <p className="mt-4 max-w-[34ch] text-xl text-ink-soft">
@@ -253,7 +257,7 @@ export function Yatra() {
           </div>
         </main>
       ) : (
-        <main className="mx-auto grid w-full max-w-5xl grow gap-8 px-5 py-8 lg:grid-cols-[1fr_1.4fr]">
+        <main className={`grid grow gap-8 pb-24 pt-4 md:pb-10 lg:grid-cols-[1fr_1.4fr] ${PAGE}`}>
           <h1 className="sr-only">The journey of {start}</h1>
           <div className="mx-auto w-full max-w-[13rem] lg:sticky lg:top-8 lg:max-w-sm lg:self-start">
             <RouteMap reached={results.length} home={home} />

@@ -11,6 +11,7 @@ import { getCard, toProblem } from "@/components/participate/participate-api";
 import { htmlLang } from "@/lib/languages";
 import type { CardStatus } from "@/types/pramaan";
 import { me as memory, useMe } from "./me";
+import { PAGE } from "./page-width";
 
 const POLL_MS = 15_000;
 const RING = "rounded-sm focus-visible:outline-3 focus-visible:outline-offset-3 focus-visible:outline-cobalt";
@@ -76,7 +77,7 @@ export function MeStrip() {
   if (asked === me.cardId) {
     return (
       <section aria-label="You" className="border-b-2 border-ink bg-white text-ink">
-        <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-x-5 gap-y-1 px-5 py-2.5 sm:px-8">
+        <div className={`flex flex-wrap items-center gap-x-5 gap-y-1 py-1.5 ${PAGE}`}>
           <p role="alert" className="min-w-0 text-lg leading-snug wrap-anywhere">Take all badges and posts off this phone?</p>
           <p className="flex shrink-0 items-center gap-5 sm:ml-auto">
             <button type="button" onClick={() => forgetPhone()} className={strong}>Take them off</button>
@@ -89,7 +90,7 @@ export function MeStrip() {
   if (me.news) {
     return (
       <section aria-label="You" className="border-b-2 border-ink bg-rani text-ink">
-        <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-x-10 gap-y-4 px-5 py-6 sm:px-8">
+        <div className={`flex flex-wrap items-center gap-x-10 gap-y-4 py-5 ${PAGE}`}>
           <div role="status" className="min-w-0 animate-badge-in motion-reduce:animate-none">
             <p className="font-display text-3xl leading-tight">Your badge is approved</p>
             <p className="mt-1 text-xl leading-snug wrap-anywhere">
@@ -106,7 +107,7 @@ export function MeStrip() {
   }
   return (
     <section aria-label="You" className="border-b-2 border-ink bg-white text-ink">
-      <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-x-5 gap-y-1 px-5 py-2.5 sm:px-8">
+      <div className={`flex flex-wrap items-center gap-x-5 gap-y-1 py-1.5 ${PAGE}`}>
         <p role="status" className="min-w-0 text-lg leading-snug wrap-anywhere">
           <span lang={htmlLang(me.languageCode)} className="font-native font-semibold">{me.fullNameNative}</span>
           {me.fullNameNative !== me.fullNameEn && <span className="max-sm:hidden"> {me.fullNameEn}</span>}
