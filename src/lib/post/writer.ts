@@ -334,7 +334,12 @@ export async function understand(said: string, languageCode: LanguageCode, deps:
 }
 
 const PLACE = /\b(institute|college|university|school|academy|vidyalaya|vidyapeeth|polytechnic)\b/;
-const GATHERING = /(fest|hack|summit|conf|meet|mela|utsav|expo|cup|day|week|night|workshop|bootcamp|jam|con\b|challenge|olympiad|convention|sammelan)/;
+// Long words are found inside a joined name like "Techfest". Short ones must stand alone, or "Jamia" has a jam in it and "Dayananda" a day.
+const GATHERING = new RegExp([
+  "fest|\\bhack|athon|summit|conf|utsav|workshop|bootcamp|challenge|olympiad|convention|sammelan|convocation|symposium|exhibition",
+  "seminar|conclave|competition|contest|tournament|championship|reunion|orientation|graduation",
+  "\\b(tech|dev|code)?(meet|meetup|mela|expo|cup|day|week|night|jam|con|camp|fair|quiz|debate|league|games|trophy|ceremony|farewell|freshers)\\b",
+].join("|"));
 
 /**
  * The event, or nothing when the story does not have it. The model answers in
@@ -345,7 +350,9 @@ function saidEvent(said: string, event: string, copied: string, languageCode: La
   // People type names without capitals.
   const [story, name, copy] = [said, event, copied].map((text) => text.toLowerCase());
   // Where someone studies or works is not what they went to, unless the name says it is a fest or a meet.
-  if (PLACE.test(name) && !GATHERING.test(name)) return "";
+  // "HackNight" and "DevCon" are two words each.
+  const words = event.replace(/([a-z])([A-Z])/g, "$1 $2").toLowerCase();
+  if (PLACE.test(words) && !GATHERING.test(words)) return "";
   if (isIn(story, name)) return event;
   // A name with more words than the copy, or without its English words, is not what was said.
   const same = copy.split(/\s+/).length >= name.split(/\s+/).length && (copy.match(/[a-z0-9]+/g) ?? []).every((word) => isIn(name, word));

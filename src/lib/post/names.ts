@@ -29,8 +29,8 @@ export function asWritten(story: string, name: string, languageCode: LanguageCod
   return new RegExp(`(?<![\\p{L}\\p{M}\\p{N}])${escaped(name)}[\\p{L}\\p{M}]+`, "u").exec(story)?.[0] ?? null;
 }
 
-/** How many letters must change to turn one word into the other. */
-function distance(one: string[], other: string[]): number {
+/** How many letters must change to turn one word into the other, and into each shorter beginning of it. */
+function distances(one: string[], other: string[]): number[] {
   let row = other.map((_, at) => at + 1);
   one.forEach((letter, i) => {
     let [corner, left] = [i, i + 1];
@@ -40,28 +40,35 @@ function distance(one: string[], other: string[]): number {
       return best;
     });
   });
-  return row.at(-1) ?? one.length;
+  return row;
 }
 
 /**
  * The words in the story that a name was most likely made from, or null. A name
  * converted back from English comes out a letter or two off: "ज्योतस्ना" for
- * "ज्योत्स्ना". What the person said is the right one.
+ * "ज्योत्स्ना". What the person said is the right one. A name that may already
+ * be right is never changed, so null is the answer whenever there is a doubt.
  */
 export function nearestInStory(story: string, name: string): string | null {
   const wanted = name.normalize("NFC").trim().split(/\s+/).filter(Boolean);
+  const said = story.normalize("NFC");
   // English letters are left alone: capitals and spellings there are a choice.
-  if (wanted.length === 0 || /\p{Script=Latin}/u.test(name)) return null;
-  const words = story.normalize("NFC").split(/[^\p{L}\p{M}]+/u).filter(Boolean);
-  const letters = [...wanted.join(" ")];
-  let best: { words: string; off: number } | null = null;
-  for (let at = 0; at + wanted.length <= words.length; at++) {
-    const here = words.slice(at, at + wanted.length).join(" ");
-    const off = distance(letters, [...here]);
-    if (!best || off < best.off) best = { words: here, off };
+  if (wanted.length === 0 || /\p{Script=Latin}/u.test(name) || isIn(said, wanted.join(" "))) return null;
+  const words = said.split(/[^\p{L}\p{M}]+/u).filter(Boolean);
+  const letters = wanted.join("");
+  // Spaces don't count and the story may have a word more or less: "जयप्रकाश" is also said "जय प्रकाश".
+  const off = new Map<string, number>();
+  for (const size of [wanted.length - 1, wanted.length, wanted.length + 1]) {
+    for (let at = 0; size > 0 && at + size <= words.length; at++) {
+      const here = words.slice(at, at + size);
+      const row = distances([...letters], [...here.join("")]);
+      // Nearer without its last letters: an ending is joined on, as in "देशमुखने", and that is not the name.
+      if (Math.min(...row) === row.at(-1)) off.set(here.join(" "), row.at(-1) ?? 0);
+    }
   }
-  // One letter in four may differ. More than that is some other name.
-  return best && best.off <= Math.floor(letters.length / 4) ? best.words : null;
+  const [best, next] = [...off].sort((one, other) => one[1] - other[1]);
+  // One letter in six may differ, so a short name like "मीरा" never turns into "मेरा". Two as near as each other is a guess.
+  return best && best[1] <= Math.floor([...letters].length / 6) && next?.[1] !== best[1] ? best[0] : null;
 }
 
 /** Family words that Sarvam sometimes takes for a name. */

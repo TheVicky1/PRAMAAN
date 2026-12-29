@@ -49,6 +49,18 @@ describe("the event", () => {
     expect(await eventOf("Sangam Tech Fest mein humne ek app banaya", "hi-IN", "Sangam Tech Fest")).toBe("Sangam Tech Fest");
   });
 
+  const said = (event: string) => eventOf(`We were at the ${event} last week.`, "hi-IN", event, event);
+
+  it("is kept when a college holds it", async () => {
+    for (const event of ["Delhi University Convocation", "Loyola College Symposium", "University Ideathon", "School Science Exhibition", "Gomti College Seminar", "Gomti University Sports Meet", "Gomti College Annual Day"]) expect(await said(event)).toBe(event);
+    // People join the words.
+    for (const event of ["Gomti College Techfest", "Gomti College Hackathon", "Gomti University HackNight", "Gomti College Codeutsav", "Gomti Institute TechMeet", "Gomti Institute Techmeet", "Gomti College DevCon"]) expect(await said(event)).toBe(event);
+  });
+
+  it("is not a college that has a short event word inside its name", async () => {
+    for (const college of ["Jamia Millia University", "Dayananda Sagar College", "Bal Thackeray University", "Gurmeet Singh College", "Pamela College", "Deccan Institute"]) expect(await said(college)).toBe("");
+  });
+
   it("has no example that a real story could repeat", async () => {
     const seen = deps({});
     await understand(MARATHI, "mr-IN", seen);
@@ -66,12 +78,12 @@ describe("the person's own name", () => {
 
   describe("in the route", () => {
     const converted = vi.fn();
-    const listen = async (story: string, reply: object) => {
+    const listen = async (story: string, reply: object, fromEnglish = "ज्योतस्ना देशमुख") => {
       vi.stubGlobal("fetch", vi.fn(async (url: string | URL, init?: RequestInit) => {
         if (!String(url).includes("transliterate")) return Response.json({ choices: [{ message: { content: JSON.stringify(reply) } }] });
         converted();
         // Back from English a name comes out a little wrong, which is why the route must not do that.
-        return Response.json({ transliterated_text: String(init?.body).includes("ज्यो") ? "jyotsna deshmukh" : "ज्योतस्ना देशमुख" });
+        return Response.json({ transliterated_text: String(init?.body).includes("ज्यो") ? "jyotsna deshmukh" : fromEnglish });
       }));
       const form = new FormData();
       for (const [key, value] of Object.entries({ text: story, languageCode: "mr-IN", ask: "1" })) form.append(key, value);
@@ -97,6 +109,23 @@ describe("the person's own name", () => {
     it("is converted when they wrote it in English letters", async () => {
       expect(await listen("My name is Jyotsna Deshmukh.", { ...JYOTSNA, nameHeard: "Jyotsna Deshmukh" })).toMatchObject({ name: "Jyotsna Deshmukh", nameNative: "ज्योतस्ना देशमुख" });
     });
+
+    it("is left alone when they wrote it in English letters inside their own language", async () => {
+      // "मेरा" (my) is one letter from "मीरा", and the friend's name is one letter from theirs.
+      expect(await listen("मेरा नाम Meera है और मैंने एक ऐप बनाया।", { ...JYOTSNA, name: "Meera", nameHeard: "Meera" }, "मीरा")).toMatchObject({ name: "Meera", nameNative: "मीरा" });
+      expect(await listen("मेरी दोस्त सीता मेरे साथ थी। मेरा नाम Geeta है।", { ...JYOTSNA, name: "Geeta", nameHeard: "Geeta" }, "गीता")).toMatchObject({ name: "Geeta", nameNative: "गीता" });
+    });
+
+    it("does not pick up the ending that the story joins to it", async () => {
+      const story = "मी ज्योत्स्ना देशमुखने एक ऐप बनवलं.";
+      expect(await listen(story, JYOTSNA)).toMatchObject({ nameNative: "ज्योत्स्ना देशमुख" });
+      expect(await listen(story, { ...JYOTSNA, nameHeard: null }, "ज्योत्स्ना देशमुख")).toMatchObject({ nameNative: "ज्योत्स्ना देशमुख" });
+      expect(await listen("నేను ప్రియాంక రెడ్డిని, ఒక యాప్ చేశాను.", { ...JYOTSNA, name: "Priyanka Reddy", nameHeard: null }, "ప్రియాంక రెడ్డి")).toMatchObject({ nameNative: "ప్రియాంక రెడ్డి" });
+    });
+
+    it("keeps every word of it when the story spaces it another way", async () => {
+      expect(await listen("मेरा नाम जय प्रकाश शर्मा है", { ...JYOTSNA, name: "Jaiprakash Sharma", nameHeard: null }, "जयप्रकाश शर्मा")).toMatchObject({ name: "Jaiprakash Sharma", nameNative: "जय प्रकाश शर्मा" });
+    });
   });
 
   it("is found in the story from a spelling that is a little off", () => {
@@ -106,6 +135,29 @@ describe("the person's own name", () => {
     expect(nearestInStory("मेरी दोस्त फ़ातिमा ने सेंसर बनाया।", "अनुराधा त्रिपाठी")).toBeNull();
     expect(nearestInStory("My name is Jyotsna.", "ज्योत्स्ना")).toBeNull();
     expect(nearestInStory(MARATHI, "")).toBeNull();
+  });
+
+  it("is never changed from a right one to a wrong one", () => {
+    // A short name is one letter from many other words.
+    expect(nearestInStory("मेरा नाम Meera है और मैंने एक ऐप बनाया।", "मीरा")).toBeNull();
+    expect(nearestInStory("मेरी दोस्त सीता मेरे साथ थी। मेरा नाम Geeta है।", "गीता")).toBeNull();
+    // The story joins an ending to the name. The name itself was right.
+    expect(nearestInStory("मी ज्योत्स्ना देशमुखने एक ऐप बनवलं.", "ज्योत्स्ना देशमुख")).toBeNull();
+    expect(nearestInStory("నేను ప్రియాంక రెడ్డిని, ఒక యాప్ చేశాను.", "ప్రియాంక రెడ్డి")).toBeNull();
+    expect(nearestInStory("என் பெயர் கவிதாவும் இல்லை.", "கவிதா")).toBeNull();
+    // A letter off and an ending of one letter: still not the name alone.
+    expect(nearestInStory("এটা অনুরাধা ত্রিপাঠীর অ্যাপ।", "অনুরাধা ত্রিপাঠি")).toBeNull();
+    // Already in the story as it is.
+    expect(nearestInStory("मेरा नाम मीरा है, मेरा घर पुणे में है।", "मीरा")).toBeNull();
+    expect(nearestInStory(MARATHI, "ज्योत्स्ना देशमुख")).toBeNull();
+    // Two people as near as each other: we cannot tell whose name it is.
+    expect(nearestInStory("सुनीता और सुमीता दोनों आई थीं।", "सुचीता")).toBeNull();
+  });
+
+  it("keeps every word when the story spaces it another way", () => {
+    expect(nearestInStory("मेरा नाम जय प्रकाश शर्मा है", "जयप्रकाश शर्मा")).toBe("जय प्रकाश शर्मा");
+    expect(nearestInStory("मेरा नाम जयप्रकाश शर्मा है", "जय प्रकाश शर्मा")).toBe("जयप्रकाश शर्मा");
+    expect(nearestInStory("मेरा नाम जय प्रकाश शर्मा है", "जयप्रकास शर्मा")).toBe("जय प्रकाश शर्मा");
   });
 
   it("is a spelling to keep only when the story has it", () => {
