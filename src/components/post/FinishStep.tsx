@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
+import { ActionBar } from "@/components/app/ActionBar";
 import { fileName, saveFile, takePicture, toFile } from "@/components/card/export";
 import { FOCUS, PRIMARY, SECONDARY } from "@/components/organiser/ui";
 import { toProblem } from "@/components/participate/participate-api";
@@ -26,7 +27,7 @@ import { TalkingPost } from "./TalkingPost";
 
 const IDEAS = ["Make it shorter", "Make it funnier", "Make it blue", "Another design"];
 
-export function FinishStep({ made, canUndo, facts, angle, voice, about, platform, onPlatform, link, hasBadge, onMade, onUndo, onBack, onVoice }: {
+export function FinishStep({ made, canUndo, facts, angle, voice, about, platform, onPlatform, link, hasBadge, onMade, onUndo, onVoice }: {
   made: Made;
   canUndo: boolean;
   facts: PictureFacts;
@@ -41,8 +42,6 @@ export function FinishStep({ made, canUndo, facts, angle, voice, about, platform
   /** Changes with the same group are undone together. */
   onMade: (change: (made: Made) => Made, group?: string | null) => void;
   onUndo: () => void;
-  /** Null when there were no four to choose from. */
-  onBack: (() => void) | null;
   /** Set when the language can be changed right here. */
   onVoice?: ((voice: Voice) => void) | null;
 }) {
@@ -168,7 +167,7 @@ export function FinishStep({ made, canUndo, facts, angle, voice, about, platform
       await navigator.share({ files: [chosen!], text: postText(platform, caption, link) });
       setMessage("If your caption is missing, paste it. It’s copied.");
     } catch (error) {
-      if ((error as Error).name !== "AbortError") setMessage("Your phone could not open sharing. Use the buttons below.");
+      if ((error as Error).name !== "AbortError") setMessage("Your phone could not open sharing. Use “Post on” or “Save” instead.");
     }
   };
   const open = async () => {
@@ -201,29 +200,34 @@ export function FinishStep({ made, canUndo, facts, angle, voice, about, platform
       : <ScaledPicture design={design} facts={facts} platform={platform} />;
 
   return (
-    <div className="grid grid-cols-1 gap-x-14 gap-y-10 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)]">
-      <div id="post-view" className="order-2 scroll-mt-4 lg:order-1">
-        <div className="space-y-4 lg:sticky lg:top-6">
-          {!editing && <Chips legend="Make it a" name="post-kind" options={[{ id: "picture", label: "Picture" }, { id: "video", label: "Video" }]} value={moving ? "video" : "picture"} onChange={(id) => { setKind(id); setVideo(undefined); setMessage(""); }} />}
-          {kind === "video" && video === null && <Notice>This browser can’t make the video. Your picture still works.</Notice>}
+    <div className="flex flex-col gap-6 lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)] lg:gap-x-12">
+      <div className="contents lg:sticky lg:top-4 lg:flex lg:flex-col lg:gap-4 lg:self-start">
+        {/* On a laptop only as wide as still leaves room for the button under it. */}
+        <div id="post-view" className="order-2 min-w-0 scroll-mt-4 space-y-4 lg:mx-auto lg:w-full lg:max-w-(--fits)" style={{ "--fits": `max(16rem, calc((100svh - 31rem) * ${(shape.width / shape.height).toFixed(3)}))` } as CSSProperties}>
           <PostFrame platform={platform} name={facts.holder.fullNameEn || "You"} caption={caption} voice={voice} language={about.languageCode} link={platform === "instagram" ? null : link.replace(/^https?:\/\//, "")}>
             {view}
           </PostFrame>
         </div>
+        <ActionBar className="md:order-3">
+          <p role="status" className={message ? "text-lg leading-snug" : "sr-only"}>{message}</p>
+          {canSend
+            ? <button type="button" onClick={() => void share()} disabled={!chosen} className={`${PRIMARY} w-full text-xl!`}>{chosen ? "Share it" : waiting}</button>
+            : <button type="button" onClick={() => void open()} disabled={!chosen} className={`${PRIMARY} w-full text-xl!`}>{chosen || (failed && !moving) ? `Post on ${shape.name}` : waiting}</button>}
+        </ActionBar>
       </div>
 
-      <div className="order-1 contents lg:order-2 lg:block lg:space-y-9">
-        <div className="order-1 space-y-5">
-          {onBack && <button type="button" onClick={onBack} className={LINK}>See all four again</button>}
+      <div className="contents lg:block lg:space-y-6">
+        <div className="order-1 space-y-4">
           <Heading>{ANGLE_NAME[angle]}</Heading>
           {onVoice && <Chips legend="Written in" name="post-voice" options={[{ id: "english", label: "English" }, { id: "native", label: LANGUAGE_BY_CODE[about.languageCode].nativeName }]} value={voice === "native" ? "native" : "english"} onChange={onVoice} />}
           <Chips legend="Post it on" name="post-platform" options={enabledPlatforms.map((id) => ({ id, label: PLATFORM[id].name }))} value={platform} onChange={(id) => { onPlatform(id); setMessage(""); }} />
+          {!editing && <Chips legend="Make it a" name="post-kind" options={[{ id: "picture", label: "Picture" }, { id: "video", label: "Video" }]} value={moving ? "video" : "picture"} onChange={(id) => { setKind(id); setVideo(undefined); setMessage(""); }} />}
+          {kind === "video" && video === null && <Notice>This browser can’t make the video. Your picture still works.</Notice>}
         </div>
 
         <section aria-label="Post it" className="order-3 space-y-3">
-          {canSend && <button type="button" onClick={() => void share()} disabled={!chosen} className={`${PRIMARY} w-full py-3.5! text-xl!`}>{chosen ? "Share it" : waiting}</button>}
           <div className="flex flex-wrap gap-3">
-            <button type="button" onClick={() => void open()} disabled={!chosen} className={canSend ? SECONDARY : `${PRIMARY} py-3.5! text-xl!`}>{chosen || (failed && !moving) ? `Post on ${shape.name}` : waiting}</button>
+            {canSend && <button type="button" onClick={() => void open()} disabled={!chosen} className={SECONDARY}>Post on {shape.name}</button>}
             <button type="button" onClick={() => chosen && saveFile(chosen)} disabled={!chosen} className={SECONDARY}>Save {thing}</button>
             <button type="button" onClick={() => void copyOnly()} className={SECONDARY}>Copy caption</button>
             <button type="button" onClick={() => setPreviewing(true)} className={SECONDARY}>Preview</button>
@@ -235,7 +239,6 @@ export function FinishStep({ made, canUndo, facts, angle, voice, about, platform
               takeCanvas={async () => (await takePicture(copyOfPicture.current!, shape.width)).canvas}
             />
           )}
-          <p role="status" className={message ? "text-lg leading-snug" : "sr-only"}>{message}</p>
           {failed && <Notice>The picture could not be made. Change something and it will try again.</Notice>}
           {previewing && (
             <PostPreview platform={platform} name={facts.holder.fullNameEn || "You"} caption={caption} voice={voice} language={about.languageCode} link={platform === "instagram" ? null : link.replace(/^https?:\/\//, "")} onClose={() => setPreviewing(false)}>

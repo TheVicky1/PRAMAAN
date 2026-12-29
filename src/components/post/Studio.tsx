@@ -9,6 +9,8 @@ import { me, useMe } from "@/components/app/me";
 import { NextStep } from "@/components/app/NextStep";
 import { PAGE } from "@/components/app/page-width";
 import { SiteHeader } from "@/components/app/SiteHeader";
+import { StepBar } from "@/components/app/StepBar";
+import { useBackSteps } from "@/components/app/use-back-steps";
 import { FIRST_BADGE } from "@/components/app/platform-links";
 import { SECONDARY } from "@/components/organiser/ui";
 import type { BadgeHolder } from "@/components/organiser/BadgePreview";
@@ -27,12 +29,22 @@ import { ChooseStep } from "./ChooseStep";
 import { step as addStep, switchTemplate, undo, type PictureFacts } from "./design";
 import { FinishStep } from "./FinishStep";
 import { draftKey, firstDraft, forStorage, ownEvent, withoutBadge, type Drafts, type Made, type Saved } from "./made";
+import { NewPost } from "./NewPost";
 import { QuestionStep } from "./QuestionStep";
 import { TalkStep } from "./TalkStep";
 import { forgetVisit, onForgotten, readVisit, writeVisit, type Visit } from "./visit-store";
 import { WhenStep } from "./WhenStep";
 
 const COLOUR = { talk: "bg-signal text-ink", question: "bg-rani text-ink", choose: "bg-night text-white", finish: "bg-paper text-ink" } as const;
+
+const STEPS = [
+  { id: "talk", name: "Talk" },
+  { id: "question", name: "Question" },
+  { id: "choose", name: "Choose" },
+  { id: "finish", name: "Finish" },
+] as const;
+
+const LINK_HERE = "rounded-sm text-lg font-semibold underline underline-offset-4 focus-visible:outline-3 focus-visible:outline-offset-3 focus-visible:outline-current";
 
 /** The whole visit: talk, one question, four posts, and then the one that goes out. */
 export function Studio({ event: known, badge, badgeId = null, say = null, put = false, origin }: {
@@ -64,8 +76,12 @@ export function Studio({ event: known, badge, badgeId = null, say = null, put = 
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const [restored, setRestored] = useState(false);
+  /** This page is being replaced, so its history is left alone. */
+  const [gone, setGone] = useState(false);
   const [showPost, setShowPost] = useState(false);
   const leaving = useRef(new AbortController());
+  /** Stops posts that are still being written, when they are written again. */
+  const writing = useRef(new AbortController());
   const player = usePlayer();
   /** Saves what has changed in the last moment, if anything has. */
   const unsaved = useRef<(() => void) | null>(null);
@@ -82,8 +98,9 @@ export function Studio({ event: known, badge, badgeId = null, say = null, put = 
 
   useEffect(() => {
     if (leaving.current.signal.aborted) leaving.current = new AbortController();
-    const current = leaving;
-    return () => { current.current.abort(); asking.current?.abort(); };
+    if (writing.current.signal.aborted) writing.current = new AbortController();
+    const [current, posts] = [leaving, writing];
+    return () => { current.current.abort(); posts.current.abort(); asking.current?.abort(); };
   }, []);
 
   useEffect(() => {
@@ -153,7 +170,7 @@ export function Studio({ event: known, badge, badgeId = null, say = null, put = 
   /** Every spelling the person checked: their own name if they said it, and the names in their story. */
   const spelledNames = (own: { english: string; native: string }, story: string) => [...ownSpelling(story, own.english, own.native), ...spellings(story, names)];
   const writeAll = (inVoice: Voice, answers: string[], about: string, again: readonly Angle[] = ANGLES, own = { english: name, native: nameNative }) => {
-    const { signal } = leaving.current;
+    const { signal } = writing.current;
     const spelled = spelledNames(own, answers[0] ?? "");
     for (const one of again) {
       const key = draftKey(inVoice, one);
@@ -220,6 +237,9 @@ export function Studio({ event: known, badge, badgeId = null, say = null, put = 
       }
       if (signal.aborted) return;
       setSaid(answers);
+      // A post from the last answer must not arrive between the new ones.
+      writing.current.abort();
+      writing.current = new AbortController();
       setDrafts({});
       setVoice("english");
       go("choose");
@@ -241,6 +261,8 @@ export function Studio({ event: known, badge, badgeId = null, say = null, put = 
   const restart = () => {
     leaving.current.abort();
     leaving.current = new AbortController();
+    writing.current.abort();
+    writing.current = new AbortController();
     quiet();
     unsaved.current = null;
     forgetVisit(visit.current);
@@ -258,7 +280,10 @@ export function Studio({ event: known, badge, badgeId = null, say = null, put = 
       if (cardId !== null && cardId !== visit.current.cardId) return;
       restart();
       visit.current = { ...visit.current, cardId: null };
-      if (badge) window.location.replace("/post");
+      if (badge) {
+        setGone(true);
+        window.location.replace("/post");
+      }
     };
   });
   useEffect(() => onForgotten((cardId) => forgotten.current(cardId)), []);
@@ -289,31 +314,69 @@ export function Studio({ event: known, badge, badgeId = null, say = null, put = 
 
   const key = draftKey(voice, angle);
   const draft = drafts[key];
+
+  const asks = known !== null && say !== "been";
+  /** Which of the steps this is. "I'm going" has none: it is ready at once. */
+  const ownWay = step === "finish" && angle === "going";
+  const at = STEPS.findIndex(({ id }) => id === step);
+  const canGoBack = busy || step !== "talk" || (asks && when === "been");
+  const stepBack = () => {
+    quiet();
+    setProblem(null);
+    if (busy) {
+      // What was being sent is stopped, and they stay where they are.
+      leaving.current.abort();
+      leaving.current = new AbortController();
+      setBusy(false);
+    } else if (step === "finish") {
+      if (ownWay) setWhen(asks ? "ask" : "been");
+      go(ownWay ? "talk" : "choose");
+    } else if (step === "choose") go("question");
+    else if (step === "question") go("talk");
+    else if (asks) setWhen("ask");
+  };
+  const depth = (ownWay ? 1 : at + (asks && when === "been" ? 1 : 0)) + (busy ? 1 : 0);
+  useBackSteps(depth, stepBack, restored && !gone);
+
+  // Forward again, with everything they had.
+  const goingDraft = drafts[draftKey("english", "going")]?.state === "done";
+  const keepGoing = () => { setSaid([goingWords(event.name.trim())]); setQuestion(""); setNames([]); setAngle("going"); go("finish"); };
+  const been = () => {
+    if (angle === "going") { setSaid([]); setAngle("story"); }
+    setWhen("been");
+    go("talk");
+  };
+  const keepPosts = () => {
+    const missing = ANGLES.filter((one) => !drafts[draftKey(voice, one)]);
+    if (missing.length > 0) writeAll(voice, said, event.name.trim(), missing);
+    go("choose");
+  };
+  const hasPosts = ANGLES.some((one) => drafts[draftKey(voice, one)]);
+  const start = known ? { href: `/event/${known.id}`, label: known.name } : backFrom("/post");
+  const back = !canGoBack ? start : { onBack: stepBack, label: busy ? "Cancel" : ownWay || step === "talk" ? "Start" : STEPS[at - 1]!.name };
   const about = { languageCode: language, event: event.name.trim(), said, names: spelledNames({ english: name, native: nameNative }, said[0] ?? "") };
   return (
-    <div className={`app-screen min-h-svh font-brand transition-colors duration-500 motion-reduce:transition-none ${COLOUR[step]}`}>
+    <div className={`app-screen group/screen flex min-h-svh flex-col font-brand transition-colors duration-500 motion-reduce:transition-none ${COLOUR[step]}`}>
       <SiteHeader menu={step === "talk" || step === "finish"} />
-      {step === "talk" && <div className={`pt-2 sm:pt-3 ${PAGE}`}><BackBar back={known ? { href: `/event/${known.id}`, label: known.name } : backFrom("/post")} /></div>}
-      {step !== "talk" && (
-        <p className={`pt-3 text-right ${PAGE}`}>
-          <button type="button" onClick={restart} className="rounded-sm text-lg font-semibold underline underline-offset-4 focus-visible:outline-3 focus-visible:outline-offset-3 focus-visible:outline-current">New post</button>
-        </p>
-      )}
-      <main className={`pb-24 pt-4 sm:pt-6 md:pb-12 ${PAGE}`}>
+      <div className={`pt-2 sm:pt-3 ${PAGE}`}>
+        {ownWay || (step === "talk" && when === "ask") ? <BackBar back={back} /> : <StepBar back={back} steps={STEPS.map(({ name: one }) => one)} at={at} />}
+      </div>
+      <main className={`flex grow flex-col pt-1 pb-6 max-md:group-has-data-tabs/screen:pb-24 md:pb-10 ${PAGE}`}>
         {step === "talk" && when === "ask" && known && (
           <WhenStep
             eventName={known.name} askName={!badge && !remembered} name={name} busy={busy || !restored} problem={problem}
-            onName={(text) => { setName(text); setNameNative(""); }} onGoing={() => void going()} onBeen={() => { setWhen("been"); go("talk"); }}
+            onName={(text) => { setName(text); setNameNative(""); }} onGoing={() => void going()} onBeen={been} onKeep={goingDraft && !busy ? keepGoing : null}
           />
         )}
         {step === "talk" && when === "been" && !known && remembered && (
-          <p className="mb-8 text-xl">Is it about {remembered.eventName}? <Link href={remembered.status === "valid" ? postEditor(remembered.cardId) : `/post?event=${remembered.eventId}`} className={LINK}>Use your badge</Link></p>
+          <p className="mb-3 text-xl">Is it about {remembered.eventName}? <Link href={remembered.status === "valid" ? postEditor(remembered.cardId) : `/post?event=${remembered.eventId}`} className={LINK}>Use your badge</Link></p>
         )}
         {step === "talk" && when === "been" && (
-          <TalkStep eventName={known?.name ?? null} language={language} onLanguage={badge ? null : pickLanguage} site={site} busy={busy} problem={problem} onProblem={setProblem} onTap={player.unlock} onAnswer={(given) => void first(given)} />
+          <TalkStep before={said[0]} onKeep={said.length > 0 ? () => go("question") : null} eventName={known?.name ?? null} language={language} onLanguage={badge ? null : pickLanguage} site={site} busy={busy} problem={problem} onProblem={setProblem} onTap={player.unlock} onAnswer={(given) => void first(given)} />
         )}
         {step === "question" && (
           <QuestionStep
+            before={said[1]} onKeep={hasPosts ? keepPosts : null}
             said={said[0] ?? ""} question={question} language={language} busy={busy} problem={problem} speaking={player.playing} names={names}
             onFixName={(heard, typed) => { const next = fixName(said[0] ?? "", names, heard, typed); setSaid([[...next.story].slice(0, ANSWER_LIMIT).join("")]); setNames(next.names); }}
             name={badge ? null : name} eventName={known ? null : eventName} onSaid={(text) => setSaid([text])} onName={(text) => { setName(text); setNameNative(""); }} onEventName={setEventName}
@@ -335,14 +398,16 @@ export function Studio({ event: known, badge, badgeId = null, say = null, put = 
               const now = old[key];
               return now?.state === "done" ? { ...old, [key]: { ...now, history: undo(now.history) } } : old;
             })}
-            onBack={angle === "going" ? null : () => go("choose")} onVoice={angle === "going" ? setVoice : null}
+            onVoice={angle === "going" ? setVoice : null}
           />
         )}
+        {(step === "question" || step === "choose") && !busy && (
+          <p className="mt-6"><NewPost onNew={restart} className={LINK_HERE} /></p>
+        )}
         {step === "finish" && (
-          <div className="mt-14 max-w-3xl">
-            {badge || remembered ? (
-              <button type="button" onClick={restart} className={SECONDARY}>Make another post</button>
-            ) : (
+          <div className="mt-8 flex flex-wrap items-center justify-between gap-6">
+            <NewPost onNew={restart} className={SECONDARY} />
+            {!badge && !remembered && (
               <NextStep title="Get a badge too" text={name.trim() ? `We already have your name, ${name.trim()}. Check it, and your badge is on its way.` : "Say your name in your own language. It gets written in English and in your script."} go={{ href: known ? `/participate/${known.id}` : FIRST_BADGE, label: "Get your badge" }} />
             )}
           </div>

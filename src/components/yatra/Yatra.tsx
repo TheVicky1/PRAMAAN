@@ -7,6 +7,8 @@ import { BackBar } from "@/components/app/BackBar";
 import { PAGE } from "@/components/app/page-width";
 import { journeyLink } from "@/components/app/platform-links";
 import { useMe } from "@/components/app/me";
+import { useBackSteps } from "@/components/app/use-back-steps";
+import { PRIMARY, SECONDARY } from "@/components/organiser/ui";
 import { MAX_NAME_LENGTH, cleanName } from "@/lib/yatra/names";
 import { SAVED_NAMES, clipUrl, loadSaved, savedPath, type SavedJourney } from "@/lib/yatra/saved";
 import { HOME, STOPS, type StopResult } from "@/lib/yatra/stops";
@@ -201,15 +203,17 @@ export function Yatra() {
     setError(null);
     setTravelling(false);
     setTyped("");
+    window.scrollTo({ top: 0 });
   }
+  useBackSteps(start === null ? 0 : 1, startAgain);
 
   return (
     <div className="app-screen flex min-h-dvh flex-col bg-paper font-brand text-ink">
       <SiteHeader />
-      <div className={`pt-2 sm:pt-3 ${PAGE}`}><BackBar back={backFrom("/yatra")} /></div>
+      <div className={`pt-2 sm:pt-3 ${PAGE}`}><BackBar back={start === null ? backFrom("/yatra") : { label: "Choose a name", onBack: startAgain }} /></div>
 
       {start === null ? (
-        <main className={`grid grow items-center gap-10 pb-24 pt-4 md:pb-10 lg:grid-cols-[1.2fr_1fr] ${PAGE}`}>
+        <main className={`grid grow items-center gap-10 pb-24 pt-4 md:pb-10 lg:grid-cols-[1fr_1.1fr] ${PAGE}`}>
           <div>
             <h1 className="font-display text-[clamp(2.4rem,8vw,4.2rem)] leading-[1.05] text-balance">What happens to your name on the way?</h1>
             <p className="mt-4 max-w-[34ch] text-xl text-ink-soft">
@@ -232,9 +236,9 @@ export function Yatra() {
                   autoComplete="name"
                   aria-invalid={error !== null}
                   aria-describedby="traveller-note"
-                  className="min-h-13 w-full border-2 border-ink bg-white px-4 text-xl focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-cobalt"
+                  className="min-h-13 w-full rounded-lg border-2 border-ink bg-white px-4 text-xl focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-cobalt"
                 />
-                <button type="submit" className="min-h-13 shrink-0 bg-ink px-6 text-lg font-bold text-paper hover:bg-night focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-cobalt">
+                <button type="submit" className={`${PRIMARY} min-h-13 shrink-0`}>
                   Start the journey
                 </button>
               </div>
@@ -252,14 +256,14 @@ export function Yatra() {
               ))}
             </div>
           </div>
-          <div className="mx-auto w-full max-w-[17rem] lg:max-w-sm">
+          <div className="mx-auto flex w-full max-w-[22rem] justify-center lg:h-[calc(100svh-15rem)] lg:max-w-none">
             <RouteMap reached={0} home={false} />
           </div>
         </main>
       ) : (
-        <main className={`grid grow gap-8 pb-24 pt-4 md:pb-10 lg:grid-cols-[1fr_1.4fr] ${PAGE}`}>
+        <main className={`grid grow gap-8 pb-24 pt-4 md:pb-10 lg:grid-cols-2 lg:gap-14 ${PAGE}`}>
           <h1 className="sr-only">The journey of {start}</h1>
-          <div className="mx-auto w-full max-w-[13rem] lg:sticky lg:top-8 lg:max-w-sm lg:self-start">
+          <div className="mx-auto w-full max-w-[13rem] flex justify-center lg:sticky lg:top-8 lg:h-[calc(100svh-10rem)] lg:max-w-none lg:self-start">
             <RouteMap reached={results.length} home={home} />
           </div>
           <div className="min-w-0">
@@ -292,12 +296,12 @@ export function Yatra() {
             {error && (
               <div role="alert" className="mt-6">
                 <p className="font-semibold text-geru">{error}</p>
-                <button type="button" onClick={() => void travel(start, results)} className="mt-3 min-h-12 bg-ink px-5 text-lg font-bold text-paper focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-cobalt">
+                <button type="button" onClick={() => void travel(start, results)} className={`${PRIMARY} mt-3`}>
                   Continue the journey
                 </button>
               </div>
             )}
-            <button type="button" onClick={startAgain} className="mt-8 min-h-12 border-2 border-ink px-5 text-lg font-semibold hover:bg-cream focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-cobalt">
+            <button type="button" onClick={startAgain} className={`${SECONDARY} mt-8`}>
               Send another name
             </button>
           </div>

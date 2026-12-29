@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
+import { ActionBar } from "@/components/app/ActionBar";
 import { useMe } from "@/components/app/me";
 import { FOCUS, PRIMARY } from "@/components/organiser/ui";
 import { Notice } from "@/components/participate/ui";
@@ -49,8 +50,9 @@ export function ConsentStep({ start, losesAnswers, onStart }: {
   };
 
   return (
-    <form onSubmit={submit}>
-      <fieldset disabled={!ready} className="min-w-0 space-y-8">
+    <form onSubmit={submit} className="fill flex flex-col">
+      <fieldset disabled={!ready} className="flex min-w-0 grow flex-col gap-7 lg:grid lg:grid-cols-2 lg:gap-x-14">
+        <div className="space-y-7">
         <div>
           <h1 className="font-display text-[clamp(2.25rem,9vw,3.5rem)] leading-tight">Does AI get your name right?</h1>
           <p className="mt-3 text-xl leading-snug">
@@ -71,6 +73,9 @@ export function ConsentStep({ start, losesAnswers, onStart }: {
           </div>
         </fieldset>
 
+        </div>
+
+        <div className="flex flex-col gap-6 max-lg:contents">
         <fieldset>
           <legend className="text-xl font-semibold">What we may do with your answers</legend>
           <p className="mt-1.5 text-lg leading-snug text-ink-soft">
@@ -94,9 +99,12 @@ export function ConsentStep({ start, losesAnswers, onStart }: {
         </fieldset>
 
         {loses && <Notice>Your recordings and spellings are in another language. If you go on, you will need to do them again.</Notice>}
-        <button type="submit" className={PRIMARY}>
-          {language ? <ActionLabel id="start" language={language} /> : "Start"}
-        </button>
+        <ActionBar>
+          <button type="submit" className={`${PRIMARY} w-full`}>
+            {language ? <ActionLabel id="start" language={language} /> : "Start"}
+          </button>
+        </ActionBar>
+        </div>
       </fieldset>
     </form>
   );

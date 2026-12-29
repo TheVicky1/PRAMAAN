@@ -4,6 +4,7 @@ import { useState } from "react";
 import { NextStep } from "@/components/app/NextStep";
 import { FIRST_BADGE } from "@/components/app/platform-links";
 import { useMe } from "@/components/app/me";
+import { PRIMARY } from "@/components/organiser/ui";
 import { sameName } from "@/lib/agnipariksha/match";
 import type { YatraAnswer } from "@/lib/yatra/answers";
 import { changedStops, distinctSpellings } from "@/lib/yatra/names";
@@ -12,9 +13,7 @@ import { OnePersonBadge } from "./OnePersonBadge";
 
 const NEVER = "never";
 const CHOICE =
-  "flex min-h-12 cursor-pointer items-center gap-3 border-2 border-ink bg-white px-4 py-2 has-checked:bg-signal has-focus-visible:outline-3 has-focus-visible:outline-offset-2 has-focus-visible:outline-cobalt";
-const MAIN_BUTTON =
-  "min-h-12 bg-ink px-5 text-lg font-bold text-paper hover:bg-night focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-cobalt disabled:opacity-60";
+  "flex min-h-12 cursor-pointer items-center gap-3 rounded-lg border-2 border-ink bg-white px-4 py-2 has-checked:bg-signal has-focus-visible:outline-3 has-focus-visible:outline-offset-2 has-focus-visible:outline-cobalt";
 
 interface Props {
   start: string;
@@ -138,7 +137,7 @@ function OwnerCheck({ start, spelled, spellings }: { start: string; spelled: str
               ))}
             </div>
           </fieldset>
-          <button type="submit" className={MAIN_BUTTON}>Bring me back as one person</button>
+          <button type="submit" className={PRIMARY}>Bring me back as one person</button>
         </>
       )}
     </form>
@@ -166,7 +165,7 @@ function CountMe({ answer, onCounted }: { answer: YatraAnswer; onCounted: () => 
   return (
     <div className="mt-6">
       <p className="text-lg">Help us find where names break. We save only your answers and the number of spellings, never your name.</p>
-      <button type="button" onClick={() => void send()} disabled={state === "saving"} className={`${MAIN_BUTTON} mt-3`}>
+      <button type="button" onClick={() => void send()} disabled={state === "saving"} className={`${PRIMARY} mt-3`}>
         {state === "saving" ? "Adding…" : "Add my answer to the count"}
       </button>
       {state === "failed" && <p role="alert" className="mt-2 font-semibold text-geru">Your answer was not saved. Please try again.</p>}

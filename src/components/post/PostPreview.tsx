@@ -33,7 +33,9 @@ export function PostPreview({ platform, name, caption, voice, language, link, on
   const { name: site, width, height } = PLATFORM[platform];
   return (
     <dialog
-      ref={box} onClose={onClose} aria-labelledby="preview-heading"
+      ref={box}
+      // The browser tells this a moment late. By then React may have opened the box again.
+      onClose={() => { if (!box.current?.open) onClose(); }} aria-labelledby="preview-heading"
       // A tap on the dark part around the box lands on the dialog itself.
       onClick={(tap) => { if (tap.target === box.current) onClose(); }}
       className="m-auto max-h-[calc(100dvh-2rem)] w-[min(32rem,calc(100vw-2rem))] overflow-y-auto rounded-2xl border-[3px] border-ink bg-cream p-4 text-ink backdrop:bg-ink/70 sm:p-5"
