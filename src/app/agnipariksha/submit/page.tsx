@@ -9,8 +9,8 @@ export const metadata: Metadata = {
 
 export default function SubmitPage() {
   return (
-    <Frame>
-      <div className="mx-auto max-w-2xl"><SubmitFlow /></div>
+    <Frame back={false}>
+      <SubmitFlow />
     </Frame>
   );
 }
