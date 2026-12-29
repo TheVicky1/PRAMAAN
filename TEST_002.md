@@ -140,3 +140,117 @@ Every single finding discovered during the `TEST_002` forensic audit has been fi
 
 ---
 
+## 5. Deep-Dive Technical Notes & Before/After Code Walkthrough (All 9 Fixes)
+
+### 5.1 Fix #1 (P1) — Isolating Preview Name Edits from Real Participant Credentials
+- **Affected File:** `src/components/organiser/BadgePreview.tsx`
+- **Failure Scenario:**
+  1. An organiser opens `/app/organiser/events/new`, sees the default sample card (*"Aishwarya Mishra"*), double-clicks the English name slot, and types *"Test Participant"* to inspect wrapping.
+  2. `EditableSlot` emits `onTextChange("Test Participant")`, persisting `themeConfig.layout.name.text = "Test Participant"` into `events.theme_config` (JSONB).
+  3. A real participant (*"Vicky Milankumar Patel"*) speaks their name, confirms it, and receives their approved `IdCard` and `SharePicture`.
+  4. Because `BadgePreview.tsx` evaluated `const displayEn = layout.name?.text ?? nameEn;`, every single participant in the event received `"Test Participant"` printed as their English name.
+- **Before:**
+  ```ts
+  const displayEn = layout.name?.text ?? nameEn;
+  ```
+- **After:**
+  ```ts
+  // Preview text edits on the sample name must never overwrite a real participant's name.
+  const displayEn = holder ? nameEn : (layout.name?.text ?? nameEn);
+  ```
+- **Why This Works Cleanly:**
+  - When `holder` is `undefined` (Event Studio live preview), the organiser can still double-click and test arbitrary strings without restriction.
+  - When `holder` is defined (issued `IdCard`, `SharePicture`, `/verify/[cardId]`, or PDF/PNG export), `holder.fullNameEn` (`nameEn`) is **always** authoritative, while `layout.name.x` and `layout.name.y` positional drag offsets still apply.
+
+### 5.2 Fix #2 (P2) — URL-Preserving Layout Re-Indexing on Partner Logo Removal
+- **Affected File:** `src/components/organiser/EventStudio.tsx`
+- **Failure Scenario:**
+  1. An organiser uploads 3 partner logos: `[LogoA, LogoB, LogoC]`.
+  2. They drag `LogoA` (`partner-logo:0`) to `(-60, 20)` and `LogoB` (`partner-logo:1`) to `(40, -15)`.
+  3. They click **Remove** on `LogoA`. `partnerLogos` becomes `[LogoB, LogoC]`.
+  4. Without re-indexing, `LogoB` (now index `0`) jumped to `(-60, 20)` (LogoA's position), `LogoC` (now index `1`) jumped to `(40, -15)` (LogoB's position), and `partner-logo:2` stayed orphaned in `themeConfig.layout`.
+- **Implementation (`updatePartnerLogos`):**
+  ```ts
+  const updatePartnerLogos = (next: string[]) => {
+    setTheme((t) => {
+      const prev = t.partnerLogos ?? [];
+      const prevLayout = t.layout;
+      if (!prevLayout) return { ...t, partnerLogos: next };
+      const cleaned: BadgeLayout = {};
+      for (const [k, v] of Object.entries(prevLayout)) {
+        if (!k.startsWith("partner-logo:")) cleaned[k] = v;
+      }
+      const used = new Set<number>();
+      next.forEach((url, newIdx) => {
+        const oldIdx = prev.findIndex((u, i) => u === url && !used.has(i));
+        if (oldIdx !== -1) {
+          used.add(oldIdx);
+          const entry = prevLayout[`partner-logo:${oldIdx}`];
+          if (entry) cleaned[`partner-logo:${newIdx}`] = entry;
+        }
+      });
+      return {
+        ...t,
+        partnerLogos: next,
+        layout: Object.keys(cleaned).length > 0 ? cleaned : undefined,
+      };
+    });
+  };
+  ```
+- **Edge Cases Covered:**
+  - Duplicate partner logo URLs are tracked via `used: Set<number>` so each surviving instance maps 1-to-1 to its own prior offset.
+  - Removing all partner logos strips all `partner-logo:*` entries and collapses an empty `layout` object back to `undefined`, keeping the persisted JSONB clean.
+
+### 5.3 Fix #3 (P2) — Mobile Touch Dragging & Interrupted Pointer Cleanup
+- **Affected File:** `src/components/organiser/EditableSlot.tsx`
+- **Failure Scenario:** On iOS Safari and Android Chrome, vertical pointer gestures on a draggable badge element without `touch-action: none` trigger native page scrolling; the browser fires `pointercancel` instead of `pointerup`, leaving `dragRef.current` populated and `dragging === true`.
+- **Fix Applied:**
+  - Added Tailwind `touch-none` to the slot wrapper whenever `!editing`, preventing scroll hijacking during drag while keeping normal text selection when `editing === true`.
+  - Wired `onPointerCancel={onPointerUp}` alongside `onPointerUp={onPointerUp}` so OS interruptions (incoming calls, notification pull-downs, palm rejection) cleanly release pointer capture and reset `dragRef.current = null`.
+
+### 5.4 Fix #4 (P2) — Keyboard Accessibility (`Escape`) for Create Event Share Modal
+- **Affected File:** `src/components/organiser/EventStudio.tsx`
+- **Failure Scenario:** Keyboard-only users opening the **Create event** Share Settings Modal (`role="dialog" aria-modal="true"`) could tab to **Back** or click the backdrop, but pressing `Escape` did nothing.
+- **Fix Applied:**
+  ```ts
+  useEffect(() => {
+    if (!shareModalOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape" && !busy) setShareModalOpen(false);
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [shareModalOpen, busy]);
+  ```
+- **Guardrail:** Checks `!busy` so pressing `Escape` mid-submission (`POST /api/events` in flight) cannot prematurely dismiss the modal while the request is completing.
+
+### 5.5 Fix #5 & #6 (P2) — Dynamic Share Helper Copy & Race-Free LinkedIn Handler
+- **Affected File:** `src/components/card/SocialShareKit.tsx`
+- **Before (Race + Static Copy):**
+  - `openLinkedin()` fired `void copy(...)` and `void download(...)` concurrently, allowing two `setMessage(...)` calls to overwrite each other unpredictably.
+  - Helper text below the share buttons always stated *"LinkedIn and X open with your caption filled in..."* even if the organiser turned one or both platforms `OFF`.
+- **After (Sequential `async` + Platform-Aware Copy):**
+  - `openLinkedin()` now awaits `download(true)` first, performs a best-effort `navigator.clipboard.writeText(...)` backup, and sets a single deterministic status message based on whether the PNG download succeeded.
+  - Helper copy dynamically renders:
+    - Both ON → *"LinkedIn and X open with your caption filled in. Your badge picture downloads automatically so you can attach it to your post."*
+    - Only LinkedIn ON → *"LinkedIn opens with your caption filled in. Your badge picture downloads automatically so you can attach it to your post."*
+    - Only X ON → *"X opens with your caption filled in. Your badge picture downloads automatically so you can attach it to your post."*
+    - Both OFF → *"WhatsApp opens with your caption and event link. Save the picture below to attach it to your message."*
+
+### 5.6 Fix #7 (P3) — Initial SSR `<h1>` Landmark on `/app/participant`
+- **Affected File:** `src/components/participant/ParticipantHome.tsx`
+- **Failure Scenario:** Before `GET /api/participant/me` resolved on the client, `ParticipantHome` rendered only `<p role="status" className="text-xl">Opening your badges</p>`, leaving the initial SSR HTML document with zero `<h1>` elements.
+- **Fix Applied:** Rendered `<PageTitle>My badges</PageTitle>` above the loading status `<p>`, ensuring WCAG 2.1 heading-structure compliance from the very first byte of SSR HTML.
+
+### 5.7 Fix #8 (P3) — Direct Discovery of Naam Yatra (`/yatra`) from `/app`
+- **Affected File:** `src/app/app/page.tsx`
+- **Failure Scenario:** `/yatra` was fully functional (`200 OK`) and backed by anonymous analytics (`yatra_answers`), but had no link from the `/app` platform hub.
+- **Fix Applied:** Added `{ href: "/yatra", action: "Try Naam Yatra" }` to the `"Just looking?"` zero-login action strip alongside `"Make a sample badge"` (`/participate/demo`) and `"Make a post"` (`/post`).
+
+### 5.8 Fix #9 (P3) — `themeConfig.shareConfig` Parity in Standalone Post Studio (`/post`)
+- **Affected File:** `src/components/post/FinishStep.tsx`
+- **Failure Scenario:** When a participant opened the badge-linked Post Studio (`/app/participant/post/[cardId]` or `/post?event=...`) for an event whose organiser had turned **LinkedIn** or **X** `OFF`, `FinishStep.tsx` still displayed all four platforms (`linkedin`, `whatsapp`, `x`, `instagram`).
+- **Fix Applied:** Filtered `PLATFORMS` into `enabledPlatforms` using `facts.event.themeConfig?.shareConfig` (`linkedin !== false`, `x !== false`), and added a `useEffect` that switches `platform` to `enabledPlatforms[0]` whenever the currently selected platform is disabled by the organiser.
+
+---
+
