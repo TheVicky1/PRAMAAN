@@ -2,6 +2,7 @@ import { z } from "zod";
 import { NO_CONTROL } from "@/lib/safety/bad-input";
 import { chatComplete } from "@/lib/sarvam";
 import { SUPPORTED_LANGUAGES, type EventThemeConfig, type LanguageCode } from "@/types/pramaan";
+import { safeLayout } from "./layout-safety";
 import { LogoSchema } from "./logo";
 
 const MAX_FIELDS = 6;
@@ -50,6 +51,7 @@ export const ThemeSchema = z.object({
   layout: z
     .record(z.string().min(1).max(60).regex(NO_CONTROL), BadgeElementLayoutSchema)
     .refine((obj) => Object.keys(obj).length <= 20, "Too many layout entries")
+    .transform(safeLayout)
     .optional(),
   partnerLogos: z.array(LogoSchema).max(6).optional(),
   shareConfig: ShareConfigSchema.optional(),

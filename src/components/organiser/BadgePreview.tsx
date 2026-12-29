@@ -4,6 +4,7 @@ import { htmlLang } from "@/lib/languages";
 import type { EventConfig, LanguageCode } from "@/types/pramaan";
 import { readableText } from "./badge-colors";
 import { fieldLabel, isNameField } from "./badge-designs";
+import { safeLayout } from "@/lib/events/layout-safety";
 import { EditableSlot, type BadgeEditorActions } from "./EditableSlot";
 
 const SAMPLE_VALUES: [RegExp, string][] = [
@@ -149,7 +150,10 @@ export function BadgePreview({ event, issuerName, sampleLanguage = "ta-IN", hold
   /** Enables Figma/Canva-style drag, inline edit, and delete strictly in the Badge Preview studio. */
   editable?: BadgeEditorActions;
 }) {
-  const { primaryColor, accentColor, badgeStyle, fields, hostName, layout = {}, partnerLogos = [] } = event.themeConfig;
+  const { primaryColor, accentColor, badgeStyle, fields, hostName, partnerLogos = [] } = event.themeConfig;
+  const layout = safeLayout(event.themeConfig.layout ?? {});
+  // Outside the editor the name and the issuer stay where the design puts them, so neither can be pushed off the card.
+  const placed = (id: "name" | "issuer") => (!editable && layout[id] ? { ...layout[id], x: 0, y: 0 } : layout[id]);
   const language = holder?.languageCode ?? event.themeConfig.language ?? sampleLanguage;
   const onPrimary = readableText(primaryColor);
   const onAccent = readableText(accentColor);
@@ -194,7 +198,7 @@ export function BadgePreview({ event, issuerName, sampleLanguage = "ta-IN", hold
   // Never allow a preview text override to replace a real participant's English name.
   const displayEn = holder ? nameEn : (layout.name?.text ?? nameEn);
   const name = (
-    <EditableSlot id="name" label="Holder name" item={layout.name} editable={editable} editableText={displayEn} className="wrap-anywhere">
+    <EditableSlot id="name" label="Holder name" item={placed("name")} editable={editable} removable={false} editableText={displayEn} className="wrap-anywhere">
       <p lang={htmlLang(language)} className="font-native text-[clamp(1rem,14cqw-1rem,2rem)] font-bold leading-[1.35]">
         {/* An arch is narrow at the top, so the surname gets its own line. */}
         {badgeStyle === "arch" ? nameLines(nameNative).map((part, index) => <span key={index} className="block">{part}</span>) : nameNative}
@@ -239,13 +243,12 @@ export function BadgePreview({ event, issuerName, sampleLanguage = "ta-IN", hold
       })}
     </div>
   );
-  const issuerText = layout.issuer?.text ?? `Issued by ${issuerName}`;
   const issuer = (
     <>
       {customElements}
       {partnerElements}
-      <EditableSlot id="issuer" label="Issuer" item={layout.issuer} editable={editable} editableText={issuerText} className="mt-6 wrap-anywhere">
-        <p>{issuerText}</p>
+      <EditableSlot id="issuer" label="Issuer" item={placed("issuer")} editable={editable} removable={false} className="mt-6 wrap-anywhere">
+        <p>Issued by {issuerName}</p>
       </EditableSlot>
       {footer}
     </>
