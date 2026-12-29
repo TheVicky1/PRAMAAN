@@ -43,3 +43,23 @@
 | `/verify/00000000-0000-4000-8000-000000000000` | `404` | Themed 404 | **PASS** |
 | `/nonexistent-404` | `404` | Themed 404 | **PASS** |
 
+### 2.2 API Route Matrix (13 Core Probes — All Holding)
+
+| Endpoint | HTTP Status | Response Verified | Result |
+| :--- | :--- | :--- | :--- |
+| `GET /api/health` | `200` | `{"service":"pramaan","status":"ok","database":"connected","latencyMs":1}` | **PASS** |
+| `GET /api/verify/00000000-...` | `404` | `{"error":"Card not found"}` | **PASS** |
+| `GET /api/verify/bad-id` | `400` | `{"error":"Invalid verification ID"}` | **PASS** |
+| `GET /api/verify/00000000-.../audio` | `404` | `{"error":"Card not found","code":"CARD_NOT_FOUND"}` | **PASS** |
+| `GET /api/agnipariksha/stats` | `200` | `{"totalItems":0,"gapNumberPercent":null,"byStep":[...]}` | **PASS** |
+| `GET /api/agnipariksha/report` | `200` | Markdown Sarvam feedback report | **PASS** |
+| `GET /api/voice-agent/status?cardId=00000000-...` | `404` | `{"error":"Card not found"}` | **PASS** |
+| `GET /api/voice-agent/session/test` | `503` | `{"error":"The voice help desk is not set up."}` | **PASS** |
+| `POST /api/mcp` (`{}`, unauth) | `401` | `{"jsonrpc":"2.0","id":null,"error":{"code":-32001,"message":"Unauthorized MCP client"}}` | **PASS** |
+| `POST /api/events` (`{}`, unauth) | `401` | `{"error":"Unauthorized"}` | **PASS** |
+| `GET /api/auth/me` (unauth) | `401` | `{"error":"Unauthorized"}` | **PASS** |
+| `GET /api/participant/me` (unauth) | `401` | `{"error":"Please log in.","code":"NOT_LOGGED_IN"}` | **PASS** |
+| `GET /api/participant/cards` (unauth) | `401` | `{"error":"Please log in.","code":"NOT_LOGGED_IN"}` | **PASS** |
+
+---
+
