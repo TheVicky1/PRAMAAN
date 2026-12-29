@@ -11,6 +11,7 @@ import { Heading } from "./Heading";
 import { Mic } from "./Mic";
 import { NameTags } from "./NameTags";
 import { TypeBox } from "./TalkStep";
+import { Working } from "./Working";
 
 const TOGGLE = `rounded-sm text-lg font-semibold underline underline-offset-4 disabled:opacity-60 ${FOCUS}`;
 
@@ -52,10 +53,13 @@ export function QuestionStep({ said, question, language, busy, problem, speaking
           {question ? <Heading native lang={htmlLang(language)}>{question}</Heading> : <Heading>What was the hardest part?</Heading>}
         </div>
         <div className="mt-6 flex max-w-[32rem] flex-col items-center gap-5 sm:items-start">
-          {typing
-            ? <TypeBox id="post-second" label="Your answer" busy={busy || !mayGoOn} button="Make my posts" text={typed} onText={setTyped} onSend={onAnswer} />
-            : <Mic language={language} label="Tap to answer" busy={busy || !mayGoOn} onTap={onTap} onRecorded={onAnswer} onProblem={onProblem} />}
-          <p role="status" className={busy ? "text-xl font-semibold" : "sr-only"}>{busy ? "Getting your posts ready…" : ""}</p>
+          {/* Only hidden, so what was typed is still there if it has to be sent again. */}
+          <div className={busy ? "hidden" : "contents"}>
+            {typing
+              ? <TypeBox id="post-second" label="Your answer" busy={busy || !mayGoOn} button="Make my posts" text={typed} onText={setTyped} onSend={onAnswer} />
+              : <Mic language={language} label="Tap to answer" busy={busy || !mayGoOn} onTap={onTap} onRecorded={onAnswer} onProblem={onProblem} />}
+          </div>
+          <div role="status">{busy && <Working says="Getting your posts ready" />}</div>
           {problem && <Notice>{problem}</Notice>}
           {!mayGoOn && <p className="text-lg font-semibold">Write what happened first, in the box “What I heard”.</p>}
           {!busy && (

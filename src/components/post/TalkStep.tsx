@@ -12,6 +12,7 @@ import { ownEvent } from "./made";
 import { Mic } from "./Mic";
 import { ScaledPicture } from "./ScaledPicture";
 import { Heading } from "./Heading";
+import { Working } from "./Working";
 
 /** The step keeps the text, so it is still there after a look at the microphone. */
 export function TypeBox({ id, label, busy, button, text, onText, onSend }: { id: string; label: string; busy: boolean; button: string; text: string; onText: (text: string) => void; onSend: (text: string) => void }) {
@@ -59,10 +60,13 @@ export function TalkStep({ eventName, language, onLanguage, site, busy, problem,
           <div className="mt-4"><LanguagePicker language={language} disabled={busy} onLanguage={onLanguage} /></div>
         )}
         <div className="mt-6 flex max-w-[32rem] flex-col items-center gap-5 sm:items-start">
-          {typing
-            ? <TypeBox id="post-first" label="What did you do? Any language is fine." busy={busy} button="Next" text={typed} onText={setTyped} onSend={onAnswer} />
-            : <Mic language={language} label="Tap to speak" busy={busy} onTap={onTap} onRecorded={onAnswer} onProblem={onProblem} />}
-          <p role="status" className={busy ? "text-xl font-semibold" : "sr-only"}>{busy ? "Listening to what you said…" : ""}</p>
+          {/* Only hidden, so what was typed is still there if it has to be sent again. */}
+          <div className={busy ? "hidden" : "contents"}>
+            {typing
+              ? <TypeBox id="post-first" label="What did you do? Any language is fine." busy={busy} button="Next" text={typed} onText={setTyped} onSend={onAnswer} />
+              : <Mic language={language} label="Tap to speak" busy={busy} onTap={onTap} onRecorded={onAnswer} onProblem={onProblem} />}
+          </div>
+          <div role="status">{busy && <Working says={typing ? "Reading what you wrote" : "Listening to what you said"} />}</div>
           {problem && <Notice>{problem}</Notice>}
           {!busy && (
             <p className="flex flex-wrap items-center gap-x-7 gap-y-3 max-sm:justify-center">
