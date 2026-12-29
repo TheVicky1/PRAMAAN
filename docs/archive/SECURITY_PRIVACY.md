@@ -56,3 +56,13 @@
 | Leaking `VOICE_AGENT_API_KEY` to browser | Server-side session proxy locking agent ID + strict call rate caps | `src/lib/helpdesk/session.ts` |
 | Spoofing `x-forwarded-for` behind Render proxy | `PRAMAAN_PROXY_HOPS` right-indexed IP extraction | `src/lib/intake/guards.ts` |
 | Leaking secrets in commits or PRs | Automated TruffleHog secret scan & CodeQL on every push/PR | `.github/workflows/security.yml` |
+| Organiser/Participant session crossover on shared devices | Mutual cookie exclusion: participant login expires `pramaan_session`; organiser login/register expires `pramaan_participant`; role-scoped `SiteHeader` hides organiser controls from participants | `src/lib/participant/session.ts`, `src/app/api/auth/login/route.ts`, `src/app/api/auth/register/route.ts`, `src/components/app/SiteHeader.tsx` |
+| Organiser preview text overwriting real participant credentials | `BadgePreview.tsx` restricts `layout.name.text` strictly to `!holder` preview mode so real holder names cannot be corrupted | `src/components/organiser/BadgePreview.tsx` |
+| SVG XSS via multi-partner logo uploads | `LogoPicker` restricts uploads to PNG/JPEG/WebP; `LogoSchema` rejects `data:image/svg+xml` and oversized payloads on the server | `src/components/organiser/LogoPicker.tsx`, `src/lib/events/logo.ts`, `src/lib/events/theme.ts` |
+
+---
+
+## 9. Role-Based Session Isolation Audit
+- **Strict Dual-Cookie Separation:** Organiser authentication uses `pramaan_session` (HMAC-SHA256 signed, `HttpOnly`, `SameSite=Lax`) and participant accounts use `pramaan_participant` (separate HMAC secret/token domain). Logging into one role explicitly expires the other role's cookie (`Max-Age=0`), ensuring a participant can never inherit an organiser session on a shared device.
+- **Server-Side Route Enforcement:** `/app/organiser`, `/app/organiser/events/new`, `/app/organiser/events/[eventId]`, and all mutating `/api/events` & `/api/cards/[cardId]` endpoints verify `pramaan_session` on the server and ignore `pramaan_participant` entirely (returning `401 Unauthorized` or rendering the organiser sign-in form).
+- **Role-Scoped Navigation (`SiteHeader.tsx`):** Checks active session state via `GET /api/auth/me` and `GET /api/participant/me` so signed-in participants never see `"My events"` or `"Organisers"` links in the top navbar, while signed-in organisers see their event dashboard cleanly.

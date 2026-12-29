@@ -165,7 +165,7 @@ Stores anonymous aggregate counts for the **Naam Yatra** (`/yatra`) interactive 
 
 ## 4. Schema Evolution & Idempotent Migrations (`src/lib/db/schema.sql`)
 Because Render free-tier deployments run `npm run db:migrate && npm run start` on boot without a separate shell step, `schema.sql` is written to be **100% idempotent**:
-- Uses `CREATE TABLE IF NOT EXISTS` for all 8 tables.
+- Uses `CREATE TABLE IF NOT EXISTS` for all 9 tables.
 - Uses `ALTER TABLE ... ADD COLUMN IF NOT EXISTS` for columns added post-initial release (`agnipariksha_items.audio_data`, `audio_mime`; `agnipariksha_results.audio_data`, `audio_mime`, `round_trip_output`; `cards.participant_id`).
 - Uses `DROP INDEX IF EXISTS idx_agnipariksha_results_item_step` + `CREATE UNIQUE INDEX IF NOT EXISTS uq_agnipariksha_results_item_step` to enforce step uniqueness cleanly on existing databases.
 
@@ -175,9 +175,9 @@ Because Render free-tier deployments run `npm run db:migrate && npm run start` o
 To enable a zero-login mobile participant experience across pages without storing PII in URLs:
 - `pramaan-me` (`src/components/app/me.ts`): Remembers the active badge ID, status, language, English/native name, and event for the persistent `MeStrip` banner across pages.
 - `pramaan-badge:<eventId>` (`src/components/participate/flow.ts`): Tracks the participant's submitted `cardId` per event so refreshing `/participate/[eventId]` returns to their status page.
-- `pramaan-captions:<cardId>` (`src/components/participate/flow.ts`): Temporarily holds Sarvam-generated English/native captions on the participant's device.
+- `pramaan-caption:<cardId>` (`src/components/participate/flow.ts`): Temporarily holds Sarvam-generated English/native captions on the participant's device.
 - `pramaan-claim:<cardId>` (`src/components/participant/claims.ts`): Tracks whether the badge has been claimed into a participant account (`claimToken`).
-- `pramaan-agnipariksha-draft` (`src/components/agnipariksha/submit/draft-store.ts`): Preserves volunteer intake progress in browser storage until submitted.
+- IndexedDB database `agnipariksha-submit` (`src/components/agnipariksha/submit/draft-store.ts`): Preserves volunteer intake progress on the device until submitted. Only the `agnipariksha-link` key is kept in `sessionStorage`.
 
 ---
 
@@ -197,5 +197,5 @@ To enable a zero-login mobile participant experience across pages without storin
 ## 7. Query & Transaction Invariants (`src/lib/db/pool.ts`)
 - **Parameterized SQL Only:** Every query in `src/` uses `$1, $2, ...` positional parameters via `dbQuery()`—never string interpolation.
 - **Transactional Migrations & Batch Writes:** `migrate.ts` wraps `schema.sql` in `BEGIN`/`COMMIT` with automatic `ROLLBACK` on failure.
-- **Pool Sizing & SSL:** `pool.ts` maintains a singleton `pg.Pool` (avoiding connection exhaustion during Next.js HMR) and auto-enables TLS unless `PGSSLMODE=disable` is explicitly set for local development.
+- **Pool Sizing & SSL:** `pool.ts` maintains a singleton `pg.Pool` (avoiding connection exhaustion during Next.js HMR) and enables TLS (`rejectUnauthorized: false`) only when `DATABASE_URL` contains `render.com` or `NODE_ENV` is `production`, and never when `PGSSLMODE=disable` is set.
 - **Idempotent Card Confirm:** `confirm.ts` guarantees confirming the same `draftToken` twice inserts at most one `cards` row.

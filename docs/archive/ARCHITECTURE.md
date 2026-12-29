@@ -83,7 +83,7 @@ PRAMAAN/
 │   ├── lib/
 │   │   ├── agnipariksha/             # runner, read, judge, judge-http, judge-link, match, gap, items, report, respell, stats, submit
 │   │   ├── auth/                     # session.ts (scrypt + HMAC-SHA256 cookies) & signed-token.ts
-│   │   ├── db/                       # pool.ts, schema.sql (8 tables), migrate.ts
+│   │   ├── db/                       # pool.ts, schema.sql (9 tables), migrate.ts
 │   │   ├── events/                   # limits, links, logo, public-event, site-origin, theme, verify-card
 │   │   ├── helpdesk/                 # session.ts (Voice Agent proxy) & status.ts
 │   │   ├── intake/                   # voice-pipeline, doc-intake, doc-fields, confirm, save-card, draft-token, guards, content-length, voice-http
@@ -130,7 +130,7 @@ PRAMAAN/
 | :--- | :--- |
 | `/` | Marketing landing page (3D engraved campus Hero, 10-language showcase, share preview, safety, FAQ) |
 | `/app` | Platform start shell linking all modules |
-| `/app/organiser`, `/app/organiser/events/new`, `/app/organiser/events/[eventId]` | Organiser sign-in, 1-line prompt studio, Dictate roster, and card Review Queue |
+| `/app/organiser`, `/app/organiser/events/new`, `/app/organiser/events/[eventId]` | Organiser sign-in, 1-line prompt studio and card Review Queue (Dictate roster is API only, no screen yet) |
 | `/app/participant`, `/app/participant/post/[cardId]` | Participant account badge locker & badge-linked Post Studio |
 | `/event/[eventId]` | Public event landing page (social share destination) |
 | `/participate/[eventId]`, `/participate/demo` | Zero-login mobile voice/document badge intake & read-back flow |
@@ -151,8 +151,8 @@ PRAMAAN/
 | **Intake & Voice** | `POST /api/voice-intake`, `POST /api/voice-correct`, `POST /api/doc-intake`, `POST /api/dictate-roster`, `POST /api/voice-clone`, `POST /api/read-back` |
 | **Post Studio** | `POST /api/post/listen`, `POST /api/post/name`, `POST /api/post/voice`, `POST /api/post/write`, `POST /api/post/change` |
 | **Verify & Help Desk** | `GET /api/verify/[cardId]`, `GET /api/verify/[cardId]/audio`, `GET /api/voice-agent/status`, `GET /api/voice-agent/session/[...path]` |
-| **Agnipariksha** | `POST /api/agnipariksha/submit`, `POST /api/agnipariksha/run`, `POST /api/agnipariksha/read`, `GET/POST /api/agnipariksha/judge`, `POST /api/agnipariksha/respell`, `POST /api/agnipariksha/respell/accept`, `GET /api/agnipariksha/stats`, `GET /api/agnipariksha/report`, `GET /api/agnipariksha/audio/[resultId]` |
-| **Naam Yatra, MCP & Health** | `POST /api/yatra/answer`, `POST /api/yatra/stop`, `POST /api/mcp`, `GET /api/health` |
+| **Agnipariksha** | `POST /api/agnipariksha/submit`, `POST /api/agnipariksha/run`, `POST /api/agnipariksha/read`, `POST /api/agnipariksha/judge`, `POST /api/agnipariksha/respell`, `POST /api/agnipariksha/respell/accept`, `GET /api/agnipariksha/stats`, `GET /api/agnipariksha/report`, `GET /api/agnipariksha/audio/[resultId]` |
+| **Naam Yatra, MCP & Health** | `POST /api/yatra/answer`, `POST /api/yatra/stop`, `GET/POST /api/mcp`, `GET /api/health` |
 
 ---
 
@@ -200,7 +200,7 @@ Every API route and client component shares strict TypeScript types from `src/ty
 ---
 
 ## 6. Client-Server Boundary & Runtime Rules
-- **Node.js Runtime Enforcement:** All PostgreSQL and Sarvam API routes explicitly export `export const runtime = "nodejs"` and `export const dynamic = "force-dynamic"`.
+- **Node.js Runtime Enforcement:** Some PostgreSQL and Sarvam API routes explicitly export `export const runtime = "nodejs"` and `export const dynamic = "force-dynamic"`; many do not.
 - **PostgreSQL Externalization:** `next.config.ts` keeps `pg` externalized on the server (`serverExternalPackages: ["pg"]`) so Next.js does not bundle native/Node-only sockets into edge or client chunks.
 - **Zero Client Secrets:** `SARVAM_API_KEY`, `AUTH_SECRET`, `MCP_API_KEY`, `AGNIPARIKSHA_RUN_KEY`, and `VOICE_AGENT_API_KEY` are read strictly in server-side modules; only `NEXT_PUBLIC_APP_URL` is exposed to the client.
 - **Static vs. Dynamic Routes:** Marketing (`/`) and `/app` prerender cleanly at build time, while `/verify/[cardId]`, `/event/[eventId]`, `/participate/[eventId]`, and `/agnipariksha/*` fetch live PostgreSQL state on demand.
@@ -224,9 +224,9 @@ Every API route and client component shares strict TypeScript types from `src/ty
 
 ---
 
-## 8. Automated Test Coverage (`tests/` — 57 Vitest Suites)
-All 57 test files run deterministically without live network calls via Vitest mocks (`npm test`):
-- **Core Infrastructure & Contracts:** `health.test.ts`, `pramaan-contracts.test.ts`, `sarvam-wrappers.test.ts`, `issue-10-auth-events-cards.test.ts`, `issue-11-mcp.test.ts`, `intake-guards.test.ts`, `qa-hardening.test.ts`.
+## 8. Automated Test Coverage (`tests/` — 58 Vitest Suites, 1,019 Tests)
+All 58 test files (`1,019` tests) run deterministically without live network calls via Vitest mocks (`npm test`):
+- **Core Infrastructure, Contracts & Smoke Hardening:** `health.test.ts`, `pramaan-contracts.test.ts`, `sarvam-wrappers.test.ts`, `issue-10-auth-events-cards.test.ts`, `issue-11-mcp.test.ts`, `intake-guards.test.ts`, `qa-hardening.test.ts`, `smoke-hardening.test.ts`.
 - **Voice, Document & Dictate Pipelines:** `issue-12-voice-units.test.ts`, `issue-12-voice-routes.test.ts`, `issue-12-name-audio.test.ts`, `issue-13-doc-fields.test.ts`, `issue-13-doc-intake-route.test.ts`, `issue-14-wrappers.test.ts`, `issue-14-name-preservation.test.ts`, `issue-14-routes.test.ts`, `read-back-later.test.ts`, `short-forms.test.ts`.
 - **UI, Organiser, Participant & Verify:** `issue-15-marketing.test.ts`, `campus-quality.test.ts`, `issue-16-events-api.test.ts`, `issue-16-organiser.test.ts`, `issue-17-confirm.test.ts`, `issue-17-participate.test.ts`, `issue-20-landing.test.ts`, `issue-21-card.test.ts`, `issue-21-verify.test.ts`, `issue-73-participant.test.ts`, `issue-75-participant.test.ts`, `connected-flow.test.ts`, `qa-organiser.test.ts`, `qa-participant.test.ts`, `qa-public-pages.test.ts`.
 - **Post Studio & Voice Agents:** `issue-72-post.test.ts`, `issue-74-voice.test.ts`, `issue-74-video.test.ts`, `issue-82-motion.test.ts`, `post-preview.test.ts`, `qa-post-studio.test.ts`, `issue-19-helpdesk.test.ts`, `issue-19-goodbye.test.ts`.
@@ -236,7 +236,16 @@ All 57 test files run deterministically without live network calls via Vitest mo
 
 ## 9. Cowork MCP Connector Tools (`src/lib/mcp/server.ts` & `/api/mcp`)
 Authenticated via `Authorization: Bearer <MCP_API_KEY>`, the JSON-RPC 2.0 MCP server exposes four organiser operations:
-- `list_events`: Lists events with card counts by status (`pending`, `flagged`, `valid`, `revoked`).
-- `list_pending_cards`: Filters `pending` and `flagged` cards (with `flag_reasons` and `prism_confidence`) for an event.
+- `list_pending_cards`: Lists `pending` and `flagged` cards for the organiser's events, with an optional `eventId` or `status` filter.
 - `approve_card`: Transitions a `pending` or `flagged` card to `valid` with `approved_at = now()`.
-- `approve_complete_cards`: Batch-approves all `pending` cards for an event that have zero `flag_reasons`.
+- `revoke_card`: Sets a card to `revoked`.
+- `get_event_stats`: Returns card counts by status (`pending`, `flagged`, `valid`, `revoked`, `expired`) for an event.
+
+---
+
+## 10. Badge Layout Engine & Share Configuration Propagation
+- **Structured Layout Persistence (`theme_config` JSONB):** `EventThemeConfig` (`src/types/pramaan.ts`) and `ThemeSchema` (`src/lib/events/theme.ts`) persist three optional extensions alongside event colors and style:
+  - `layout`: Per-slot `BadgeElementLayout` (`x ∈ [-180, 180]`, `y ∈ [-240, 240]`, `text ≤ 120`, `hidden?`, max 20 slots) rendered via relative CSS `translate(x, y)` in `BadgePreview.tsx` (with `layout.name.text` strictly scoped to `!holder` preview mode).
+  - `partnerLogos`: Up to 6 validated partner/sponsor logo URLs or PNG/JPEG/WebP data URIs (`MAX_PARTNER_LOGOS = 6`), with URL-preserving layout re-indexing when logos are removed in `EventStudio.tsx`.
+  - `shareConfig`: Organiser-controlled `{ linkedin: boolean, x: boolean, postMessage?: string }` configured in the Create Event Share Settings Modal (`Escape`-dismissible) and propagated across **both** the approved badge share kit (`SocialShareKit.tsx`) and the standalone Post Studio (`FinishStep.tsx`).
+- **Live Verification & Hardening History:** Documented across [TEST_001.md](../../TEST_001.md), [TEST_002.md](../../TEST_002.md), and [badge-preview-editor.md](../Vicky/badge-preview-editor.md).

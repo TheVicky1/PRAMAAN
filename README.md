@@ -22,7 +22,7 @@
 <br />
 
 > **Sarvam AI Year-End Hackathon (Dec 26 – Dec 29, 2026)** · **Open Initiative** + **Beta Testers (Agnipariksha)**  
-> **Live Deployment:** *Coming soon on Render* · **Demo Video:** *Scheduled Dec 29*
+> **Live:** [getpramaan.onrender.com](https://getpramaan.onrender.com) · **Demo Video:** *Scheduled Dec 29*
 
 <br />
 
@@ -109,8 +109,8 @@ To test Sarvam's models on hard names and ID card text, run `npm run break:test`
 
 1. **Organiser (`/app/organiser`):** Sign in → describe a badge in one line (*"blue mentor badge with name, college, role"*) → `105B` generates theme & fields (`gov-id-guard.ts` blocks government IDs) → share `/participate/[eventId]` → review `flagged` / `pending` cards or approve via Cowork `/api/mcp`.
 2. **Participant (`/participate/[eventId]`):** Pick 1 of 10 languages → speak for 20s (`Saaras v4` → `105B` → `Mayura` → `Bulbul`) or upload a letter (`Document AI` + `Prism` + `Token Factory`) → speak any correction → tap **Looks Good** (`POST /api/cards/confirm`) → optionally save badge to `/app/participant`.
-3. **Post Studio (`/post`):** Talk for 20s about the event → answer one follow-up question → pick from 4 angles (`story`, `proud`, `funny`, `thanks`) in English, native script, or codemix → add photo or render an on-device video → inspect uncut post in `PostPreview` → share to LinkedIn, X, WhatsApp, or Instagram.
-4. **Verifier (`/verify/[cardId]`):** Scan QR → server-authoritative `VALID` / `REVOKED` / `EXPIRED` status + issuer metadata → tap **"Hear this name"** (cloned voice or Bulbul with `pronunciation_fixes`) → ask the `HelpDesk` widget about approval or pickup.
+3. **Post Studio (`/post`):** Talk for 20s about the event → answer one follow-up question → pick from 4 angles (`story`, `proud`, `funny`, `thanks`) in English or native script (Hindi also offers codemix) → add photo or render an on-device video → inspect uncut post in `PostPreview` → share to LinkedIn, X, WhatsApp, or Instagram.
+4. **Verifier (`/verify/[cardId]`):** Scan QR → server-authoritative `VALID` / `REVOKED` / `EXPIRED` status + issuer metadata → tap **"Hear this name"** (Bulbul with `pronunciation_fixes`) → ask the `HelpDesk` widget about approval or pickup.
 5. **Agnipariksha & Naam Yatra (`/agnipariksha`, `/yatra`):** Volunteers submit consented items (`/agnipariksha/submit`) → batch runner scores `Hear`, `Read`, `Write`, `Say` → owners judge by ear (`/agnipariksha/judge`) → Gap Number & accepted `105B` respellings feed `/agnipariksha` scoreboard and `pronunciation_fixes`.
 
 ---
@@ -123,13 +123,13 @@ To test Sarvam's models on hard names and ID card text, run `npm run break:test`
 | :--- | :--- | :--- |
 | **Wrapper & Marketing Site** | `/` | 3D engraved campus Hero, 10-language dual-script showcase, share preview, safety guarantees, FAQ, and **"Enter PRAMAAN"** CTA. |
 | **Platform App Shell** | `/app` | Shared frame and navigation linking Organiser Studio, Participant Flow, Post Studio, and Agnipariksha. |
-| **Organiser Studio & Queue** | `/app/organiser`, `/app/organiser/events/new`, `/app/organiser/events/[eventId]` | Auth-protected event creation from a 1-line prompt + logo (with gov-ID blocker), shareable link, Dictate bulk roster, and flagged-card Review Queue. |
+| **Organiser Studio & Queue** | `/app/organiser`, `/app/organiser/events/new`, `/app/organiser/events/[eventId]` | Auth-protected event creation from a 1-line prompt + logo (with gov-ID blocker), shareable link, and flagged-card Review Queue. Dictate bulk roster is API only (`/api/dictate-roster`), no screen yet. |
 | **Participant Accounts** | `/app/participant`, `/app/participant/post/[cardId]` | Optional participant sign-in to claim/save badges made on a phone and open the badge-linked Post Studio. |
 | **Public Event Page** | `/event/[eventId]` | Public event landing page used as the destination for social share links (keeps verification links private). |
-| **Participant Voice/Doc Flow** | `/participate/[eventId]`, `/participate/demo` | No-login mobile flow: 10-language selector, 20s voice intake or letter upload, Bulbul read-back, voice correction loop, and `draftToken` confirmation. |
+| **Participant Voice/Doc Flow** | `/participate/[eventId]`, `/participate/demo` | No-login mobile flow: 10-language selector, 20s voice intake or letter upload, Bulbul read-back, voice correction loop, and `draftToken` confirmation. Once approved, the badge downloads as PDF or PNG (`CardDownloads`, also on `/app/participant`) and links straight into the badge-linked Post Studio. |
 | **Post Studio** | `/post` | Voice-to-post generator: talk for 20 seconds, answer one follow-up, choose from 4 angles (`story`, `proud`, `funny`, `thanks`), edit design/photo/video, and preview (`PostPreview`). |
 | **QR Verification Page** | `/verify/[cardId]` | Server-checked `VALID` / `REVOKED` / `EXPIRED` badge, issuer metadata, and **"Hear this name"** audio playback (`/api/verify/[cardId]/audio`). |
-| **Naam Yatra** | `/yatra` | Interactive journey showing where Indian names break across 10 languages, with pre-recorded saved journeys and anonymous aggregate stats. |
+| **Naam Yatra** | `/yatra` | Interactive journey showing where Indian names break across 6 stops in 6 languages, with pre-recorded saved journeys and anonymous aggregate stats. |
 | **Agnipariksha Name Trial** | `/agnipariksha`, `/agnipariksha/submit`, `/agnipariksha/judge`, `/agnipariksha/letter` | Consent-first collection, 4-step batch runner (`Hear`, `Read`, `Write`, `Say`), owner listening judgment, Gap Number, `105B` respelling fixes, public scoreboard, and Sarvam feedback report export. |
 | **Voice Agent Help Desk** | `HelpDesk` + `/api/voice-agent/*` | Read-only card status & pickup help desk on `/participate/[eventId]` and `/verify/[cardId]`, with optional live Sarvam Voice Agent call proxy. |
 | **Cowork MCP Connector** | `/api/mcp` | JSON-RPC 2.0 MCP server allowing organisers to list and approve pending cards directly from Cowork chat. |
@@ -157,9 +157,9 @@ To test Sarvam's models on hard names and ID card text, run `npm run break:test`
 
 | Product | Endpoint / Integration | Feature |
 | :--- | :--- | :--- |
-| **Content Studio** | `/voices/create`, `/voices/clone` (`src/lib/sarvam/voices.ts`, `/api/voice-clone`) | Consented 10s voice sample → verification page speaks name in holder's own voice |
+| **Content Studio** | `/voices/create`, `/voices/clone` (`src/lib/sarvam/voices.ts`, `/api/voice-clone`) | Consented voice sample from a signed-in participant who owns the card → voice id stored on the card. API only, no screen yet; the verification page speaks the name with Bulbul |
 | **Token Factory** | Open model via `/v2/chat/completions` (`src/lib/sarvam/token-factory.ts`, `/api/doc-intake`) | Independent second opinion; disagreements with 105B flag card for review |
-| **Dictate** | `/v2/dictate` (`src/lib/sarvam/dictate.ts`, `/api/dictate-roster`) | Organiser speaks a full roster in one go ("add 12 mentors: ...") |
+| **Dictate** | `/v2/dictate` (`src/lib/sarvam/dictate.ts`, `/api/dictate-roster`) | Organiser speaks a full roster in one go ("add 12 mentors: ..."). API only, no screen yet |
 | **Voice Agents** | Web SDK (`src/vendor/sarvam-voice-agents.js`) + `/api/voice-agent/status` & `/session/[...path]` | Event help-desk widget answering card approval & badge pickup questions |
 | **Cowork** | `/api/mcp` (`src/lib/mcp/server.ts`) | Organiser approves pending cards directly from Cowork chat |
 
@@ -236,7 +236,7 @@ PRAMAAN/
 │   ├── Vicky/                    # Vicky's per-issue logs (issue-8..11, issue-73)
 │   ├── Abhinav/                  # Abhinav's per-issue logs (issue-12..14, issue-20, issue-74, issue-82)
 │   ├── Harshita/                 # Harshita's per-issue logs (issue-15..18, issue-21, issue-75)
-│   └── Mahak/                    # Mahak's per-issue logs (issue-19, issue-22, issue-23, issue-72, connected-flow)
+│   └── Mahak/                    # Mahak's per-issue logs (issue-19, issue-22, issue-23, issue-57, issue-72, connected-flow)
 ├── public/
 │   ├── art/                      # Engraved 3D campus meshes & still artwork
 │   └── brand/                    # PRAMAAN logo assets (pramaan-logo.png)
@@ -338,9 +338,9 @@ All canonical specifications, architecture diagrams, checklists, and contributor
 | Member | GitHub | Focus Area | Assigned / Delivered Issues |
 | :--- | :--- | :--- | :--- |
 | **Vicky Patel** | [`@TheVicky1`](https://github.com/TheVicky1) | Backend, Render Postgres & Infra, Auth, Sarvam Core SDK, Cowork MCP, Participant Accounts | `#8`, `#9`, `#10`, `#11`, `#73` |
-| **Abhinav Singh** | [`@OfficialAbhinavSingh`](https://github.com/OfficialAbhinavSingh) | Tough Backend Pipelines (Voice/Doc/Prism/Token Factory/Clone), Post Studio & Naam Yatra | `#12`, `#13`, `#14`, `#20`, `#74`, `#82` |
+| **Abhinav Singh** | [`@OfficialAbhinavSingh`](https://github.com/OfficialAbhinavSingh) | Tough Backend Pipelines (Voice/Doc/Prism/Token Factory/Clone) & Post Studio | `#12`, `#13`, `#14`, `#20`, `#74`, `#82` |
 | **Harshita Gupta** | [`@CodedStars-hub`](https://github.com/CodedStars-hub) | 3D Campus Marketing UI, Organiser/Participant/Verify UI, Dual-Script Card & Agnipariksha Submit | `#15`, `#16`, `#17`, `#18`, `#21`, `#75` |
-| **Mahak Agarwal** | [`@mahakagarwal7`](https://github.com/mahakagarwal7) | Agnipariksha Runner/Judge/Scoreboard, Voice Agents Help Desk, Post Studio Integration & 10-Language QA | `#19`, `#22`, `#23`, `#72` |
+| **Mahak Agarwal** | [`@mahakagarwal7`](https://github.com/mahakagarwal7) | Agnipariksha Runner/Judge/Scoreboard, Voice Agents Help Desk, Naam Yatra, Post Studio Integration & 10-Language QA | `#19`, `#22`, `#23`, `#57`, `#72` |
 
 > **Contributing:** Every teammate follows **[RULESET_ISSUE.md](docs/archive/RULESET_ISSUE.md)**—branch from `main`, use Conventional Commit PR titles, keep CI green, and log each completed issue in `docs/<Name>/issue-<N>.md`.
 
