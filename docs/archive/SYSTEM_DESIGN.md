@@ -96,7 +96,7 @@ INSERT INTO cards (status = 'pending' | 'flagged', prism_confidence, flag_reason
 ## 5. Public QR Verification & Audio Flow (`/verify/[cardId]`)
 - QR codes encode **only** `https://<domain>/verify/<random-uuid>`.
 - `GET /api/verify/[cardId]` joins `cards`, `events`, and `organisers` on the server.
-- Returns `VALID` (green), `REVOKED` (red), or `EXPIRED` (amber), issuer name & timestamp, dual-script name, and **"Hear this name"** audio (`GET /api/verify/[cardId]/audio` — uses consented Content Studio cloned voice if present, else Bulbul TTS with `pronunciation_fixes` applied).
+- Returns `VALID` (green), `REVOKED` (red), or `EXPIRED` (amber), issuer name & timestamp, dual-script name, and **"Hear this name"** audio (`GET /api/verify/[cardId]/audio` — always Bulbul TTS with `pronunciation_fixes` applied; a voice id stored by `POST /api/voice-clone` is not played).
 
 ---
 
@@ -125,7 +125,7 @@ Participants can turn their badge or event experience into a multi-platform post
 ---
 
 ## 9. Naam Yatra Flow (`/yatra` & `/api/yatra/*`)
-- Interactive step-by-step walkthrough (`src/components/yatra/`) demonstrating how real Indian names change or break across `Saaras`, `105B`, `Mayura`, and `Bulbul`.
+- Interactive step-by-step walkthrough (`src/components/yatra/`) demonstrating how real Indian names change or break across `Mayura` (transliteration) and `Bulbul` (speech).
 - Supports both live execution (`POST /api/yatra/stop`) and pre-recorded saved journeys (`src/lib/yatra/saved.ts`) that play back cleanly without spending live Sarvam credits.
 - `POST /api/yatra/answer` records only anonymous counts (`spellings`, `own_spellings`, `changed_at`, `broke_at`) in `yatra_answers`.
 
@@ -155,14 +155,14 @@ Participants can turn their badge or event experience into a multi-platform post
   POST /api/cards/confirm
          │
          ├──► No mismatches & all required fields present ──► status = 'pending'
-         └──► Missing fields, Prism < 0.80, Token Factory disagreement, or from-post ──► status = 'flagged'
+         └──► Missing fields, Prism < 0.80, or Token Factory disagreement ──► status = 'flagged'
                                                                                                 │
          ┌──────────────────────────────────────────────────────────────────────────────────────┘
          ▼
   Organiser Review (/app/organiser or Cowork MCP /api/mcp)
          ├──► Approve ──► status = 'valid' (sets approved_by, approved_at; unlocks /verify/[cardId] & Post Studio badge)
          ├──► Revoke  ──► status = 'revoked' (immediately blocks verification on /verify/[cardId])
-         └──► Expire  ──► status = 'expired' (event concluded; shown amber on /verify/[cardId])
+         └──► Flag    ──► status = 'flagged' (optional reason added to flag_reasons)
 ```
 
 ---
@@ -171,25 +171,25 @@ Participants can turn their badge or event experience into a multi-platform post
 
 | Endpoint | Limit Scope | Max Upload / Body | Enforcement |
 | :--- | :--- | :--- | :--- |
-| `POST /api/voice-intake` | Per client IP + event | 5 MB audio (`AUDIO_MIME_TYPES`) | `429 RATE_LIMITED` with `Retry-After` |
+| `POST /api/voice-intake` | Per client IP and route | 5 MB audio (`AUDIO_MIME_TYPES`) | `429 RATE_LIMITED` with `Retry-After` |
 | `POST /api/voice-correct` | Per client IP | 5 MB audio + `draftToken` | `429 RATE_LIMITED` |
 | `POST /api/doc-intake` | Per client IP | 5 MB PDF / PNG / JPEG | `429 RATE_LIMITED` + `try/finally` cleanup |
-| `POST /api/post/*` | Per client IP (`src/lib/post/http.ts`) | 5 MB audio / 4,000 char story | `429 RATE_LIMITED` |
+| `POST /api/post/*` | Per client IP (`src/lib/post/http.ts`) | 5 MB audio (`/listen`) / 64 KB JSON body, 1,500 chars per answer (`ANSWER_LIMIT`) | `429 RATE_LIMITED` |
 | `GET /api/voice-agent/session/*` | 5/hr card · 10/10m IP · 40/hr global | Read-only session token | `429` + 3-min client call timer |
 | `POST /api/agnipariksha/run` | `AGNIPARIKSHA_RUN_KEY` bearer auth | Batch-throttled | Rejects unauthorized callers (`401`) |
 
 ---
 
 ## 13. Standardized API Error & HTTP Status Contract
-All API routes return structured JSON errors (`{ error, code }`) so client flows (`toProblem()` in `src/components/participate/participate-api.ts`) render localized, actionable recovery prompts:
+Most API routes return structured JSON errors (`{ error, code }`; some, such as organiser auth failures, return `{ error }` only) so client flows (`toProblem()` in `src/components/participate/participate-api.ts`) render localized, actionable recovery prompts:
 
 | HTTP Status | Error Code | Trigger Condition |
 | :--- | :--- | :--- |
 | `400` | `BAD_REQUEST` / `GOV_ID_BLOCKED` | Invalid schema, malformed UUID, or government ID lookalike prompt |
-| `401` | `UNAUTHORIZED` | Missing/expired organiser, participant, MCP, or Agnipariksha run auth |
-| `404` | `NOT_FOUND` | Unknown `eventId`, `cardId`, or `resultId` |
+| `401` | `NOT_LOGGED_IN` / `WRONG_LOGIN` / `INVALID_LINK` | Participant not signed in, wrong participant login, or invalid Agnipariksha link (organiser and Agnipariksha run auth failures return `{ error: "Unauthorized" }` with no code; MCP returns a JSON-RPC error) |
+| `404` | `NOT_FOUND` / `CARD_NOT_FOUND` / `EVENT_NOT_FOUND` | Unknown `eventId`, `cardId`, or `resultId` |
 | `411` | `LENGTH_REQUIRED` | Missing or non-positive `Content-Length` on guarded upload/JSON routes |
-| `413` | `TOO_LARGE` | Upload exceeds 5 MB or body exceeds route cap |
-| `422` | `UNPROCESSABLE_ENTITY` | Empty/unintelligible audio transcript or unreadable document |
+| `413` | `TOO_LARGE` / `AUDIO_TOO_LARGE` | Upload exceeds 5 MB or body exceeds route cap |
+| `422` | `NOTHING_HEARD` / `EMPTY_TRANSCRIPT` / `AUDIO_REJECTED` / `UNREADABLE` | Empty/unintelligible audio transcript, rejected recording, or unreadable document |
 | `429` | `RATE_LIMITED` | Exceeded per-IP/card/event request quota (includes `Retry-After`) |
-| `502` / `503` | `SARVAM_ERROR` / `UNAVAILABLE` | Upstream Sarvam error after retries or unconfigured optional env var |
+| `502` / `503` | `SARVAM_ERROR` / `NOT_CONFIGURED` / `UPSTREAM_BUSY` | Upstream Sarvam error after retries or unconfigured optional env var |

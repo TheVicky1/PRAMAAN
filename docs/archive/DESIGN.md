@@ -19,7 +19,7 @@
 3. **Share Post Preview (`SharePost.tsx`):**
    - Demonstrates how a confirmed badge becomes a privacy-safe LinkedIn / WhatsApp / X post (omitting QR and ID number).
 4. **Safety & Privacy Guarantees (`SafetySection.tsx`):**
-   - 4 product-UI cards: *Copy a government ID*, *Keep uploaded letters*, *Put personal details in a QR*, and *Use your voice without asking*.
+   - 4 product-UI cards: *Copy a government ID*, *Keep your documents*, *Put your details in the QR code*, and *Use your voice without asking*.
 5. **FAQ & Closing-Night Campus Footer (`FaqFooter.tsx`):**
    - Native `<details name="faq">` accordion and night-time 3D campus engraving.
 
@@ -54,7 +54,7 @@
 - **Scoreboard (`/agnipariksha`):** Step-by-step & per-language pass rates, **Gap Number** highlight, consented failing-name → accepted-fix table, and **Export Sarvam Feedback Report**.
 
 ### E. Post Studio (`/post`), Participant Locker (`/app/participant`) & Naam Yatra (`/yatra`)
-- **Post Studio (`/post`):** Guided 4-step studio (`TalkStep` → `QuestionStep` → `ChooseStep` → `FinishStep`) supporting 4 angles, 3 language voices (`english`, `native`, `mixed`), photo upload, on-device canvas video (`MovingPost`, `TalkingPost`), and uncut `<dialog>` preview (`PostPreview.tsx`).
+- **Post Studio (`/post`):** Guided 4-step studio (`TalkStep` → `QuestionStep` → `ChooseStep` → `FinishStep`) supporting 4 angles, language voices from `voicesFor` (`english` and `native`; `mixed` for Hindi only), photo upload, on-device canvas video (`MovingPost`, `TalkingPost`), and uncut `<dialog>` preview (`PostPreview.tsx`).
 - **Participant Locker (`/app/participant`):** Optional sign-in to view claimed badges and open the badge-linked Post Studio (`/app/participant/post/[cardId]`).
 - **Naam Yatra (`/yatra`):** Interactive station map (`RouteMap`, `StationBoard`, `OnePersonBadge`, `Homecoming`) showing where Indian names change or break across AI steps.
 
