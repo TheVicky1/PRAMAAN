@@ -33,6 +33,26 @@
 - Participant voice clips and `Content Studio` voice clones are stored only with explicit opt-in.
 - Agnipariksha defaults `consent_publish_name = false` and `consent_publish_audio = false`. Public scoreboards only display examples from consenting volunteers; non-consented volunteers contribute strictly to aggregate counts.
 
-## 7. No-Login Endpoint Rate Limiting & Secret Hygiene
-- `/api/voice-intake` and `/api/doc-intake` enforce max upload sizes (5 MB / ~30s audio) and per-IP/event rate limits to protect Sarvam API credits.
+## 7. No-Login Endpoint Rate Limiting, Signed Tokens & Secret Hygiene
+- `/api/voice-intake`, `/api/doc-intake`, `/api/post/*`, and `/api/agnipariksha/*` enforce max upload sizes (5 MB / ~30s audio), `Content-Length` validation (`src/lib/intake/content-length.ts`), and per-IP/event rate limits (`src/lib/intake/guards.ts`) to protect Sarvam API credits.
+- `PRAMAAN_PROXY_HOPS` (`1` by default) configures how `clientIp()` reads `x-forwarded-for` behind Render's reverse proxy so rate limits cannot be trivially spoofed.
+- **Signed Draft & Read-Back Tokens (`src/lib/intake/draft-token.ts`, `src/lib/auth/signed-token.ts`):** Voice/doc intake issues an HMAC-signed `draftToken`; nothing is written to PostgreSQL until `POST /api/cards/confirm` verifies the token. `/api/read-back` similarly requires a signed token so arbitrary text cannot be synthesized via Bulbul.
+- **Bad Input & Prompt Injection Guards (`src/lib/safety/bad-input.ts`):** Validates lengths, control characters, and bounds across intake and Post Studio routes.
+- **Participant Session Isolation (`src/lib/participant/session.ts`):** Participant accounts (`participants` table) use separate HMAC cookies and cannot access organiser routes or approve/revoke cards.
+- **Voice Agent Session Proxy (`src/lib/helpdesk/session.ts`):** Keeps `VOICE_AGENT_API_KEY` strictly server-side, locks sessions to our configured agent, and enforces 5 calls/hr per card, 10/10min per IP, and 40/hr global caps.
+- **Naam Yatra Zero-PII Storage (`src/lib/yatra/answers.ts`):** `yatra_answers` persists only aggregate step counts (`spellings`, `own_spellings`, `changed_at`, `broke_at`) and never stores the visitor's name or spellings.
 - Automated CI (`Secret Scan (TruffleHog)` and `CodeQL (Actions)`) blocks any committed API key, token, or workflow injection on every PR and push to `main`.
+
+---
+
+## 8. Threat Model & Control Summary
+
+| Threat / Abuse Vector | Implemented Control | Primary File |
+| :--- | :--- | :--- |
+| Forging Aadhaar / PAN / Passport badges | Normalized + compact regex blocklist (`400 GOV_ID_BLOCKED`) | `src/lib/safety/gov-id-guard.ts` |
+| Unbounded Sarvam credit burn on open routes | Per-IP/card/event rate limits + 5 MB / 30s caps + `Content-Length` check | `src/lib/intake/guards.ts`, `content-length.ts` |
+| Forging or replaying unconfirmed intake drafts | HMAC-signed `draftToken` + idempotent `POST /api/cards/confirm` | `src/lib/intake/draft-token.ts`, `confirm.ts` |
+| Cross-organiser card approval/revocation | SQL `events.organiser_id = session.organiserId` ownership check | `src/app/api/cards/[cardId]/route.ts` |
+| Leaking `VOICE_AGENT_API_KEY` to browser | Server-side session proxy locking agent ID + strict call rate caps | `src/lib/helpdesk/session.ts` |
+| Spoofing `x-forwarded-for` behind Render proxy | `PRAMAAN_PROXY_HOPS` right-indexed IP extraction | `src/lib/intake/guards.ts` |
+| Leaking secrets in commits or PRs | Automated TruffleHog secret scan & CodeQL on every push/PR | `.github/workflows/security.yml` |

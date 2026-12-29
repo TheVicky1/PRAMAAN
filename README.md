@@ -2,6 +2,8 @@
 
 <div align="center">
 
+<img src="./public/brand/pramaan-logo.png" alt="PRAMAAN Logo" width="340" />
+
 # PRAMAAN
 
 **ID cards and badges you create by talking — that get Indian names right.**  
@@ -105,22 +107,34 @@ To test Sarvam's models on hard names and ID card text, run `npm run break:test`
 
 > See [DEPLOYMENT.md](docs/archive/DEPLOYMENT.md) for Render Web Service & PostgreSQL configuration and [RULESET_ISSUE.md](docs/archive/RULESET_ISSUE.md) for branch/PR rules.
 
+### End-to-End User Journeys
+
+1. **Organiser (`/app/organiser`):** Sign in → describe a badge in one line (*"blue mentor badge with name, college, role"*) → `105B` generates theme & fields (`gov-id-guard.ts` blocks government IDs) → share `/participate/[eventId]` → review `flagged` / `pending` cards or approve via Cowork `/api/mcp`.
+2. **Participant (`/participate/[eventId]`):** Pick 1 of 10 languages → speak for 20s (`Saaras v4` → `105B` → `Mayura` → `Bulbul`) or upload a letter (`Document AI` + `Prism` + `Token Factory`) → speak any correction → tap **Looks Good** (`POST /api/cards/confirm`) → optionally save badge to `/app/participant`.
+3. **Post Studio (`/post`):** Talk for 20s about the event → answer one follow-up question → pick from 4 angles (`story`, `proud`, `funny`, `thanks`) in English, native script, or codemix → add photo or render an on-device video → inspect uncut post in `PostPreview` → share to LinkedIn, X, WhatsApp, or Instagram.
+4. **Verifier (`/verify/[cardId]`):** Scan QR → server-authoritative `VALID` / `REVOKED` / `EXPIRED` status + issuer metadata → tap **"Hear this name"** (cloned voice or Bulbul with `pronunciation_fixes`) → ask the `HelpDesk` widget about approval or pickup.
+5. **Agnipariksha & Naam Yatra (`/agnipariksha`, `/yatra`):** Volunteers submit consented items (`/agnipariksha/submit`) → batch runner scores `Hear`, `Read`, `Write`, `Say` → owners judge by ear (`/agnipariksha/judge`) → Gap Number & accepted `105B` respellings feed `/agnipariksha` scoreboard and `pronunciation_fixes`.
+
 ---
 
 <div align="center">
   <h2>Core Systems</h2>
 </div>
 
-| System | Route | Capabilities |
+| System | Route(s) | Capabilities |
 | :--- | :--- | :--- |
-| **Wrapper & Marketing Site** | `/` | Storytelling, 6-step interactive walkthrough, 11-product Sarvam grid, 10-language showcase, and **"Enter PRAMAAN"** CTA. |
-| **Organiser Studio & Queue** | `/app/organiser` | Auth-protected event creation from a 1-line prompt + logo (with gov-ID blocker), shareable link, and flagged-card Review Queue. |
+| **Wrapper & Marketing Site** | `/` | 3D engraved campus Hero, 10-language dual-script showcase, share preview, safety guarantees, FAQ, and **"Enter PRAMAAN"** CTA. |
+| **Platform App Shell** | `/app` | Shared frame and navigation linking Organiser Studio, Participant Flow, Post Studio, and Agnipariksha. |
+| **Organiser Studio & Queue** | `/app/organiser`, `/app/organiser/events/new`, `/app/organiser/events/[eventId]` | Auth-protected event creation from a 1-line prompt + logo (with gov-ID blocker), shareable link, Dictate bulk roster, and flagged-card Review Queue. |
+| **Participant Accounts** | `/app/participant`, `/app/participant/post/[cardId]` | Optional participant sign-in to claim/save badges made on a phone and open the badge-linked Post Studio. |
 | **Public Event Page** | `/event/[eventId]` | Public event landing page used as the destination for social share links (keeps verification links private). |
-| **Participant Voice/Doc Flow** | `/participate/[eventId]` | No-login mobile flow: 10-language selector, 20s voice intake or letter upload, Bulbul read-back, and voice correction loop. |
-| **Dual-Script Card & Social Kit** | `IdCard` / `SocialShareKit` | Print-ready English + Native Script card with QR code, PNG/PDF export, and privacy-safe LinkedIn / X / WhatsApp share kit (no ID/QR). |
-| **QR Verification Page** | `/verify/[cardId]` | Server-checked `VALID` / `REVOKED` / `EXPIRED` badge, issuer metadata, and **"Hear this name"** audio playback. |
-| **Agnipariksha Name Trial** | `/agnipariksha` | Consent-first collection (`/submit`), 4-step batch runner, owner listening judgment (`/judge`), Gap Number, and public scoreboard. |
-| **Cowork MCP Connector** | `/api/mcp` | Lightweight MCP server allowing organisers to list and approve pending cards directly from Cowork chat. |
+| **Participant Voice/Doc Flow** | `/participate/[eventId]`, `/participate/demo` | No-login mobile flow: 10-language selector, 20s voice intake or letter upload, Bulbul read-back, voice correction loop, and `draftToken` confirmation. |
+| **Post Studio** | `/post` | Voice-to-post generator: talk for 20 seconds, answer one follow-up, choose from 4 angles (`story`, `proud`, `funny`, `thanks`), edit design/photo/video, and preview (`PostPreview`). |
+| **QR Verification Page** | `/verify/[cardId]` | Server-checked `VALID` / `REVOKED` / `EXPIRED` badge, issuer metadata, and **"Hear this name"** audio playback (`/api/verify/[cardId]/audio`). |
+| **Naam Yatra** | `/yatra` | Interactive journey showing where Indian names break across 10 languages, with pre-recorded saved journeys and anonymous aggregate stats. |
+| **Agnipariksha Name Trial** | `/agnipariksha`, `/agnipariksha/submit`, `/agnipariksha/judge`, `/agnipariksha/letter` | Consent-first collection, 4-step batch runner (`Hear`, `Read`, `Write`, `Say`), owner listening judgment, Gap Number, `105B` respelling fixes, public scoreboard, and Sarvam feedback report export. |
+| **Voice Agent Help Desk** | `HelpDesk` + `/api/voice-agent/*` | Read-only card status & pickup help desk on `/participate/[eventId]` and `/verify/[cardId]`, with optional live Sarvam Voice Agent call proxy. |
+| **Cowork MCP Connector** | `/api/mcp` | JSON-RPC 2.0 MCP server allowing organisers to list and approve pending cards directly from Cowork chat. |
 
 ---
 
@@ -141,15 +155,15 @@ To test Sarvam's models on hard names and ID card text, run `npm run break:test`
 | **Sarvam Prism** | `/v2/systemone` | Spoken vs. document match + confidence band flagging | Judges spelling variants |
 | **Bulbul** | `bulbul:v4-flash` (TTS, ≤2,500 chars) | Voice read-back & QR "Hear this name" | **Say** test |
 
-### Add-On 5 (Enabled Only When Working End-to-End)
+### Add-On 5 (Implemented in `src/lib/sarvam/` & API Routes)
 
 | Product | Endpoint / Integration | Feature |
 | :--- | :--- | :--- |
-| **Content Studio** | `/voices/create`, `/voices/clone` | Consented 10s voice sample → verification page speaks name in holder's own voice |
-| **Token Factory** | Open model via `/v2/chat/completions` | Independent second opinion; disagreements with 105B flag card for review |
-| **Dictate** | `/v2/dictate` | Organiser speaks a full roster in one go ("add 12 mentors: ...") |
-| **Voice Agents** | Web widget + `/api/voice-agent/status` | Event help-desk widget answering card approval & badge pickup questions |
-| **Cowork** | `/api/mcp` MCP connector | Organiser approves pending cards directly from Cowork chat |
+| **Content Studio** | `/voices/create`, `/voices/clone` (`src/lib/sarvam/voices.ts`, `/api/voice-clone`) | Consented 10s voice sample → verification page speaks name in holder's own voice |
+| **Token Factory** | Open model via `/v2/chat/completions` (`src/lib/sarvam/token-factory.ts`, `/api/doc-intake`) | Independent second opinion; disagreements with 105B flag card for review |
+| **Dictate** | `/v2/dictate` (`src/lib/sarvam/dictate.ts`, `/api/dictate-roster`) | Organiser speaks a full roster in one go ("add 12 mentors: ...") |
+| **Voice Agents** | Web SDK (`src/vendor/sarvam-voice-agents.js`) + `/api/voice-agent/status` & `/session/[...path]` | Event help-desk widget answering card approval & badge pickup questions |
+| **Cowork** | `/api/mcp` (`src/lib/mcp/server.ts`) | Organiser approves pending cards directly from Cowork chat |
 
 ---
 
@@ -219,37 +233,67 @@ PRAMAAN/
 ├── .github/                      # CI/CD workflows, PR checks, Security scans, Templates
 ├── docs/
 │   ├── archive/                  # Master specs (PRD, ARCHITECTURE, SYSTEM_DESIGN, DATA_MODEL, etc.)
-│   ├── Vicky/                    # Vicky's per-issue logs (issue-8.md, issue-9.md, issue-10.md, issue-11.md)
-│   ├── Abhinav/                  # Abhinav's per-issue logs (issue-<N>.md)
-│   ├── Harshita/                 # Harshita's per-issue logs (issue-<N>.md)
-│   └── Mahak/                    # Mahak's per-issue logs (issue-<N>.md)
+│   ├── Vicky/                    # Vicky's per-issue logs (issue-8..11, issue-73)
+│   ├── Abhinav/                  # Abhinav's per-issue logs (issue-12..14, issue-20, issue-74, issue-82)
+│   ├── Harshita/                 # Harshita's per-issue logs (issue-15..18, issue-21, issue-75)
+│   └── Mahak/                    # Mahak's per-issue logs (issue-19, issue-22, issue-23, issue-72, connected-flow)
+├── public/
+│   ├── art/                      # Engraved 3D campus meshes & still artwork
+│   └── brand/                    # PRAMAAN logo assets (pramaan-logo.png)
 ├── src/
 │   ├── app/
-│   │   ├── api/auth/             # Organiser auth endpoints (register, login, logout, me)
-│   │   ├── api/events/           # Event CRUD + 105B prompt-to-template
-│   │   ├── api/cards/            # Card listing & approve/revoke/flag APIs
-│   │   ├── api/verify/[cardId]/  # Public server-side QR verification
-│   │   ├── api/mcp/              # Cowork MCP JSON-RPC 2.0 server
-│   │   ├── api/health/           # Render health check endpoint (GET /api/health)
-│   │   ├── layout.tsx            # Root layout & metadata
-│   │   └── page.tsx              # Landing page entry
-│   ├── lib/
-│   │   ├── auth/                 # scrypt password hashing & HMAC-SHA256 sessions
-│   │   ├── db/                   # Render Postgres pool, schema.sql, and migrate.ts
-│   │   ├── mcp/                  # Cowork MCP tool definitions & executor
-│   │   ├── safety/               # Gov-ID lookalike guard & UUID validator
-│   │   └── sarvam/               # Unified Core 6 Sarvam SDK wrappers + client
+│   │   ├── page.tsx              # Marketing landing page (3D campus Hero, Showcase, Share, Safety, FAQ)
+│   │   ├── app/                  # Platform App Shell, Organiser Studio, Participant My Badges
+│   │   ├── event/[eventId]/      # Public Event landing page for social shares
+│   │   ├── participate/          # Zero-login participant voice/doc intake (/demo & /[eventId])
+│   │   ├── verify/[cardId]/      # Public QR verification page
+│   │   ├── post/                 # Standalone Post Studio (voice-to-post, video/picture, preview)
+│   │   ├── yatra/                # Naam Yatra interactive Indian-name breakdown journey
+│   │   ├── agnipariksha/         # Scoreboard, Volunteer Submit, Owner Judge, Letter Check
+│   │   └── api/                  # 43 Next.js App Router API endpoints:
+│   │       ├── auth/             # Organiser auth (register, login, logout, me)
+│   │       ├── participant/      # Participant auth & saved cards
+│   │       ├── events/           # Event CRUD, prompt-to-template, preview
+│   │       ├── cards/            # Card listing, approve/revoke/flag, draft confirm
+│   │       ├── voice-intake/     # Saaras -> 105B -> Mayura -> Bulbul intake
+│   │       ├── voice-correct/    # Voice correction loop
+│   │       ├── doc-intake/       # Document AI -> Delete -> Prism -> Token Factory
+│   │       ├── dictate-roster/   # Dictate bulk roster extraction
+│   │       ├── voice-clone/      # Content Studio consented voice cloning
+│   │       ├── read-back/        # Signed TTS read-back audio synthesis
+│   │       ├── post/             # Post Studio endpoints (listen, name, voice, write, change)
+│   │       ├── verify/[cardId]/  # Public server-side QR verification & audio playback
+│   │       ├── voice-agent/      # Voice Agent status & session proxy
+│   │       ├── agnipariksha/     # submit, run, read, judge, respell, accept, stats, report, audio
+│   │       ├── yatra/            # Naam Yatra answer & stop endpoints
+│   │       ├── mcp/              # Cowork MCP JSON-RPC 2.0 server
+│   │       └── health/           # Render health check endpoint (GET /api/health)
+│   ├── components/               # Modular UI components (agnipariksha, app, card, helpdesk, marketing, organiser, participant, participate, post, yatra)
+│   ├── lib/                      # Domain, DB, safety & AI services (agnipariksha, auth, db, events, helpdesk, intake, mcp, participant, post, roster, safety, sarvam, voice, yatra)
+│   ├── vendor/                   # Vendored Sarvam Voice Agents browser SDK
 │   └── types/
 │       └── pramaan.ts            # Shared TypeScript contracts & 10-language map
-├── scripts/
-│   ├── day1-smoke.ts             # Day-1 Sarvam API smoke test CLI (npm run smoke:day1)
-│   └── verify-prod.ts            # Production health & MCP probe (npm run verify:prod)
-├── tests/                        # Vitest unit test suites (contracts, health, sarvam)
-├── next.config.ts                # Next.js config (pg externalized, tracing root pinned)
+├── scripts/                      # CLI scripts (day1-smoke, agnipariksha-run, break-test, yatra-record, verify-prod)
+├── tests/                        # 57 Vitest unit & integration test suites
+├── next.config.ts                # Next.js config (pg externalized, image qualities, tracing root)
 ├── vitest.config.ts              # Vitest test configuration
 ├── render.yaml                   # Render Web Service & PostgreSQL blueprint
 └── .env.example                  # Documented environment variables (no secrets)
 ```
+
+### CLI Scripts & Tooling
+
+| Command | Script / Purpose |
+| :--- | :--- |
+| `npm run dev` | Start Next.js development server |
+| `npm run build` | Production Next.js build & route type verification |
+| `npm run lint` / `typecheck` / `test` | Run ESLint, `tsc --noEmit`, and all 57 Vitest suites |
+| `npm run db:migrate` | Apply `src/lib/db/schema.sql` idempotently to PostgreSQL |
+| `npm run smoke:day1` | Verify live `SARVAM_API_KEY` against 105B, Mayura, Prism, Bulbul |
+| `npm run agnipariksha:run` | Run Agnipariksha `Hear`, `Write`, `Say` batches within Sarvam rate limits |
+| `npm run break:test` | Run `scripts/break-test.ts` against `scripts/break-cases.json` |
+| `npm run yatra:record` | Pre-record Naam Yatra audio journeys |
+| `npm run verify:prod` | Probe live Render `/api/health` and `/api/mcp` endpoints |
 
 ---
 
@@ -291,12 +335,12 @@ All canonical specifications, architecture diagrams, checklists, and contributor
   <h2>Team & Issue Ownership</h2>
 </div>
 
-| Member | GitHub | Focus Area | Assigned Issues |
+| Member | GitHub | Focus Area | Assigned / Delivered Issues |
 | :--- | :--- | :--- | :--- |
-| **Vicky Patel** | [`@TheVicky1`](https://github.com/TheVicky1) | Backend, Render Postgres & Infra, Auth, Sarvam Core SDK, Cowork MCP | `#8`, `#9`, `#10`, `#11` |
-| **Abhinav Singh** | [`@OfficialAbhinavSingh`](https://github.com/OfficialAbhinavSingh) | Tough Backend Pipelines (Voice/Doc/Prism/Token Factory/Clone) & Marketing Page Lead | `#12`, `#13`, `#14`, `#20` |
-| **Harshita Gupta** | [`@CodedStars-hub`](https://github.com/CodedStars-hub) | Organiser/Participant/Verify UI, Dual-Script Card & Social Kit, Agnipariksha Submit, Marketing Sections | `#15`, `#16`, `#17`, `#18`, `#21` |
-| **Mahak Agarwal** | [`@mahakagarwal7`](https://github.com/mahakagarwal7) | Agnipariksha Runner & Scoreboard, Voice Agents & 10-Language QA | `#19`, `#22`, `#23` |
+| **Vicky Patel** | [`@TheVicky1`](https://github.com/TheVicky1) | Backend, Render Postgres & Infra, Auth, Sarvam Core SDK, Cowork MCP, Participant Accounts | `#8`, `#9`, `#10`, `#11`, `#73` |
+| **Abhinav Singh** | [`@OfficialAbhinavSingh`](https://github.com/OfficialAbhinavSingh) | Tough Backend Pipelines (Voice/Doc/Prism/Token Factory/Clone), Post Studio & Naam Yatra | `#12`, `#13`, `#14`, `#20`, `#74`, `#82` |
+| **Harshita Gupta** | [`@CodedStars-hub`](https://github.com/CodedStars-hub) | 3D Campus Marketing UI, Organiser/Participant/Verify UI, Dual-Script Card & Agnipariksha Submit | `#15`, `#16`, `#17`, `#18`, `#21`, `#75` |
+| **Mahak Agarwal** | [`@mahakagarwal7`](https://github.com/mahakagarwal7) | Agnipariksha Runner/Judge/Scoreboard, Voice Agents Help Desk, Post Studio Integration & 10-Language QA | `#19`, `#22`, `#23`, `#72` |
 
 > **Contributing:** Every teammate follows **[RULESET_ISSUE.md](docs/archive/RULESET_ISSUE.md)**—branch from `main`, use Conventional Commit PR titles, keep CI green, and log each completed issue in `docs/<Name>/issue-<N>.md`.
 
