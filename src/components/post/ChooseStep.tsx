@@ -8,6 +8,8 @@ import { Heading } from "./Heading";
 import { draftKey, type Drafts, type Made } from "./made";
 import { ScaledPicture } from "./ScaledPicture";
 
+/** Indian scripts need taller lines, or the top of a fourth line shows under the three. */
+const TALL = "leading-relaxed";
 const RING = "focus-visible:outline-4 focus-visible:outline-offset-4 focus-visible:outline-signal";
 
 export function ChooseStep({ drafts, voice, language, factsFor, onVoice, onRetry, onPick }: {
@@ -49,7 +51,7 @@ export function ChooseStep({ drafts, voice, language, factsFor, onVoice, onRetry
                   <button type="button" onClick={() => onPick(angle)} aria-label={`Use this one: ${ANGLE_NAME[angle]}. ${made.text.headline}`} className={`block w-full animate-post-turn cursor-pointer text-left transition-transform duration-200 hover:-translate-y-1.5 motion-reduce:animate-none motion-reduce:transition-none ${RING}`}>
                     <span aria-hidden="true" inert className="block"><ScaledPicture platform="linkedin" design={made.design} facts={factsFor(made)} /></span>
                     <span className="mt-4 block font-display text-3xl text-signal">{ANGLE_NAME[angle]}</span>
-                    <span lang={voice === "native" ? htmlLang(language) : undefined} className="mt-1 line-clamp-3 font-native text-lg leading-snug">{made.text.linkedin}</span>
+                    <span lang={voice === "native" ? htmlLang(language) : undefined} className={`mt-1 line-clamp-3 font-native text-lg ${voice === "native" ? TALL : "leading-snug"}`}>{made.text.linkedin}</span>
                     <span className="mt-4 inline-block rounded-lg bg-white px-5 py-2 text-lg font-semibold text-ink">Use this one</span>
                   </button>
                   {draft?.state === "done" && draft.own && (

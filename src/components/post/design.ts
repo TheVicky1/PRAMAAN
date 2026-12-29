@@ -258,14 +258,14 @@ export const removeLayer = (design: Design, id: string): Design =>
       ? { ...design, added: design.added.filter((layer) => layer.id !== id) }
       : { ...design, changes: { ...design.changes, [id]: { ...design.changes[id], hidden: true } } };
 
-/** Keeps the words, stickers and photo, and puts everything where the new template wants it. */
+/** Keeps the words, stickers, photo and a colour the person chose, and puts everything where the new template wants it. */
 export function switchTemplate(design: Design, template: TemplateId): Design {
   const changes: Design["changes"] = {};
   for (const [id, change] of Object.entries(design.changes)) {
     if (design.added.some((layer) => layer.id === id)) changes[id] = change;
     else if (change.text !== undefined) changes[id] = { text: change.text };
   }
-  return { ...design, template, background: null, changes };
+  return { ...design, template, changes };
 }
 
 /** Every step can be undone. Changes with the same group, such as one drag, are one step. */

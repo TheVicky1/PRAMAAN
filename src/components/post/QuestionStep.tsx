@@ -36,6 +36,7 @@ export function QuestionStep({ said, question, language, busy, problem, speaking
   onAnswer: (given: File | string | null) => void;
 }) {
   const [typing, setTyping] = useState(false);
+  const [typed, setTyped] = useState("");
   const mayGoOn = said.trim().length > 0;
   // Editing the story can take a name out of it.
   const inStory = names.filter(({ heard }) => isIn(said, heard));
@@ -49,10 +50,11 @@ export function QuestionStep({ said, question, language, busy, problem, speaking
         </div>
         <div className="mt-9 flex max-w-[32rem] flex-col items-center gap-5 sm:items-start">
           {typing
-            ? <TypeBox id="post-second" label="Your answer" busy={busy || !mayGoOn} button="Make my posts" onSend={onAnswer} />
+            ? <TypeBox id="post-second" label="Your answer" busy={busy || !mayGoOn} button="Make my posts" text={typed} onText={setTyped} onSend={onAnswer} />
             : <Mic language={language} label="Tap to answer" busy={busy || !mayGoOn} onTap={onTap} onRecorded={onAnswer} onProblem={onProblem} />}
           <p role="status" className={busy ? "text-xl font-semibold" : "sr-only"}>{busy ? "Getting your posts ready…" : ""}</p>
           {problem && <Notice>{problem}</Notice>}
+          {!mayGoOn && <p className="text-lg font-semibold">Write what happened first, in the box “What I heard”.</p>}
           {!busy && (
             <p className="flex flex-wrap gap-x-7 gap-y-2">
               <button type="button" onClick={() => { onProblem(null); setTyping(!typing); }} className={TOGGLE}>{typing ? "I’ll talk instead" : "I’d rather type"}</button>
