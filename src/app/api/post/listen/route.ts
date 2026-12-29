@@ -3,6 +3,7 @@ import { signReadBack } from "@/lib/intake/draft-token";
 import { hasAllowedType, isTooLarge, MAX_UPLOAD_BYTES } from "@/lib/intake/guards";
 import { AUDIO_MIME_TYPES, LanguageCodeSchema, apiError, voiceErrorResponse } from "@/lib/intake/voice-http";
 import { tooMany } from "@/lib/post/http";
+import { isEnglish } from "@/lib/post/names";
 import { ANSWER_LIMIT } from "@/lib/post/posts";
 import { bothScripts, understand } from "@/lib/post/writer";
 import { transcribeSpeech } from "@/lib/sarvam";
@@ -48,8 +49,10 @@ export async function POST(request: Request): Promise<NextResponse> {
     if (form.get("ask") !== "1") return NextResponse.json({ said });
 
     // The question is a bonus. Without it the person still gets their posts.
-    const heard = await understand(said, language.data).catch(() => ({ name: "", event: "", question: "", names: [] }));
-    const [name, event] = await Promise.all([bothScripts(heard.name, language.data), bothScripts(heard.event, language.data)]);
+    const heard = await understand(said, language.data).catch(() => ({ name: "", nameNative: "", event: "", question: "", names: [] }));
+    // Their name as they said it is better than one converted back from English, which comes out a little different every time.
+    const own = heard.nameNative && isEnglish(heard.name) ? { english: heard.name, native: heard.nameNative } : bothScripts(heard.nameNative || heard.name, language.data);
+    const [name, event] = await Promise.all([own, bothScripts(heard.event, language.data)]);
     // Signed, so /api/read-back will say the question out loud.
     const questionToken = heard.question ? signReadBack({ text: heard.question, languageCode: language.data }) : null;
     return NextResponse.json({ said, question: heard.question, questionToken, name: name.english, nameNative: name.native, event: event.english, names: heard.names });

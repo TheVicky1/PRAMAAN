@@ -151,8 +151,8 @@ describe("the writer", () => {
   });
 
   it("finds the name, the event and one question", async () => {
-    expect(await understand("…", "hi-IN", deps({ name: "Asha", event: "null", question: "क्यों?" }))).toEqual({ name: "Asha", event: "", question: "क्यों?", names: [] });
-    expect(await understand("…", "hi-IN", deps("sorry"))).toEqual({ name: "", event: "", question: "", names: [] });
+    expect(await understand("…", "hi-IN", deps({ name: "Asha", event: "null", question: "क्यों?" }))).toEqual({ name: "Asha", nameNative: "", event: "", question: "क्यों?", names: [] });
+    expect(await understand("…", "hi-IN", deps("sorry"))).toEqual({ name: "", nameNative: "", event: "", question: "", names: [] });
   });
 
   it("finds the other names, and only those that are in the story", async () => {
@@ -404,9 +404,10 @@ describe("the design", () => {
     let design: Design = { ...addLayer(newDesign(), "added-1", "Hi", true), photo: "data:," };
     design = changeLayer(design, { id: "headline", kind: "text" }, { text: "Hello!", x: 10 });
     design = changeLayer(design, { id: "added-1", kind: "text" }, { x: 20 });
+    // A colour the person chose is theirs, so it stays too.
     const next = switchTemplate({ ...design, background: "#ffffff" }, "note");
     expect(next.changes).toEqual({ headline: { text: "Hello!" }, "added-1": { x: 20 } });
-    expect(next).toMatchObject({ template: "note", background: null, photo: "data:," });
+    expect(next).toMatchObject({ template: "note", background: "#ffffff", photo: "data:," });
     expect(next.added).toHaveLength(1);
   });
 

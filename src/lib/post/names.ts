@@ -50,3 +50,13 @@ export function fixName(story: string, names: SpokenName[], heard: string, typed
 
 /** The spellings a post must keep: only names that are still in the story. */
 export const spellings = (story: string, names: SpokenName[]) => [...new Set(names.filter(({ heard, english }) => english && isIn(story, heard)).map(({ english }) => english))];
+
+/**
+ * The person's own name as a spelling to keep, only when their story has it.
+ * Given a name that nobody said, the writer takes it for one more person.
+ */
+export function ownSpelling(story: string, english: string, native: string): string[] {
+  const mine = english.trim();
+  const said = isIn(story.toLowerCase(), mine.toLowerCase()) || isIn(story, native.trim());
+  return said && isEnglish(mine) && mine.length <= NAME_LIMIT ? [mine] : [];
+}

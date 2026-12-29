@@ -12,12 +12,12 @@ import { Mic } from "./Mic";
 import { ScaledPicture } from "./ScaledPicture";
 import { Heading } from "./Heading";
 
-export function TypeBox({ id, label, busy, button, onSend }: { id: string; label: string; busy: boolean; button: string; onSend: (text: string) => void }) {
-  const [text, setText] = useState("");
+/** The step keeps the text, so it is still there after a look at the microphone. */
+export function TypeBox({ id, label, busy, button, text, onText, onSend }: { id: string; label: string; busy: boolean; button: string; text: string; onText: (text: string) => void; onSend: (text: string) => void }) {
   return (
     <form className="w-full" onSubmit={(submit) => { submit.preventDefault(); if (text.trim() && !busy) onSend(text.trim()); }}>
       <label htmlFor={id} className="text-lg font-semibold">{label}</label>
-      <textarea id={id} rows={4} maxLength={ANSWER_LIMIT} value={text} onChange={(change) => setText(change.target.value)} className={`mt-1.5 block w-full rounded-lg border-2 border-ink bg-white px-3.5 py-2.5 font-native text-lg text-ink ${FOCUS}`} />
+      <textarea id={id} rows={4} maxLength={ANSWER_LIMIT} value={text} onChange={(change) => onText(change.target.value)} className={`mt-1.5 block w-full rounded-lg border-2 border-ink bg-white px-3.5 py-2.5 font-native text-lg text-ink ${FOCUS}`} />
       <button type="submit" disabled={busy || !text.trim()} className={`mt-3 ${PRIMARY}`}>{button}</button>
     </form>
   );
@@ -39,6 +39,7 @@ export function TalkStep({ eventName, language, onLanguage, site, busy, problem,
   onAnswer: (given: File | string) => void;
 }) {
   const [typing, setTyping] = useState(false);
+  const [typed, setTyped] = useState("");
   const { nameEn, nameNative } = LANGUAGE_SAMPLES[language];
   const sample = {
     event: ownEvent("Kaveri Codefest"), site,
@@ -59,7 +60,7 @@ export function TalkStep({ eventName, language, onLanguage, site, busy, problem,
         )}
         <div className="mt-9 flex max-w-[32rem] flex-col items-center gap-5 sm:items-start">
           {typing
-            ? <TypeBox id="post-first" label="What did you do? Any language is fine." busy={busy} button="Next" onSend={onAnswer} />
+            ? <TypeBox id="post-first" label="What did you do? Any language is fine." busy={busy} button="Next" text={typed} onText={setTyped} onSend={onAnswer} />
             : <Mic language={language} label="Tap to speak" busy={busy} onTap={onTap} onRecorded={onAnswer} onProblem={onProblem} />}
           <p role="status" className={busy ? "text-xl font-semibold" : "sr-only"}>{busy ? "Listening to what you said…" : ""}</p>
           {problem && <Notice>{problem}</Notice>}

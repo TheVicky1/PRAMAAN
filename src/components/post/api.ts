@@ -1,4 +1,4 @@
-import { call, form } from "@/components/participate/participate-api";
+import { call, form, toProblem } from "@/components/participate/participate-api";
 import type { Angle, PostText, Voice } from "@/lib/post/posts";
 import type { SpokenName } from "@/lib/post/names";
 import type { Changed } from "@/lib/post/writer";
@@ -40,8 +40,17 @@ export const writeName = (name: string, languageCode: LanguageCode, signal: Abor
 export const sayHello = (name: string, nameNative: string, languageCode: LanguageCode, signal: AbortSignal) =>
   call<{ audioBase64: string }>("/api/post/voice", json({ name, nameNative, languageCode }), signal).then(({ audioBase64 }) => audioBase64);
 
-export const write = (about: About, angle: Angle, voice: Voice, signal: AbortSignal) =>
-  call<{ post: PostText }>("/api/post/write", json({ ...about, angle, voice }), signal).then(({ post }) => post);
+/**
+ * One post. Now and then the checks throw away what Sarvam wrote, and the next
+ * try is usually fine, so that is asked for once more. Being busy or offline is not.
+ */
+export const write = (about: About, angle: Angle, voice: Voice, signal: AbortSignal) => {
+  const once = () => call<{ post: PostText }>("/api/post/write", json({ ...about, angle, voice }), signal).then(({ post }) => post);
+  return once().catch((error: unknown) => {
+    if (toProblem(error).code !== "NO_POST" || signal.aborted) throw error;
+    return once();
+  });
+};
 
 export const change = (about: About, voice: Voice, post: PostText, wish: string, signal: AbortSignal) =>
   call<Changed>("/api/post/change", json({ ...about, voice, post, wish }), signal);

@@ -11,7 +11,7 @@ import { getReadBack, toProblem } from "@/components/participate/participate-api
 import { usePlayer } from "@/components/participate/use-player";
 import { eventLink } from "@/lib/events/links";
 import type { PublicEvent } from "@/lib/events/public-event";
-import { NAME_LIMIT, fixName, isEnglish, spellings, type SpokenName } from "@/lib/post/names";
+import { fixName, ownSpelling, spellings, type SpokenName } from "@/lib/post/names";
 import { ANGLES, ANSWER_LIMIT, readyPost, type Angle, type Platform, type Voice } from "@/lib/post/posts";
 import { SUPPORTED_LANGUAGES, type LanguageCode } from "@/types/pramaan";
 import { hear, hearFirst, write, writeName } from "./api";
@@ -107,12 +107,9 @@ export function Studio({ event: known, badge, badgeId = null, origin }: {
   const link = known ? eventLink(known.id, origin) : `${origin.replace(/\/+$/, "")}/post`;
 
   /** Writes the four posts at the same time. Each one shows as soon as it is ready. */
-  /** Every spelling the person checked: their own name, and the names in their story. */
-  const spelledNames = (own: string, story: string) => {
-    const mine = own.trim();
-    return [...(isEnglish(mine) && mine.length <= NAME_LIMIT ? [mine] : []), ...spellings(story, names)];
-  };
-  const writeAll = (inVoice: Voice, answers: string[], about: string, again: readonly Angle[] = ANGLES, own = name) => {
+  /** Every spelling the person checked: their own name if they said it, and the names in their story. */
+  const spelledNames = (own: { english: string; native: string }, story: string) => [...ownSpelling(story, own.english, own.native), ...spellings(story, names)];
+  const writeAll = (inVoice: Voice, answers: string[], about: string, again: readonly Angle[] = ANGLES, own = { english: name, native: nameNative }) => {
     const { signal } = leaving.current;
     const spelled = spelledNames(own, answers[0] ?? "");
     for (const one of again) {
@@ -172,11 +169,11 @@ export function Studio({ event: known, badge, badgeId = null, origin }: {
     try {
       let answers = said.slice(0, 1);
       if (given) answers = [...answers, typeof given === "string" ? given : await hear(given, language, signal)];
-      let own = name;
-      if (!badge && name.trim()) {
-        const both = await writeName(name.trim(), language, signal).catch(() => ({ english: name.trim(), native: nameNative || name.trim() }));
-        own = both.english;
-        setName(both.english); setNameNative(both.native);
+      let own = { english: name, native: nameNative };
+      // A name heard in their own script is already right. One they typed here has no other script yet.
+      if (!badge && name.trim() && (!nameNative || nameNative === name)) {
+        own = await writeName(name.trim(), language, signal).catch(() => ({ english: name.trim(), native: name.trim() }));
+        setName(own.english); setNameNative(own.native);
       }
       if (signal.aborted) return;
       setSaid(answers);
@@ -210,7 +207,7 @@ export function Studio({ event: known, badge, badgeId = null, origin }: {
 
   const key = draftKey(voice, angle);
   const draft = drafts[key];
-  const about = { languageCode: language, event: event.name.trim(), said, names: spelledNames(name, said[0] ?? "") };
+  const about = { languageCode: language, event: event.name.trim(), said, names: spelledNames({ english: name, native: nameNative }, said[0] ?? "") };
   return (
     <div className={`min-h-svh font-brand transition-colors duration-500 motion-reduce:transition-none ${COLOUR[step]}`}>
       <SiteHeader menu={step === "talk" || step === "finish"} />
