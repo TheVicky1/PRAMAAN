@@ -1,5 +1,5 @@
 import type { PublicEvent } from "@/lib/events/public-event";
-import { withTags, type Angle, type Platform, type PostText, type Voice } from "@/lib/post/posts";
+import { withTags, type Platform, type PostKind, type PostText, type Voice } from "@/lib/post/posts";
 import type { SpokenName } from "@/lib/post/names";
 import type { Changed } from "@/lib/post/writer";
 import type { LanguageCode } from "@/types/pramaan";
@@ -16,11 +16,11 @@ export type Draft =
   /** `own` means Sarvam could not write it, so it is the person's own words. */
   | { state: "done"; own: boolean; history: History<Made> };
 
-export type DraftKey = `${Voice}:${Angle}`;
+export type DraftKey = `${Voice}:${PostKind}`;
 export type Drafts = Partial<Record<DraftKey, Draft>>;
-export const draftKey = (voice: Voice, angle: Angle): DraftKey => `${voice}:${angle}`;
+export const draftKey = (voice: Voice, angle: PostKind): DraftKey => `${voice}:${angle}`;
 
-export const firstDraft = (text: PostText, angle: Angle, own: boolean): Draft => ({
+export const firstDraft = (text: PostText, angle: PostKind, own: boolean): Draft => ({
   state: "done", own, history: startHistory({ text, design: newDesign(FIRST_LOOK[angle]) }),
 });
 
@@ -64,40 +64,18 @@ export interface Saved {
   nameNative: string;
   eventName: string;
   voice: Voice;
-  angle: Angle;
+  angle: PostKind;
   platform: Platform;
   drafts: Drafts;
 }
 
-const storeKey = (visit: string) => `pramaan-post:${visit}`;
-
-/** Photos are left out, because they are too big for this storage. */
-export function saveVisit(visit: string, saved: Saved): void {
+/** Photos are left out, because they are too big for this storage. So are posts still being written. */
+export function forStorage(saved: Saved): Saved {
   const drafts: Drafts = {};
   for (const [key, draft] of Object.entries(saved.drafts) as [DraftKey, Draft][]) {
     if (draft.state !== "done") continue;
     const { text, design } = draft.history.now;
     drafts[key] = { ...draft, history: startHistory({ text, design: { ...design, photo: null } }) };
   }
-  try {
-    sessionStorage.setItem(storeKey(visit), JSON.stringify({ ...saved, drafts }));
-  } catch {
-    // Private browsing can refuse storage.
-  }
-}
-
-export function savedVisit(visit: string): Saved | null {
-  try {
-    return JSON.parse(sessionStorage.getItem(storeKey(visit)) ?? "null") as Saved | null;
-  } catch {
-    return null;
-  }
-}
-
-export function forgetVisit(visit: string): void {
-  try {
-    sessionStorage.removeItem(storeKey(visit));
-  } catch {
-    // Nothing was stored then.
-  }
+  return { ...saved, drafts };
 }
