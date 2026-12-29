@@ -67,6 +67,19 @@ export interface OrganiserRecord {
   createdAt: string;
 }
 
+export interface BadgeElementLayout {
+  /** Horizontal offset in px relative to natural position. */
+  x?: number;
+  /** Vertical offset in px relative to natural position. */
+  y?: number;
+  /** Custom text override for labels, titles, issuer, or added text blocks. */
+  text?: string;
+  /** True when the organiser deleted/hid this element from the badge. */
+  hidden?: boolean;
+}
+
+export type BadgeLayout = Record<string, BadgeElementLayout>;
+
 export interface EventThemeConfig {
   primaryColor: string;
   accentColor: string;
