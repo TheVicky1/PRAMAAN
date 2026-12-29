@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Twin Test: which name do you hear?</title>
+<style>
+  body { margin: 0; background: #faf7f2; color: #1f1b16; font: 18px/1.5 system-ui, "Noto Sans", sans-serif; }
+  main { max-width: 34rem; margin: 0 auto; padding: 2rem 1.25rem; }
+  h1 { font-size: 1.6rem; line-height: 1.25; margin: 0 0 .75rem; }
+  label { display: block; padding: .35rem 0; }
+  input[type=text] { font: inherit; width: 100%; box-sizing: border-box; padding: .6rem .75rem; border: 1px solid #8b8172; border-radius: .5rem; background: #fff; }
+  button { font: inherit; display: block; width: 100%; margin: .75rem 0; padding: .9rem 1rem; border: 1px solid #8b8172; border-radius: .6rem; background: #fff; color: inherit; cursor: pointer; }
+  [hidden] { display: none !important; }
+  button.main { background: #7a2e12; border-color: #7a2e12; color: #fff; }
+  button:disabled { opacity: .45; cursor: default; }
+  button:focus-visible, input:focus-visible { outline: 3px solid #c2703d; outline-offset: 2px; }
+  .name { font-size: 1.7rem; }
+  .en, .small { color: #655c4f; font-size: .95rem; }
+  .en { display: block; }
+  progress { width: 100%; accent-color: #7a2e12; }
+</style>
+</head>
+<body>
+<main id="app"></main>
+<script>
+const DATA = /*DATA*/null;
+const app = document.getElementById("app");
+const answers = {};
+let queue = [];
+let at = 0;
+let listener = "";
+
+const el = (tag, props = {}, ...kids) => {
+  const node = Object.assign(document.createElement(tag), props);
+  node.append(...kids);
+  return node;
+};
+const shuffle = (list) => {
+  const out = [...list];
+  for (let i = out.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [out[i], out[j]] = [out[j], out[i]];
+  }
+  return out;
+};
+
+function start() {
+  const who = el("input", { type: "text", id: "who", maxLength: 30, autocomplete: "off" });
+  const boxes = Object.entries(DATA.languages).map(([code, name]) => {
+    const box = el("input", { type: "checkbox", value: code });
+    const count = DATA.clips.filter((one) => one.language === code).length;
+    return { box, row: el("label", {}, box, ` ${name} (${count} clips)`) };
+  });
+  const go = el("button", { className: "main", textContent: "Start", disabled: true });
+  const check = () => { go.disabled = !who.value.trim() || !boxes.some(({ box }) => box.checked); };
+  who.oninput = check;
+  boxes.forEach(({ box }) => { box.onchange = check; });
+  go.onclick = () => {
+    listener = who.value.trim();
+    const picked = boxes.filter(({ box }) => box.checked).map(({ box }) => box.value);
+    queue = shuffle(DATA.clips.filter((one) => picked.includes(one.language)));
+    ask();
+  };
+  app.replaceChildren(
+    el("h1", { textContent: "Which name do you hear?" }),
+    el("p", { textContent: "You will hear a voice say a name. Pick the name you hear. If both sound the same to you, say so. That is a useful answer too." }),
+    el("p", { className: "small", textContent: "Use earphones in a quiet room. Please don't discuss answers with others before they finish." }),
+    el("label", { htmlFor: "who", textContent: "A short name for your answer file" }), who,
+    el("p", { textContent: "Tick only the languages you know well:" }),
+    ...boxes.map(({ row }) => row), go
+  );
+}
+
+function ask() {
+  if (at >= queue.length) return finish();
+  const { clip, names, language } = queue[at];
+  const audio = new Audio(clip);
+  const status = el("p", { className: "small", role: "status", textContent: "Play the clip to see the names." });
+  const play = el("button", { className: "main", textContent: "▶ Play" });
+  const choices = [
+    ...shuffle(names).map(({ native, en }) => {
+      const button = el("button", {}, el("span", { className: "name", lang: language, textContent: native }), el("span", { className: "en", textContent: en }));
+      button.onclick = () => choose(native);
+      return button;
+    }),
+    el("button", { textContent: "I can't tell", onclick: () => choose("can't tell") }),
+  ];
+  const box = el("div", { hidden: true }, ...choices);
+  const choose = (value) => { audio.pause(); answers[clip] = value; at++; ask(); };
+  play.onclick = () => {
+    audio.currentTime = 0;
+    audio.play().catch(() => { status.textContent = "This clip did not play. Keep this page next to the clips folder."; });
+  };
+  audio.onended = () => { box.hidden = false; play.textContent = "▶ Play again"; status.textContent = "Which name was it?"; };
+  app.replaceChildren(
+    el("progress", { max: queue.length, value: at, ariaLabel: "Clips done" }),
+    el("p", { className: "small", textContent: `Clip ${at + 1} of ${queue.length} · ${DATA.languages[language]}` }),
+    play, status, box,
+    el("button", { textContent: "Stop here and save", onclick: finish, hidden: at === 0 })
+  );
+  play.focus();
+}
+
+function finish() {
+  const text = JSON.stringify({ listener, answers }, null, 1);
+  const file = `${listener.toLowerCase().replace(/[^\p{L}\p{M}\p{N}]+/gu, "-").replace(/^-|-$/g, "") || "listener"}.json`;
+  const save = el("button", { className: "main", textContent: `Save ${file}` });
+  save.onclick = () => {
+    const url = URL.createObjectURL(new Blob([text], { type: "application/json" }));
+    el("a", { href: url, download: file }).click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  };
+  app.replaceChildren(
+    el("h1", { textContent: "Thank you" }),
+    el("p", { textContent: `You answered ${Object.keys(answers).length} clips. Save the file and send it to Mahak. It holds only your short name and your answers.` }),
+    save
+  );
+}
+start();
+</script>
+</body>
+</html>
