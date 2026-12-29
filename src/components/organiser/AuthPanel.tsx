@@ -12,7 +12,7 @@ export function AuthPanel() {
     <AuthForm
       intro="Create events and approve badges. People making a badge never need an account."
       name={{ label: "Your name or organisation", hint: "Shown on every badge as the issuer.", autoComplete: "organization" }}
-      art={{ src: "/art/campus-counter.webp", width: 1600, height: 864 }}
+      art={{ src: "/art/campus-counter.webp" }}
       waiting={refreshing}
       onSubmit={async ({ name, email, password }, isNew) => {
         try {

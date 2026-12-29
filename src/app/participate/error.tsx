@@ -2,7 +2,8 @@
 
 import { useRouter } from "next/navigation";
 import { startTransition } from "react";
-import { PRIMARY, PageTitle } from "@/components/organiser/ui";
+import { FullMessage } from "@/components/app/FullMessage";
+import { PRIMARY } from "@/components/organiser/ui";
 
 export default function ParticipateError({ reset }: { reset: () => void }) {
   const router = useRouter();
@@ -14,10 +15,10 @@ export default function ParticipateError({ reset }: { reset: () => void }) {
     });
 
   return (
-    <div role="alert">
-      <PageTitle>This page didn&rsquo;t load</PageTitle>
-      <p className="mb-6 mt-3 max-w-[44ch] text-xl leading-snug">Check your connection and try again.</p>
-      <button type="button" onClick={retry} className={PRIMARY}>Try again</button>
+    <div role="alert" className="page-body fill flex flex-col">
+      <FullMessage title="This page didn’t load" text="Check your connection and try again.">
+        <button type="button" onClick={retry} className={PRIMARY}>Try again</button>
+      </FullMessage>
     </div>
   );
 }

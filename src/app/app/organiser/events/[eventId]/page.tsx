@@ -1,5 +1,4 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { ReviewQueue } from "@/components/organiser/ReviewQueue";
 import { ShareLink } from "@/components/organiser/ShareLink";
@@ -28,8 +27,7 @@ export default async function EventPage({ params }: { params: Promise<{ eventId:
 
   return (
     <>
-      <Link href="/app/organiser" className={`rounded-sm text-lg font-semibold underline underline-offset-4 ${FOCUS}`}>Your events</Link>
-      <div className="mb-7 mt-2">
+      <div className="mb-7">
         <PageTitle>{event.name}</PageTitle>
       </div>
       <ShareLink link={participantLink(event.id, await siteOrigin())} eventName={event.name} />
