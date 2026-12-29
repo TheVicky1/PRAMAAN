@@ -30,4 +30,13 @@ describe("the scoreboard page", () => {
     expect(page(0)).not.toContain("The Gap Number");
     expect(page(3)).toContain("Passed the automatic check");
   });
+
+  it("shows the practice run, clearly marked, only until a real name is tested", () => {
+    const html = page(0);
+    expect(html).toContain("Practice run: made-up names");
+    expect(html).toContain("These are not real people, and no owner has judged them.");
+    expect(html).toContain("No results are in yet.");
+    expect(page(1)).not.toContain("Practice run");
+    expect(page(1)).not.toContain("Neha Verma");
+  });
 });

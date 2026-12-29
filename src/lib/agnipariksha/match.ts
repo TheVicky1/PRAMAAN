@@ -5,9 +5,16 @@
  * joiners are ignored.
  */
 
+/**
+ * Malayalam's final letters (chillu) can be stored as one letter or as letter +
+ * virama + joiner. Both look the same, so both become the one letter.
+ */
+const CHILLU: Record<string, string> = { ണ: "ൺ", ന: "ൻ", ര: "ർ", ല: "ൽ", ള: "ൾ", ക: "ൿ" };
+
 function words(text: string): string[] {
   return text
     .normalize("NFC")
+    .replace(/([ണനരലളക])\u0d4d\u200d/g, (_, letter: string) => CHILLU[letter])
     .replace(/[\u200b-\u200d\u2060\ufeff]/g, "")
     .toLowerCase()
     .split(/[^\p{L}\p{M}\p{N}]+/u)
