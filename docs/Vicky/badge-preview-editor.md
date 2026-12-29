@@ -190,3 +190,17 @@ Browser with Participant session (`pramaan_participant`)
 
 ---
 
+## 7. Security, Validation & Edge-Case Matrix
+
+| Edge Case / Threat | How It Is Handled | Enforcing File |
+| :--- | :--- | :--- |
+| Malicious SVG uploaded as partner logo (XSS via `<script>`) | `LogoPicker` restricts MIME to `image/png`, `image/jpeg`, `image/webp`; `LogoSchema` rejects `data:image/svg+xml` on the server. | `src/components/organiser/LogoPicker.tsx`, `src/lib/events/logo.ts` |
+| Oversized JSONB payload via hundreds of layout keys or huge offsets | `ThemeSchema` enforces `x ∈ [-180, 180]`, `y ∈ [-240, 240]`, `text ≤ 120 chars` (`NO_CONTROL`), `≤ 20` layout keys, and `≤ 6` partner logos. | `src/lib/events/theme.ts` |
+| Browser native image ghost-drag hijacking logo drag | `draggable={false}` applied to primary and partner `<img>` tags inside `BadgePreview.tsx`. | `src/components/organiser/BadgePreview.tsx` |
+| Floating toolbar clipped by card `overflow-hidden` | Editor mode uses `overflow-visible` on the outer frame with `rounded-t-[13px]` / `rounded-b-[13px]` on inner color bars. | `src/components/organiser/BadgePreview.tsx` |
+| Accidental drag when clicking `Edit` or `×` | `onPointerDown` ignores targets inside `[data-editor-control]` and requires >2px movement before moving. | `src/components/organiser/EditableSlot.tsx` |
+| Older events in PostgreSQL without `layout`, `partnerLogos`, or `shareConfig` | All three fields are optional in `EventThemeConfig` and `ThemeSchema`; `SocialShareKit` defaults `linkedin: true` and `x: true`. | `src/types/pramaan.ts`, `src/components/card/SocialShareKit.tsx` |
+| Participant trying to access `/app/organiser` or `/api/events` | Organiser pages & APIs verify `pramaan_session` strictly; participant cookie is ignored (`401` / `AuthPanel`). | `src/lib/auth/session.ts`, `src/app/app/organiser/page.tsx` |
+
+---
+
