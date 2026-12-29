@@ -259,7 +259,7 @@ export function ParticipantHome({ origin, badge }: {
     );
   }
   return (
-    <div ref={page} tabIndex={-1} className="outline-none">
+    <div ref={page} tabIndex={-1} className="fill flex flex-col outline-none">
       {told}
       {saved && view.who && <p role="status" className="mb-6 rounded-lg border-2 border-peacock bg-white px-4 py-3 text-lg leading-snug wrap-anywhere">Badge saved to {view.who.name}&rsquo;s account.</p>}
       <MyBadges

@@ -26,7 +26,11 @@ export function TypeBox({ id, label, busy, button, text, onText, onSend }: { id:
 
 const TOGGLE = `rounded-sm text-lg font-semibold underline underline-offset-4 ${FOCUS}`;
 
-export function TalkStep({ eventName, language, onLanguage, site, busy, problem, onProblem, onTap, onAnswer }: {
+export function TalkStep({ eventName, language, onLanguage, site, busy, problem, onProblem, onTap, onAnswer, before = "", onKeep = null }: {
+  /** What they told us before they came back to this step. */
+  before?: string;
+  /** Goes on with that story. */
+  onKeep?: (() => void) | null;
   /** Null when we don't know the event yet. */
   eventName: string | null;
   language: LanguageCode;
@@ -40,30 +44,35 @@ export function TalkStep({ eventName, language, onLanguage, site, busy, problem,
   onAnswer: (given: File | string) => void;
 }) {
   const [typing, setTyping] = useState(false);
-  const [typed, setTyped] = useState("");
+  const [typed, setTyped] = useState(before);
   const { nameEn, nameNative } = LANGUAGE_SAMPLES[language];
   const sample = {
     event: ownEvent("Kaveri Codefest"), site,
     holder: { languageCode: language, fullNameEn: nameEn.join(" "), fullNameNative: nameNative.join(" "), fields: {} },
   };
   return (
-    <div className="grid grid-cols-1 items-center gap-x-16 gap-y-14 lg:grid-cols-[1.15fr_1fr]">
+    <div className="grid grow grid-cols-1 items-center gap-x-16 gap-y-12 lg:grid-cols-[1.15fr_1fr]">
       <section>
         <Heading>{eventName ? `What happened at ${eventName}?` : "What happened at your event?"}</Heading>
-        <p className="mt-5 max-w-[34ch] text-2xl leading-snug">Talk for 20 seconds, like you’re telling a friend. You’ll get a finished post.</p>
+        <p className="mt-4 max-w-[40ch] text-xl leading-snug lg:text-2xl">Talk for 20 seconds, like you’re telling a friend. You’ll get a finished post.</p>
         {onLanguage && (
-          <div className="mt-6"><LanguagePicker language={language} disabled={busy} onLanguage={onLanguage} /></div>
+          <div className="mt-4"><LanguagePicker language={language} disabled={busy} onLanguage={onLanguage} /></div>
         )}
-        <div className="mt-9 flex max-w-[32rem] flex-col items-center gap-5 sm:items-start">
+        <div className="mt-6 flex max-w-[32rem] flex-col items-center gap-5 sm:items-start">
           {typing
             ? <TypeBox id="post-first" label="What did you do? Any language is fine." busy={busy} button="Next" text={typed} onText={setTyped} onSend={onAnswer} />
             : <Mic language={language} label="Tap to speak" busy={busy} onTap={onTap} onRecorded={onAnswer} onProblem={onProblem} />}
           <p role="status" className={busy ? "text-xl font-semibold" : "sr-only"}>{busy ? "Listening to what you said…" : ""}</p>
           {problem && <Notice>{problem}</Notice>}
-          {!busy && <button type="button" onClick={() => { onProblem(null); setTyping(!typing); }} className={TOGGLE}>{typing ? "I’ll talk instead" : "I’d rather type"}</button>}
+          {!busy && (
+            <p className="flex flex-wrap items-center gap-x-7 gap-y-3 max-sm:justify-center">
+              {onKeep && <button type="button" onClick={onKeep} className={PRIMARY}>Keep what I said</button>}
+              <button type="button" onClick={() => { onProblem(null); setTyping(!typing); }} className={TOGGLE}>{typing ? "I’ll talk instead" : "I’d rather type"}</button>
+            </p>
+          )}
         </div>
       </section>
-      <figure className="mx-auto w-full max-w-[30rem]" aria-label="Two example posts">
+      <figure className="mx-auto w-full max-w-[30rem] lg:max-w-[min(32rem,calc((100svh-17rem)*0.72))]" aria-label="Two example posts">
         <div aria-hidden="true" inert className="relative pb-[22%] pr-[22%]">
           <div className="-rotate-3 border-[3px] border-ink"><ScaledPicture platform="linkedin" design={newDesign("story")} facts={{ ...sample, headline: "The power went. We kept coding.", detail: "A tomato price alert for farmers like my father." }} /></div>
           <div className="absolute bottom-0 right-0 w-[52%] rotate-4 border-[3px] border-ink"><ScaledPicture platform="x" design={newDesign("bubble")} facts={{ ...sample, headline: "The power left. We didn’t.", detail: "Finished on phone batteries." }} /></div>
