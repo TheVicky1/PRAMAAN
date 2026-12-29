@@ -49,6 +49,7 @@ describe("GET /api/health", () => {
     const body = await response.json();
     expect(body.status).toBe("unhealthy");
     expect(body.database).toBe("error");
-    expect(body.error).toBe("connection refused");
+    // The reason stays on the server.
+    expect(body.error).toBe("unavailable");
   });
 });

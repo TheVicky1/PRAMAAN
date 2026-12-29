@@ -7,6 +7,9 @@ import {
   hasAllowedType,
   isTooLarge,
 } from "@/lib/intake/guards";
+import { ownsCard } from "@/lib/participant/cards";
+import { fromAnotherSite, notLoggedIn } from "@/lib/participant/http";
+import { currentParticipant } from "@/lib/participant/session";
 import { isValidUuid } from "@/lib/safety/gov-id-guard";
 import { SarvamApiError } from "@/lib/sarvam";
 import { SarvamVoiceError } from "@/lib/sarvam/voices";
@@ -98,6 +101,13 @@ export async function POST(request: Request): Promise<NextResponse> {
     return fail(413, "The sample is too large. The limit is 5 MB.");
   }
 
+  // The card id is in every QR code, so it proves nothing. Only the person who
+  // saved the badge to their account may give it a voice.
+  const elsewhere = fromAnotherSite(request);
+  if (elsewhere) return elsewhere;
+  const participant = await currentParticipant();
+  if (!participant) return notLoggedIn();
+
   const limit = checkRateLimit(`voice-clone:${clientIp(request)}`, RATE_LIMIT, RATE_WINDOW_MS);
   if (!limit.ok) {
     return fail(429, "Too many voice samples from this network. Try again later.", "RATE_LIMITED", {
@@ -121,6 +131,15 @@ export async function POST(request: Request): Promise<NextResponse> {
   const cardId = form.get("cardId");
   if (typeof cardId !== "string" || !isValidUuid(cardId)) {
     return fail(400, "cardId must be a valid card id.");
+  }
+
+  try {
+    if (!(await ownsCard(cardId, participant.id))) {
+      return fail(404, "This badge is not in your account.", "CARD_NOT_FOUND");
+    }
+  } catch (err) {
+    console.error("voice-clone: ownership check failed", err instanceof Error ? err.name : "unknown");
+    return fail(500, "Voice cloning failed.");
   }
 
   const sample = form.get("sample");

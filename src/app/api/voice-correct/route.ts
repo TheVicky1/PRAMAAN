@@ -34,7 +34,13 @@ export async function POST(request: Request): Promise<NextResponse> {
         return apiError(400, "This badge has expired. Please start again.", "DRAFT_EXPIRED");
       }
       // What the holder typed counts first, so speech corrects the badge they are looking at.
-      const edits = EditsSchema.safeParse(JSON.parse(String(parsed.form.get("edits") ?? "{}")));
+      let typed: unknown = null;
+      try {
+        typed = JSON.parse(String(parsed.form.get("edits") ?? "{}"));
+      } catch {
+        // Left as null, which the check below refuses.
+      }
+      const edits = EditsSchema.safeParse(typed);
       if (!edits.success) return apiError(400, "The typed changes are not valid.", "BAD_EDITS");
       signed = applyEdits(signed, edits.data);
     }
