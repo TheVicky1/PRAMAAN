@@ -433,12 +433,16 @@ export function BadgePreview({ event, issuerName, sampleLanguage = "ta-IN", hold
             {details}
             <div className="mt-auto">{issuer}</div>
           </div>
-          <div
-            className="mt-3 rounded-b-[13px] px-5 py-3 text-center font-display text-2xl font-black italic uppercase tracking-wider"
-            style={{ background: accentColor, color: onAccent }}
-          >
-            {roleTag(<span>{roleText}</span>)}
-          </div>
+          {roleText ? (
+            <div
+              className="mt-3 rounded-b-[13px] px-5 py-3 text-center font-display text-2xl font-black italic uppercase tracking-wider"
+              style={{ background: accentColor, color: onAccent }}
+            >
+              {roleTag(<span>{roleText}</span>)}
+            </div>
+          ) : (
+            <div className="mt-3 h-3 rounded-b-[13px]" style={{ background: accentColor }} />
+          )}
         </>
       ));
 
@@ -495,7 +499,7 @@ export function BadgePreview({ event, issuerName, sampleLanguage = "ta-IN", hold
             style={{ background: accentColor, color: onAccent }}
           >
             {roleTag(<span>{roleText}</span>)}
-            <span>{yearLabel}</span>
+            <span className="ml-auto">{yearLabel}</span>
           </div>
         </>
       ));
@@ -515,19 +519,23 @@ export function BadgePreview({ event, issuerName, sampleLanguage = "ta-IN", hold
           <div className="mt-5 -rotate-1 rounded-xl border-2 border-ink bg-white p-4 text-ink shadow-[4px_4px_0_#1b1642]">
             {name}
           </div>
-          <div className="mt-5 flex flex-wrap items-center justify-between gap-2">
-            <div className="rounded-lg border-2 border-ink bg-white px-3 py-1.5 text-ink shadow-[3px_3px_0_#1b1642]">
-              {details}
+          {(details || roleText) && (
+            <div className="mt-5 flex flex-wrap items-center justify-between gap-2">
+              {details && (
+                <div className="rounded-lg border-2 border-ink bg-white px-3 py-1.5 text-ink shadow-[3px_3px_0_#1b1642]">
+                  {details}
+                </div>
+              )}
+              {roleTag(
+                <span
+                  className="-rotate-2 inline-block rounded-md border-2 border-ink px-3 py-1 font-mono text-xs font-black uppercase tracking-wider shadow-[3px_3px_0_#1b1642]"
+                  style={{ background: accentColor, color: onAccent }}
+                >
+                  {roleText}
+                </span>
+              )}
             </div>
-            {roleTag(
-              <span
-                className="-rotate-2 inline-block rounded-md border-2 border-ink px-3 py-1 font-mono text-xs font-black uppercase tracking-wider shadow-[3px_3px_0_#1b1642]"
-                style={{ background: accentColor, color: onAccent }}
-              >
-                {roleText}
-              </span>
-            )}
-          </div>
+          )}
           <div className="mt-auto pt-3 text-xs font-semibold">{issuerLine}</div>
           {footer}
         </>
