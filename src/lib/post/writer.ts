@@ -391,7 +391,7 @@ export async function understand(said: string, languageCode: LanguageCode, deps:
 const PLACE = /\b(institute|college|university|school|academy|vidyalaya|vidyapeeth|polytechnic)\b/;
 // Long words are found inside a joined name like "Techfest". Short ones must stand alone, or "Jamia" has a jam in it and "Dayananda" a day.
 const GATHERING = new RegExp([
-  "fest|\\bhack|athon|summit|conf|utsav|workshop|bootcamp|challenge|olympiad|convention|sammelan|convocation|symposium|exhibition",
+  "fest|\\bhack|athon|summit|conference|\\bconf\\b|utsav|workshop|bootcamp|challenge|olympiad|convention|sammelan|convocation|symposium|exhibition",
   "seminar|conclave|competition|contest|tournament|championship|reunion|orientation|graduation",
   "\\b(tech|dev|code)?(meet|meetup|mela|expo|cup|day|week|night|jam|con|camp|fair|quiz|debate|league|games|trophy|ceremony|farewell|freshers)\\b",
 ].join("|"));
