@@ -1,5 +1,6 @@
 import { notFound } from "next/navigation";
 import { NextStep } from "@/components/app/NextStep";
+import { ServiceUnavailable } from "@/components/app/ServiceUnavailable";
 import { VerifyResult } from "@/components/card/VerifyResult";
 import { HelpDesk } from "@/components/helpdesk/HelpDesk";
 import { eventOfCard, loadVerifyCard } from "@/lib/events/verify-card";
@@ -8,7 +9,17 @@ import { eventOfCard, loadVerifyCard } from "@/lib/events/verify-card";
 export const dynamic = "force-dynamic";
 
 export default async function VerifyPage({ params }: { params: Promise<{ cardId: string }> }) {
-  const card = await loadVerifyCard((await params).cardId);
+  let card;
+  try {
+    card = await loadVerifyCard((await params).cardId);
+  } catch {
+    return (
+      <ServiceUnavailable
+        title="This badge can’t be checked right now"
+        detail="We couldn’t reach the verification database. Please scan again in a moment."
+      />
+    );
+  }
   if (!card) notFound();
   // Only a good badge invites others. Nothing about this person goes along.
   const eventId = card.status === "valid" ? await eventOfCard(card.cardId).catch(() => null) : null;
