@@ -83,7 +83,7 @@ PRAMAAN/
 │   ├── lib/
 │   │   ├── agnipariksha/             # runner, read, judge, judge-http, judge-link, match, gap, items, report, respell, stats, submit
 │   │   ├── auth/                     # session.ts (scrypt + HMAC-SHA256 cookies) & signed-token.ts
-│   │   ├── db/                       # pool.ts, schema.sql (8 tables), migrate.ts
+│   │   ├── db/                       # pool.ts, schema.sql (9 tables), migrate.ts
 │   │   ├── events/                   # limits, links, logo, public-event, site-origin, theme, verify-card
 │   │   ├── helpdesk/                 # session.ts (Voice Agent proxy) & status.ts
 │   │   ├── intake/                   # voice-pipeline, doc-intake, doc-fields, confirm, save-card, draft-token, guards, content-length, voice-http
@@ -130,7 +130,7 @@ PRAMAAN/
 | :--- | :--- |
 | `/` | Marketing landing page (3D engraved campus Hero, 10-language showcase, share preview, safety, FAQ) |
 | `/app` | Platform start shell linking all modules |
-| `/app/organiser`, `/app/organiser/events/new`, `/app/organiser/events/[eventId]` | Organiser sign-in, 1-line prompt studio, Dictate roster, and card Review Queue |
+| `/app/organiser`, `/app/organiser/events/new`, `/app/organiser/events/[eventId]` | Organiser sign-in, 1-line prompt studio and card Review Queue (Dictate roster is API only, no screen yet) |
 | `/app/participant`, `/app/participant/post/[cardId]` | Participant account badge locker & badge-linked Post Studio |
 | `/event/[eventId]` | Public event landing page (social share destination) |
 | `/participate/[eventId]`, `/participate/demo` | Zero-login mobile voice/document badge intake & read-back flow |
@@ -151,8 +151,8 @@ PRAMAAN/
 | **Intake & Voice** | `POST /api/voice-intake`, `POST /api/voice-correct`, `POST /api/doc-intake`, `POST /api/dictate-roster`, `POST /api/voice-clone`, `POST /api/read-back` |
 | **Post Studio** | `POST /api/post/listen`, `POST /api/post/name`, `POST /api/post/voice`, `POST /api/post/write`, `POST /api/post/change` |
 | **Verify & Help Desk** | `GET /api/verify/[cardId]`, `GET /api/verify/[cardId]/audio`, `GET /api/voice-agent/status`, `GET /api/voice-agent/session/[...path]` |
-| **Agnipariksha** | `POST /api/agnipariksha/submit`, `POST /api/agnipariksha/run`, `POST /api/agnipariksha/read`, `GET/POST /api/agnipariksha/judge`, `POST /api/agnipariksha/respell`, `POST /api/agnipariksha/respell/accept`, `GET /api/agnipariksha/stats`, `GET /api/agnipariksha/report`, `GET /api/agnipariksha/audio/[resultId]` |
-| **Naam Yatra, MCP & Health** | `POST /api/yatra/answer`, `POST /api/yatra/stop`, `POST /api/mcp`, `GET /api/health` |
+| **Agnipariksha** | `POST /api/agnipariksha/submit`, `POST /api/agnipariksha/run`, `POST /api/agnipariksha/read`, `POST /api/agnipariksha/judge`, `POST /api/agnipariksha/respell`, `POST /api/agnipariksha/respell/accept`, `GET /api/agnipariksha/stats`, `GET /api/agnipariksha/report`, `GET /api/agnipariksha/audio/[resultId]` |
+| **Naam Yatra, MCP & Health** | `POST /api/yatra/answer`, `POST /api/yatra/stop`, `GET/POST /api/mcp`, `GET /api/health` |
 
 ---
 
@@ -200,7 +200,7 @@ Every API route and client component shares strict TypeScript types from `src/ty
 ---
 
 ## 6. Client-Server Boundary & Runtime Rules
-- **Node.js Runtime Enforcement:** All PostgreSQL and Sarvam API routes explicitly export `export const runtime = "nodejs"` and `export const dynamic = "force-dynamic"`.
+- **Node.js Runtime Enforcement:** Some PostgreSQL and Sarvam API routes explicitly export `export const runtime = "nodejs"` and `export const dynamic = "force-dynamic"`; many do not.
 - **PostgreSQL Externalization:** `next.config.ts` keeps `pg` externalized on the server (`serverExternalPackages: ["pg"]`) so Next.js does not bundle native/Node-only sockets into edge or client chunks.
 - **Zero Client Secrets:** `SARVAM_API_KEY`, `AUTH_SECRET`, `MCP_API_KEY`, `AGNIPARIKSHA_RUN_KEY`, and `VOICE_AGENT_API_KEY` are read strictly in server-side modules; only `NEXT_PUBLIC_APP_URL` is exposed to the client.
 - **Static vs. Dynamic Routes:** Marketing (`/`) and `/app` prerender cleanly at build time, while `/verify/[cardId]`, `/event/[eventId]`, `/participate/[eventId]`, and `/agnipariksha/*` fetch live PostgreSQL state on demand.
@@ -236,10 +236,10 @@ All 58 test files (`1,019` tests) run deterministically without live network cal
 
 ## 9. Cowork MCP Connector Tools (`src/lib/mcp/server.ts` & `/api/mcp`)
 Authenticated via `Authorization: Bearer <MCP_API_KEY>`, the JSON-RPC 2.0 MCP server exposes four organiser operations:
-- `list_events`: Lists events with card counts by status (`pending`, `flagged`, `valid`, `revoked`).
-- `list_pending_cards`: Filters `pending` and `flagged` cards (with `flag_reasons` and `prism_confidence`) for an event.
+- `list_pending_cards`: Lists `pending` and `flagged` cards for the organiser's events, with an optional `eventId` or `status` filter.
 - `approve_card`: Transitions a `pending` or `flagged` card to `valid` with `approved_at = now()`.
-- `approve_complete_cards`: Batch-approves all `pending` cards for an event that have zero `flag_reasons`.
+- `revoke_card`: Sets a card to `revoked`.
+- `get_event_stats`: Returns card counts by status (`pending`, `flagged`, `valid`, `revoked`, `expired`) for an event.
 
 ---
 

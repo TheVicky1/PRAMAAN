@@ -27,9 +27,9 @@
 
 | # | Product | Endpoint / Mechanism | Wrapper & Route | Feature Added | Status |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| 7 | **Content Studio** | `/voices/create`, `/voices/clone` | `src/lib/sarvam/voices.ts` → `/api/voice-clone` | Speaks name on `/verify/[cardId]` in holder's own cloned voice (10s consented sample) | Implemented |
+| 7 | **Content Studio** | `/voices/create`, `/voices/clone` | `src/lib/sarvam/voices.ts` → `/api/voice-clone` | Stores a cloned voice id on the card from a consented sample (signed-in participant who owns the card). API only, no screen yet; `/verify/[cardId]` speaks the name with Bulbul | API only |
 | 8 | **Token Factory** | Open model via `/v2/chat/completions` | `src/lib/sarvam/token-factory.ts` → `/api/doc-intake` | Independent second opinion; disagreements with `105B` flag card for organiser | Implemented |
-| 9 | **Dictate** | `/v2/dictate` | `src/lib/sarvam/dictate.ts` → `/api/dictate-roster` | Organiser speaks a full roster ("add 12 mentors: ...") into a structured review list | Implemented |
+| 9 | **Dictate** | `/v2/dictate` | `src/lib/sarvam/dictate.ts` → `/api/dictate-roster` | Organiser speaks a full roster ("add 12 mentors: ...") into a structured review list | API only, no screen yet |
 | 10 | **Voice Agents** | Vendored browser SDK (`src/vendor/sarvam-voice-agents.js`) + server proxy | `src/lib/helpdesk/session.ts` & `status.ts` → `/api/voice-agent/*` | Event help desk answering card approval & badge pickup questions | Implemented (text fallback when `VOICE_AGENT_*` unset) |
 | 11 | **Cowork** | MCP server connector | `src/lib/mcp/server.ts` → `/api/mcp` | Organiser lists & approves pending cards via Cowork chat | Implemented |
 
@@ -37,7 +37,7 @@
 
 ## 3a. Additional Sarvam-Powered Workflows
 - **Post Studio (`src/lib/post/writer.ts`, `gender.ts`, `names.ts`):** Uses `Saaras` (`/api/post/listen`, `/api/post/voice`), `105B` (`/api/post/write`, `/api/post/change`), `Mayura` (native/codemix post generation), and `Bulbul` (`/api/read-back`) to turn a 20s spoken story into 4 platform-ready posts.
-- **Naam Yatra (`src/lib/yatra/engine.ts`, `stops.ts`):** Demonstrates step-by-step where Indian names break across `Saaras`, `105B`, `Mayura`, and `Bulbul`, with pre-recorded playback (`src/lib/yatra/saved.ts`) when offline or conserving credits.
+- **Naam Yatra (`src/lib/yatra/engine.ts`, `stops.ts`):** Demonstrates step-by-step where Indian names break across `Mayura` (transliteration) and `Bulbul` (speech), with pre-recorded playback (`src/lib/yatra/saved.ts`) when offline or conserving credits.
 - **Break Test CLI (`scripts/break-test.ts`, `scripts/break-cases.json`):** Automated test harness (`npm run break:test`) probing challenging Indian names against live Sarvam endpoints.
 
 ---

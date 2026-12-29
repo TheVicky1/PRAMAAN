@@ -38,7 +38,7 @@ PRAMAAN replaces forms, spreadsheets, and guesswork with a **voice-first, dual-s
    - Participant receives a print-ready **dual-script ID card** (English + native script + QR code) and can open **Post Studio** (`/post`) to speak for 20 seconds, generate 4 platform-ready captions (`story`, `proud`, `funny`, `thanks`), attach a photo or render an on-device video, preview the uncut post (`PostPreview`), and share to LinkedIn, X, WhatsApp, or Instagram without exposing the card ID or QR.
    - Participants can optionally sign in at `/app/participant` to save and revisit their claimed badges across devices.
 5. **Public Verification Page (`/verify/[cardId]`) & Help Desk:**
-   - Scanning the QR opens a server-authoritative verification page showing `VALID` / `REVOKED` / `EXPIRED`, the issuer's name and timestamp, dual-script name, a **"Hear this name"** button (Bulbul TTS with Agnipariksha pronunciation fixes, or a consented Content Studio voice clone), and the `HelpDesk` widget.
+   - Scanning the QR opens a server-authoritative verification page showing `VALID` / `REVOKED` / `EXPIRED`, the issuer's name and timestamp, dual-script name, a **"Hear this name"** button (Bulbul TTS with Agnipariksha pronunciation fixes), and the `HelpDesk` widget.
 
 ### Half B: Agnipariksha (The Indian Name Trial) & Naam Yatra (`/yatra`)
 - **Dataset:** ~25 consented volunteers (~300 items across 5+ languages: own name, surname, parents' names, hometown, college, address), storing ground-truth English spelling, native-script spelling, and owner audio.
@@ -47,7 +47,7 @@ PRAMAAN replaces forms, spreadsheets, and guesswork with a **voice-first, dual-s
   - **Read (`Document AI`):** Extract name from a letter/form photo → exact match check.
   - **Write (`Mayura`):** Transliterate English → native script → back → owner-script match.
   - **Say (`Bulbul`):** Speak the name → **owner listens and taps "That is my name"** (`owner_passed`).
-- **Naam Yatra (`/yatra`):** Interactive walkthrough showing visitors step-by-step where real Indian names change or break across `Saaras`, `105B`, `Mayura`, and `Bulbul`, backed by pre-recorded journeys and anonymous aggregate counts (`yatra_answers`).
+- **Naam Yatra (`/yatra`):** Interactive walkthrough showing visitors step-by-step where real Indian names change or break across `Mayura` (transliteration) and `Bulbul` (speech), backed by pre-recorded journeys and anonymous aggregate counts (`yatra_answers`).
 - **The Gap Number:** Measures `%` of owner-rejected `"Say"` outputs that naive automated round-trip checks (TTS → STT → compare) marked as passing—proving why human-owner evaluation matters.
 - **Closed-Loop Feedback:** `105B` proposes phonetic respellings for failed names; owner-confirmed fixes are stored in `pronunciation_fixes` and immediately improve PRAMAAN's live read-back, while full findings are exported to Sarvam's hackathon feedback form.
 
@@ -76,9 +76,9 @@ PRAMAAN replaces forms, spreadsheets, and guesswork with a **voice-first, dual-s
 6. **Bulbul (`bulbul:v4-flash`)** — Voice read-back (<2,500 chars), QR *"Hear this name"*, and Agnipariksha *Say*.
 
 ### Add-On 5 (Switched On Only When End-to-End Verified)
-7. **Content Studio (`/voices/create`, `/voices/clone`)** — Consented 10s sample speaks the holder's name in their own voice on `/verify/[cardId]`.
+7. **Content Studio (`/voices/create`, `/voices/clone`)** — Consented sample stores a cloned voice id on the holder's card (`POST /api/voice-clone`). API only, no screen yet; `/verify/[cardId]` speaks the name with Bulbul.
 8. **Token Factory** — Independent second open model; field disagreements with `105B` flag the card for organiser review.
-9. **Dictate (`/v2/dictate`)** — Organiser speaks a multi-person roster in one go for batch review.
+9. **Dictate (`/v2/dictate`)** — Organiser speaks a multi-person roster in one go for batch review (`POST /api/dictate-roster`; API only, no screen yet).
 10. **Voice Agents** — Web help-desk widget answering attendee status & badge pickup questions.
 11. **Cowork (MCP Server `/api/mcp`)** — Organiser lists and approves pending cards directly from Cowork chat.
 
