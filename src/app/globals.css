@@ -42,6 +42,21 @@
     100% { transform: none; opacity: 1; }
   }
 
+  --animate-swing: swing 3.2s ease-in-out infinite;
+  --animate-shine: shine 2.4s ease-in-out infinite;
+  --animate-rays: spin 60s linear infinite;
+
+  /* A badge hanging from its lanyard. */
+  @keyframes swing {
+    0%, 100% { transform: rotate(-3deg); }
+    50% { transform: rotate(3deg); }
+  }
+
+  @keyframes shine {
+    0% { transform: translateX(-120%) skewX(-18deg); }
+    70%, 100% { transform: translateX(260%) skewX(-18deg); }
+  }
+
   @keyframes post-turn {
     0% { transform: rotateY(-90deg) scale(0.92); }
     100% { transform: rotateY(0deg) scale(1); }

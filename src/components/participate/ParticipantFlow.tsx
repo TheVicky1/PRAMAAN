@@ -14,10 +14,11 @@ import { afterCorrection, afterTyping, detailFields, fromDocument, fromVoice, sa
 import { forgetBadge } from "./forget";
 import { LanguageStep } from "./LanguageStep";
 import { prepareLetter } from "./letter";
+import { MakingBadge, type Doing } from "./MakingBadge";
 import { confirmCard, getReadBack, sendCorrection, sendDocument, sendName, sendVoice } from "./participate-api";
 import { SentStep } from "./SentStep";
 import { SpeakStep } from "./SpeakStep";
-import { LINK, Notice, StepTitle } from "./ui";
+import { Notice } from "./ui";
 import { usePlayer } from "./use-player";
 import { useRequest } from "./use-request";
 
@@ -34,6 +35,7 @@ export function ParticipantFlow({ event, origin }: {
   const [sent, setSent] = useState<{ cardId: string; sentEarlier: boolean; justSent: boolean } | null>(null);
   const player = usePlayer();
   const { busy, problem, retry, run, reset } = useRequest();
+  const [doing, setDoing] = useState<Doing>("voice");
   const [ready, setReady] = useState(false);
   /** An earlier step they went back to. The badge they have so far is kept. */
   const [earlier, setEarlier] = useState<"language" | "speak" | null>(null);
@@ -44,6 +46,7 @@ export function ParticipantFlow({ event, origin }: {
   const [nameFromPost, setNameFromPost] = useState(false);
   const startFrom = (given: Handoff) => {
     setCameFrom(given);
+    setDoing("name");
     run(
       (signal) => sendName({ eventId: event.id, languageCode: fixedLanguage ?? given.languageCode }, given, signal),
       (reply) => { setNameFromPost(true); show(fromVoice(reply)); }
@@ -171,6 +174,7 @@ export function ParticipantFlow({ event, origin }: {
   /** `onto` is the badge the letter is compared with. Null when the letter makes the badge. */
   const sendLetter = (file: File, onto: Draft | null) => {
     hush();
+    setDoing("letter");
     run(
       async (signal) => sendDocument(where, await prepareLetter(file), onto && shownCard(onto), signal),
       (reply) => { setNameFromPost(false); show(fromDocument(reply, onto !== null)); }
@@ -178,6 +182,7 @@ export function ParticipantFlow({ event, origin }: {
   };
   const confirm = (current: Draft) => {
     hush();
+    setDoing("send");
     run(
       (signal) => confirmCard({ eventId: event.id, draftToken: current.token, edits: current.edits }, signal),
       ({ cardId, sentEarlier, claimToken }) => {
@@ -196,12 +201,7 @@ export function ParticipantFlow({ event, origin }: {
     return (
       <>
       {bar}
-      <div role="status" className="fill flex flex-col items-center justify-center text-center">
-        <StepTitle id="working" language={language} />
-        <p className="mt-4 text-xl leading-snug">This can take a few seconds. Keep this page open.</p>
-        <div aria-hidden="true" className="mt-8 h-7 w-full max-w-2xl animate-pulse bg-[url(/art/border.svg)] bg-[length:33.6px_28px] bg-repeat-x motion-reduce:animate-none" />
-        <button type="button" onClick={reset} className={`mt-6 ${LINK}`}>Cancel</button>
-      </div>
+      <MakingBadge event={event} language={language} doing={doing} holder={draft && (doing === "correction" || doing === "send") ? shownCard(draft) : null} />
       </>
     );
   }
@@ -242,7 +242,7 @@ export function ParticipantFlow({ event, origin }: {
           onTap={player.unlock}
           onChange={() => { hush(); reset(); }}
           onConfirm={() => confirm(draft)}
-          onCorrection={(audio) => run((signal) => sendCorrection(where, audio, draft.token, draft.edits, signal), (reply) => show(afterCorrection(draft, reply)))}
+          onCorrection={(audio) => { setDoing("correction"); run((signal) => sendCorrection(where, audio, draft.token, draft.edits, signal), (reply) => show(afterCorrection(draft, reply))); }}
           onType={(edits) => { hush(); setDraft(afterTyping(draft, edits)); }}
           onLetter={(file) => sendLetter(file, draft)}
           onRestart={restart}
@@ -254,7 +254,7 @@ export function ParticipantFlow({ event, origin }: {
             language={language}
             details={detailFields(event.themeConfig.fields)}
             onTap={player.unlock}
-            onRecorded={(audio) => run((signal) => sendVoice(where, audio, signal), (reply) => { setNameFromPost(false); show(fromVoice(reply)); })}
+            onRecorded={(audio) => { setDoing("voice"); run((signal) => sendVoice(where, audio, signal), (reply) => { setNameFromPost(false); show(fromVoice(reply)); }); }}
             onLetter={(file) => sendLetter(file, null)}
             onKeep={toBadge}
             onLanguage={fixedLanguage ? undefined : pickLanguage}
