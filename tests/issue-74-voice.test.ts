@@ -181,6 +181,28 @@ describe("POST /api/post/voice", () => {
     }
   });
 
+  it("lets one address use only its own share of the name conversions", async () => {
+    vi.useFakeTimers();
+    try {
+      const english = (i: number) => `Asha ${"abcdefghij"[i % 10]}${"abcdefghij"[Math.floor(i / 10) % 10]}${"abcdefghij"[Math.floor(i / 100)]}`;
+      for (let i = 0; i < NEW_HELLOS_PER_ADDRESS + 40; i += 1) {
+        if (i % CONVERSIONS_PER_MINUTE === 0) vi.advanceTimersByTime(61_000);
+        await say({ name: english(i), languageCode: "hi-IN" });
+      }
+      expect(convert).toHaveBeenCalledTimes(NEW_HELLOS_PER_ADDRESS);
+      // Now nothing it sends takes from the conversions that posts share.
+      vi.advanceTimersByTime(61_000);
+      for (let i = 300; i < 330; i += 1) await say({ name: english(i), languageCode: "hi-IN" });
+      expect(convert).toHaveBeenCalledTimes(NEW_HELLOS_PER_ADDRESS);
+      expect(() => take("scripts", SCRIPTS_PER_MINUTE)).not.toThrow();
+      vi.advanceTimersByTime(61_000);
+      await say({ name: "Asha Rao", languageCode: "hi-IN" }, "2.2.2.2");
+      expect(convert).toHaveBeenCalledTimes(NEW_HELLOS_PER_ADDRESS + 1);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("shares its conversions with the rest of the posts", async () => {
     take("scripts", SCRIPTS_PER_MINUTE);
     expect((await say({ name: "Asha", languageCode: "hi-IN" })).status).toBe(200);

@@ -46,11 +46,13 @@ export function helloLine(name: string, languageCode: LanguageCode): string {
 const isLatin = (name: string) => !/[^\p{Script=Latin}\P{L}]/u.test(name);
 
 /** The name in the person's own script, which the voices read best. As typed when it can't be converted. */
-async function inOwnScript(name: string, languageCode: LanguageCode): Promise<string> {
+async function inOwnScript(name: string, languageCode: LanguageCode, address: string): Promise<string> {
   if (!isLatin(name)) return name;
   const key = `${languageCode}:${name.toLowerCase()}`;
   const known = converted.get(key);
   if (known) return known;
+  // First, so an address that is at its limit takes nothing from what everyone shares. A new voice needs one conversion at most.
+  if (!checkRateLimit(`hello-conversions:${address}`, NEW_HELLOS_PER_ADDRESS, 24 * 60 * 60_000).ok) return name;
   if (!checkRateLimit("hello-conversions", CONVERSIONS_PER_MINUTE, 60_000).ok) return name;
   if (!checkRateLimit("hello-conversions-all", CONVERSIONS_PER_DAY, 24 * 60 * 60_000).ok) return name;
   try {
@@ -68,7 +70,7 @@ async function inOwnScript(name: string, languageCode: LanguageCode): Promise<st
 /** "Hello, I am (name)" as WAV, with the voice and the name fixes of "Hear this name". */
 export async function helloAudio({ name, nameNative, languageCode }: { name: string; nameNative?: string; languageCode: LanguageCode }, address: string): Promise<Buffer> {
   // The page sends the English name twice when it could not convert it.
-  const native = nameNative && !isLatin(nameNative) ? nameNative : await inOwnScript(name, languageCode);
+  const native = nameNative && !isLatin(nameNative) ? nameNative : await inOwnScript(name, languageCode, address);
   const fixes = await lookupFixes({ languageCode, fullNameEn: name, fullNameNative: native }, { dbQuery });
   return hellos.get({ text: helloLine(spokenName(name, native, fixes), languageCode), languageCode }, address);
 }
