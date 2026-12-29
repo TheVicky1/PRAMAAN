@@ -21,7 +21,7 @@ vi.mock("@/components/app/me", async (original) => ({
 import VerifyPage from "@/app/verify/[cardId]/page";
 import { SiteHeader } from "@/components/app/SiteHeader";
 import { me, type Me } from "@/components/app/me";
-import { forgetBadge } from "@/components/participate/forget";
+import { forgetBadge, forgetLastBadge } from "@/components/participate/forget";
 import { savedBadge, savedCaptions } from "@/components/participate/flow";
 import { NameBreaks } from "@/components/marketing/NameBreaks";
 import { BROKEN_STOPS } from "@/components/marketing/broken-name";
@@ -68,6 +68,15 @@ describe("what the phone remembers", () => {
     expect(savedBadge.read(EVENT)).toBeNull();
     expect(savedCaptions.read(CARD)).toBeNull();
     expect(savedBadge.read("another-event")).toBe("another-card");
+  });
+
+  it("forgets the last badge when someone signs out, and is fine with nothing to forget", () => {
+    forgetLastBadge();
+    savedBadge.write(EVENT, CARD);
+    savedCaptions.write(CARD, { english: "Hello", native: "नमस्ते" });
+    me.write(ME);
+    forgetLastBadge();
+    expect([me.read(), savedBadge.read(EVENT), savedCaptions.read(CARD)]).toEqual([null, null, null]);
   });
 
   it("never brings a forgotten badge back, and ignores news about another one", () => {
