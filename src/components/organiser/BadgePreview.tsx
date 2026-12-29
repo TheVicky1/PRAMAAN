@@ -169,8 +169,10 @@ export function BadgePreview({ event, issuerName, sampleLanguage = "ta-IN", hold
 
   const roleField = fields.find((field) => /role|type|category/i.test(field));
   const roleLabel = (roleField ? valueOf(roleField) : undefined) || person.role || "Participant";
-  const roleText = layout["role-tag"]?.text ?? roleLabel;
-  const yearLabel = String(new Date().getFullYear());
+  // Prefer a real participant's spoken/document role over a preview-time role-tag override.
+  const holderRole = holder && roleField ? holder.fields[roleField]?.trim() : "";
+  const roleText = holderRole || layout["role-tag"]?.text || roleLabel;
+  const yearLabel = "2026";
   const roleTag = (children: ReactNode, className = "") => (
     <EditableSlot id="role-tag" label="Role tag" item={layout["role-tag"]} editable={editable} editableText={roleText} className={className}>
       {children}
@@ -240,13 +242,18 @@ export function BadgePreview({ event, issuerName, sampleLanguage = "ta-IN", hold
     </div>
   );
   const issuerText = layout.issuer?.text ?? `Issued by ${issuerName}`;
-  const issuer = (
+  const issuerLine = (
     <>
       {customElements}
       {partnerElements}
       <EditableSlot id="issuer" label="Issuer" item={layout.issuer} editable={editable} editableText={issuerText} className="mt-6 wrap-anywhere">
         <p>{issuerText}</p>
       </EditableSlot>
+    </>
+  );
+  const issuer = (
+    <>
+      {issuerLine}
       {footer}
     </>
   );
@@ -297,7 +304,8 @@ export function BadgePreview({ event, issuerName, sampleLanguage = "ta-IN", hold
                 {roleText}
               </div>
             )}
-            <div className="mt-2 font-mono text-xs uppercase tracking-wider opacity-85">{issuer}</div>
+            <div className="mt-2 font-mono text-xs uppercase tracking-wider opacity-85">{issuerLine}</div>
+            {footer}
           </div>
         </>
       ));
@@ -325,15 +333,24 @@ export function BadgePreview({ event, issuerName, sampleLanguage = "ta-IN", hold
               )}
             </div>
           </div>
-          {/* Ticket stub perforated tear-off footer */}
+          {/* Ticket stub perforated tear-off footer with transparent radial notches */}
           <div
             className="relative rounded-b-[13px] border-t-2 border-dashed px-6 py-4"
-            style={{ background: accentColor, color: onAccent, borderColor: primaryColor }}
+            style={{
+              background: accentColor,
+              color: onAccent,
+              borderColor: primaryColor,
+              WebkitMaskImage:
+                "radial-gradient(circle 10px at 0 0, transparent 98%, #000 100%), radial-gradient(circle 10px at 100% 0, transparent 98%, #000 100%)",
+              WebkitMaskComposite: "source-in",
+              maskImage:
+                "radial-gradient(circle 10px at 0 0, transparent 98%, #000 100%), radial-gradient(circle 10px at 100% 0, transparent 98%, #000 100%)",
+              maskComposite: "intersect",
+            }}
           >
-            <span aria-hidden="true" className="absolute -left-3 -top-3 size-6 rounded-full bg-cream" />
-            <span aria-hidden="true" className="absolute -right-3 -top-3 size-6 rounded-full bg-cream" />
             <p className="font-mono text-[10px] font-bold uppercase tracking-[0.2em] opacity-80">ADMIT ONE</p>
-            <div className="mt-1 text-xs">{issuer}</div>
+            <div className="mt-1 text-xs">{issuerLine}</div>
+            {footer}
           </div>
         </>
       ));
@@ -464,7 +481,8 @@ export function BadgePreview({ event, issuerName, sampleLanguage = "ta-IN", hold
             <p className="mt-5 text-xs opacity-65">~/pramaan $ whoami</p>
             <div className="mt-2">{name}</div>
             <div className="mt-2 text-sm opacity-90">{details}</div>
-            <div className="mt-auto pt-2 text-xs opacity-75">{issuer}</div>
+            <div className="mt-auto pt-2 text-xs opacity-75">{issuerLine}</div>
+            {footer}
           </div>
           <div
             className="flex items-center justify-between rounded-b-[13px] px-6 py-2.5 text-xs font-extrabold uppercase tracking-[0.2em]"
@@ -504,7 +522,8 @@ export function BadgePreview({ event, issuerName, sampleLanguage = "ta-IN", hold
               </span>
             )}
           </div>
-          <div className="mt-auto pt-3 text-xs font-semibold">{issuer}</div>
+          <div className="mt-auto pt-3 text-xs font-semibold">{issuerLine}</div>
+          {footer}
         </>
       ));
 
@@ -554,7 +573,8 @@ export function BadgePreview({ event, issuerName, sampleLanguage = "ta-IN", hold
               <div className="inline-block rounded-md bg-white px-3.5 py-1.5 font-mono text-xs font-extrabold text-ink">
                 PASS // {yearLabel}
               </div>
-              <div className="mt-2 text-xs opacity-80">{issuer}</div>
+              <div className="mt-2 text-xs opacity-80">{issuerLine}</div>
+              {footer}
             </div>
           </div>
         </>
