@@ -8,5 +8,5 @@ export const metadata: Metadata = {
 };
 
 export default function ParticipateLayout({ children }: Readonly<{ children: React.ReactNode }>) {
-  return <Frame>{children}</Frame>;
+  return <Frame back={false}>{children}</Frame>;
 }

@@ -3,8 +3,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { knownLanguage, pickedLanguage } from "@/components/app/language";
+import { backFrom } from "@/components/app/back";
+import { BackBar } from "@/components/app/BackBar";
 import { me, useMe } from "@/components/app/me";
 import { NextStep } from "@/components/app/NextStep";
+import { PAGE } from "@/components/app/page-width";
 import { SiteHeader } from "@/components/app/SiteHeader";
 import { FIRST_BADGE } from "@/components/app/platform-links";
 import { SECONDARY } from "@/components/organiser/ui";
@@ -288,14 +291,15 @@ export function Studio({ event: known, badge, badgeId = null, say = null, put = 
   const draft = drafts[key];
   const about = { languageCode: language, event: event.name.trim(), said, names: spelledNames({ english: name, native: nameNative }, said[0] ?? "") };
   return (
-    <div className={`min-h-svh font-brand transition-colors duration-500 motion-reduce:transition-none ${COLOUR[step]}`}>
+    <div className={`app-screen min-h-svh font-brand transition-colors duration-500 motion-reduce:transition-none ${COLOUR[step]}`}>
       <SiteHeader menu={step === "talk" || step === "finish"} />
+      {step === "talk" && <div className={`pt-2 sm:pt-3 ${PAGE}`}><BackBar back={known ? { href: `/event/${known.id}`, label: known.name } : backFrom("/post")} /></div>}
       {step !== "talk" && (
-        <p className="mx-auto w-full max-w-[84rem] px-5 pt-5 text-right sm:px-10">
+        <p className={`pt-3 text-right ${PAGE}`}>
           <button type="button" onClick={restart} className="rounded-sm text-lg font-semibold underline underline-offset-4 focus-visible:outline-3 focus-visible:outline-offset-3 focus-visible:outline-current">New post</button>
         </p>
       )}
-      <main className="mx-auto w-full max-w-[84rem] px-5 pb-16 pt-8 sm:px-10">
+      <main className={`pb-24 pt-4 sm:pt-6 md:pb-12 ${PAGE}`}>
         {step === "talk" && when === "ask" && known && (
           <WhenStep
             eventName={known.name} askName={!badge && !remembered} name={name} busy={busy || !restored} problem={problem}

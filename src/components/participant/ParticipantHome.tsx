@@ -227,12 +227,12 @@ export function ParticipantHome({ origin, badge }: {
   }
   if (view.at === "form") {
     return (
-      <div ref={page} tabIndex={-1} className="outline-none">
+      <div ref={page} tabIndex={-1} className="page-body fill flex flex-col outline-none">
         {view.ended && <div className="mb-6"><Notice>You were signed out. Sign in again.</Notice></div>}
         <AuthForm
           intro={view.saving ? "Sign in to save your badge, then open it on any phone." : "Find your badges on any phone, download them and make a post."}
           name={{ label: "Your name", autoComplete: "name" }}
-          art={{ src: "/art/campus-microphone.webp", width: 1400, height: 875 }}
+          art={{ src: "/art/campus-microphone.webp" }}
           onSubmit={async ({ name, email, password }, isNew) => {
             const signal = begin();
             const someone = await (isNew ? register({ name, email, password }, signal) : signIn({ email, password }, signal));
