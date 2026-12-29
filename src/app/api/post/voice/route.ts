@@ -14,17 +14,28 @@ const MAX_BODY_BYTES = 2 * 1024;
 /** The longest English name a badge can have. */
 const MAX_LETTERS = 120;
 const MAX_WORDS = 7;
+/** Two letters or less, such as the K in "K. Rao", but not a sentence made of them. */
+const MAX_SHORT_WORDS = 5;
+/** A dot alone is fine: people write "Md.Rafi" and "K.R.Rao". */
+const WEB_ADDRESS = /(^|[ .-])www\.|\.(com|net|org|in|co|io|ai|me|app|dev|xyz|info|biz|shop|store|site|online|live|link|ly|tv|gov|edu)(?=$|[ .-])/i;
 
-/** Phones type many kinds of apostrophe and space, and some names have a bracket or "S/o". */
+/** Phones type many kinds of apostrophe, dash and space, and some names have a nickname in quotes, a bracket or "S/o". */
 const tidyName = (value: unknown) =>
-  typeof value === "string" ? value.normalize("NFC").replace(/[‘’ʼ`´]/g, "'").replace(/[\u00a0(),/]/g, " ").replace(/ +/g, " ").trim() : value;
+  typeof value === "string" ? value.normalize("NFC").replace(/[‘’ʼ`´]/g, "'").replace(/[\u2010-\u2015\u2212]/g, "-")
+      // Marks nobody can see. The two joiners stay, because Indian scripts need them.
+      .replace(/[\u00ad\u200b\u200e\u200f\u202a-\u202e\u2060\u2066-\u2069\ufeff]/g, "")
+      .replace(/[\p{Zs}(),/"“”„]/gu, " ").replace(/ +/g, " ").trim() : value;
 
 /**
  * The page is open to anyone, so this keeps the voice to names: letters and the
- * marks found in names, no digits or links, and few words. Initials don't count.
+ * marks found in names, no digits or links, and few words. Initials are counted apart.
  */
 const NameSchema = z.string().max(MAX_LETTERS).regex(/^[\p{L}\p{M}\u200c\u200d .'-]*\p{L}[\p{L}\p{M}\u200c\u200d .'-]*$/u)
-  .refine((name) => name.split(" ").filter((word) => [...word].length > 2).length <= MAX_WORDS);
+  .refine((name) => {
+    const words = name.split(/[ .-]+/).filter(Boolean);
+    const long = words.filter((word) => [...word].length > 2).length;
+    return long <= MAX_WORDS && words.length - long <= MAX_SHORT_WORDS && !WEB_ADDRESS.test(name);
+  });
 const BodySchema = z.object({
   name: z.preprocess(tidyName, NameSchema),
   /** The name in the person's own script, if the page has it. Without it, an English name is converted. */

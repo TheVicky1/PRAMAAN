@@ -23,7 +23,7 @@ export class NameAudioLimitError extends Error {
  * Makes short sounds once and keeps them. Only new sounds count towards the
  * limits. Each feature has its own, so a busy one can't stop another.
  */
-export function soundKeeper({ name, perDay, maxKept }: { name: string; perDay: number; maxKept: number }) {
+export function soundKeeper({ name, perDay, perAddress = perDay, maxKept }: { name: string; perDay: number; perAddress?: number; maxKept: number }) {
   const kept = new Map<string, Promise<Buffer>>();
   const dayKey = `${name}-all`;
   return {
@@ -38,8 +38,11 @@ export function soundKeeper({ name, perDay, maxKept }: { name: string; perDay: n
         return existing;
       }
 
+      const addressDayKey = `${dayKey}:${address}`;
       for (const [limitKey, count, windowMs] of [
         [`${name}:${address}`, NEW_AUDIO_PER_MINUTE, 60_000],
+        // Before the shared one, so a stopped address uses up nothing.
+        [addressDayKey, perAddress, DAY_MS],
         [dayKey, perDay, DAY_MS],
       ] as const) {
         const limit = checkRateLimit(limitKey, count, windowMs);
@@ -52,6 +55,7 @@ export function soundKeeper({ name, perDay, maxKept }: { name: string; perDay: n
       kept.set(key, making);
       making.catch(() => {
         giveBackRateLimit(dayKey);
+        giveBackRateLimit(addressDayKey);
         setTimeout(() => {
           if (kept.get(key) === making) kept.delete(key);
         }, RETRY_AFTER_MS).unref();
