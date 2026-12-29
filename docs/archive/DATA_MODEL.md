@@ -139,11 +139,63 @@ Closed-loop pronunciation dictionary bridging Agnipariksha findings into PRAMAAN
 | `source_result_id` | `uuid` | `REFERENCES agnipariksha_results(id) ON DELETE SET NULL` | Provenance link to Agnipariksha |
 | `created_at` | `timestamptz` | `NOT NULL DEFAULT now()` | Timestamp |
 
+### 8. `yatra_answers`
+Stores anonymous aggregate counts for the **Naam Yatra** (`/yatra`) interactive Indian-name journey. Names and spellings are **never** stored.
+
+| Column | Type | Constraints | Description |
+| :--- | :--- | :--- | :--- |
+| `id` | `uuid` | `PRIMARY KEY DEFAULT gen_random_uuid()` | Answer row UUID |
+| `spellings` | `integer` | `NOT NULL CHECK (spellings BETWEEN 1 AND 7)` | Total number of spellings seen across steps |
+| `own_spellings` | `integer` | `NOT NULL CHECK (own_spellings BETWEEN 1 AND spellings)` | Spellings the user marked as their own |
+| `changed_at` | `text[]` | `NOT NULL DEFAULT '{}'` | Pipeline steps where the spelling changed |
+| `broke_at` | `text` | `NULL` | First step where the name broke (if any) |
+| `created_at` | `timestamptz` | `NOT NULL DEFAULT now()` | Timestamp |
+
 ---
 
-## 3. Indexes
+## 3. Indexes & Constraints
 - `idx_cards_event_status` on `cards (event_id, status)` — Fast Review Queue filtering in `/app/organiser`.
+- `idx_cards_participant` on `cards (participant_id)` — Fast lookup of badges claimed by a signed-in participant (`/app/participant`).
 - `idx_events_organiser` on `events (organiser_id)` — Fast organiser event listing.
 - `idx_agnipariksha_items_volunteer` on `agnipariksha_items (volunteer_id)` — Fast volunteer item lookup.
 - `uq_agnipariksha_results_item_step` (unique) on `agnipariksha_results (item_id, step)` — One result per item and step; reruns cannot double count.
 - `idx_pronunciation_fixes_lookup` on `pronunciation_fixes (lower(original_name), language_code)` — Sub-millisecond live TTS respelling lookup.
+
+---
+
+## 4. Schema Evolution & Idempotent Migrations (`src/lib/db/schema.sql`)
+Because Render free-tier deployments run `npm run db:migrate && npm run start` on boot without a separate shell step, `schema.sql` is written to be **100% idempotent**:
+- Uses `CREATE TABLE IF NOT EXISTS` for all 8 tables.
+- Uses `ALTER TABLE ... ADD COLUMN IF NOT EXISTS` for columns added post-initial release (`agnipariksha_items.audio_data`, `audio_mime`; `agnipariksha_results.audio_data`, `audio_mime`, `round_trip_output`; `cards.participant_id`).
+- Uses `DROP INDEX IF EXISTS idx_agnipariksha_results_item_step` + `CREATE UNIQUE INDEX IF NOT EXISTS uq_agnipariksha_results_item_step` to enforce step uniqueness cleanly on existing databases.
+
+---
+
+## 5. Client-Side Browser Storage (`localStorage` / `sessionStorage`)
+To enable a zero-login mobile participant experience across pages without storing PII in URLs:
+- `pramaan-me` (`src/components/app/me.ts`): Remembers the active badge ID, status, language, English/native name, and event for the persistent `MeStrip` banner across pages.
+- `pramaan-badge:<eventId>` (`src/components/participate/flow.ts`): Tracks the participant's submitted `cardId` per event so refreshing `/participate/[eventId]` returns to their status page.
+- `pramaan-captions:<cardId>` (`src/components/participate/flow.ts`): Temporarily holds Sarvam-generated English/native captions on the participant's device.
+- `pramaan-claim:<cardId>` (`src/components/participant/claims.ts`): Tracks whether the badge has been claimed into a participant account (`claimToken`).
+- `pramaan-agnipariksha-draft` (`src/components/agnipariksha/submit/draft-store.ts`): Preserves volunteer intake progress in browser storage until submitted.
+
+---
+
+## 6. Data Retention & Privacy Lifecycle Matrix
+
+| Artifact / Record | Where Stored | Retention Policy |
+| :--- | :--- | :--- |
+| **Uploaded Admission Letters / Forms** | In-memory buffer / temp file during request | **0 seconds** on PRAMAAN (deleted in `try/finally` immediately after `Document AI` returns; Sarvam retains job data 8 days) |
+| **Participant Voice Recording (Intake)** | Request memory only | **0 seconds** after `Saaras v4` transcribes it |
+| **Consented Voice Clone (`cloned_voice_id`)** | `cards.cloned_voice_id` + Sarvam Content Studio | Stored only when participant explicitly opts in |
+| **Confirmed Badge Fields & Dual-Script Name** | `cards` table (PostgreSQL) | Persisted until event/card deletion |
+| **Agnipariksha Audio (`audio_data`)** | `agnipariksha_items` / `agnipariksha_results` (`bytea`) | Publicly playable only when `consent_publish_audio = true` |
+| **Naam Yatra Answers** | `yatra_answers` table (PostgreSQL) | Anonymous counts only; names/spellings never stored |
+
+---
+
+## 7. Query & Transaction Invariants (`src/lib/db/pool.ts`)
+- **Parameterized SQL Only:** Every query in `src/` uses `$1, $2, ...` positional parameters via `dbQuery()`—never string interpolation.
+- **Transactional Migrations & Batch Writes:** `migrate.ts` wraps `schema.sql` in `BEGIN`/`COMMIT` with automatic `ROLLBACK` on failure.
+- **Pool Sizing & SSL:** `pool.ts` maintains a singleton `pg.Pool` (avoiding connection exhaustion during Next.js HMR) and auto-enables TLS unless `PGSSLMODE=disable` is explicitly set for local development.
+- **Idempotent Card Confirm:** `confirm.ts` guarantees confirming the same `draftToken` twice inserts at most one `cards` row.

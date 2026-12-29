@@ -93,14 +93,45 @@ INSERT INTO cards (status = 'pending' | 'flagged', prism_confidence, flag_reason
 
 ---
 
-## 5. Public QR Verification Flow (`/verify/[cardId]`)
+## 5. Public QR Verification & Audio Flow (`/verify/[cardId]`)
 - QR codes encode **only** `https://<domain>/verify/<random-uuid>`.
 - `GET /api/verify/[cardId]` joins `cards`, `events`, and `organisers` on the server.
-- Returns `VALID` (green), `REVOKED` (red), or `EXPIRED` (amber), issuer name & timestamp, dual-script name, and **"Hear this name"** audio (cloned voice if consented, else Bulbul TTS with `pronunciation_fixes`).
+- Returns `VALID` (green), `REVOKED` (red), or `EXPIRED` (amber), issuer name & timestamp, dual-script name, and **"Hear this name"** audio (`GET /api/verify/[cardId]/audio` — uses consented Content Studio cloned voice if present, else Bulbul TTS with `pronunciation_fixes` applied).
 
 ---
 
-## 6. Failure & Degradation Fallback Matrix
+## 6. Post Studio Flow (`/post` & `/app/participant/post/[cardId]`)
+Participants can turn their badge or event experience into a multi-platform post (`linkedin`, `whatsapp`, `x`, `instagram`):
+1. **Listen & Extract (`POST /api/post/listen` & `POST /api/post/name`):** Transcribes a ~20s story via `Saaras`, extracts speaker names, event, and one follow-up question (`105B`), and resolves native-script spellings (`names.ts`).
+2. **Follow-Up & Voice (`POST /api/post/voice`):** Captures the follow-up answer by voice or text.
+3. **4-Angle Generation (`POST /api/post/write`):** Generates 4 distinct post angles (`story`, `proud`, `funny`, `thanks`) in English, native script, or codemix (`writer.ts` + `gender.ts` to avoid gendered verb assumptions in Indian languages).
+4. **Refinement, Media & Preview (`POST /api/post/change`, `PostPreview.tsx`, `TalkingPost.tsx`, `MovingPost.tsx`):** Lets the user iterate on tone/design, attach a photo or generate an on-device canvas video, preview the full uncut post in a modal `<dialog>`, and share without exposing card IDs or QR codes.
+
+---
+
+## 7. Participant Accounts & Badge Claiming (`/app/participant`)
+- Separate from `organisers` (`participants` table + `src/lib/participant/session.ts`).
+- `POST /api/participant/register`, `/login`, `/logout`, `/me` manage participant sessions.
+- `POST /api/cards/confirm` returns a signed `claimToken` (`src/lib/participant/claim.ts`) so a participant can sign in later and attach previously created badges (`cards.participant_id`) via `GET/POST /api/participant/cards`.
+
+---
+
+## 8. Voice Agent Help Desk Flow (`HelpDesk.tsx` & `/api/voice-agent/*`)
+- Mounted on `SentStep.tsx` (after submitting a badge) and `/verify/[cardId]`.
+- `GET /api/voice-agent/status?cardId=<uuid>` (`src/lib/helpdesk/status.ts`) returns strictly read-only approval and pickup answers without leaking PII.
+- `GET /api/voice-agent/session/[...path]` (`src/lib/helpdesk/session.ts`) proxies Sarvam Voice Agents session creation server-side (keeping `VOICE_AGENT_API_KEY` off the client) with strict rate caps (5/hr per card, 10/10min per IP, 40/hr global) and a 3-minute call timer.
+- If `VOICE_AGENT_*` env vars are absent or mic permission is denied, `HelpDesk` gracefully degrades to text-only Q&A.
+
+---
+
+## 9. Naam Yatra Flow (`/yatra` & `/api/yatra/*`)
+- Interactive step-by-step walkthrough (`src/components/yatra/`) demonstrating how real Indian names change or break across `Saaras`, `105B`, `Mayura`, and `Bulbul`.
+- Supports both live execution (`POST /api/yatra/stop`) and pre-recorded saved journeys (`src/lib/yatra/saved.ts`) that play back cleanly without spending live Sarvam credits.
+- `POST /api/yatra/answer` records only anonymous counts (`spellings`, `own_spellings`, `changed_at`, `broke_at`) in `yatra_answers`.
+
+---
+
+## 10. Failure & Degradation Fallback Matrix
 
 | Failure Scenario | Fallback / Mitigation |
 | :--- | :--- |
@@ -110,4 +141,55 @@ INSERT INTO cards (status = 'pending' | 'flagged', prism_confidence, flag_reason
 | `Prism` middle-band confidence (`0.40–0.79`) | Never auto-rejects; flags card for human organiser review |
 | `Bulbul` input exceeds 2,500 chars | Truncates cleanly at 2,500 chars and sets `truncated: true` |
 | `429` Rate Limit or `5xx` from Sarvam | `sarvamFetchJson` retries with exponential backoff (250ms, 500ms) + 20s timeout |
+| `VOICE_AGENT_*` env vars not set | `HelpDesk` hides live voice call button and serves instant read-only text answers |
 | Add-On 5 product blocked/unavailable | Feature-flagged off; Core 6 flow remains 100% operational |
+
+---
+
+## 11. Card State Lifecycle & Transition Rules
+
+```text
+  [Voice / Doc Intake]
+         │
+         ▼  (returns signed draftToken; nothing written to DB yet)
+  POST /api/cards/confirm
+         │
+         ├──► No mismatches & all required fields present ──► status = 'pending'
+         └──► Missing fields, Prism < 0.80, Token Factory disagreement, or from-post ──► status = 'flagged'
+                                                                                                │
+         ┌──────────────────────────────────────────────────────────────────────────────────────┘
+         ▼
+  Organiser Review (/app/organiser or Cowork MCP /api/mcp)
+         ├──► Approve ──► status = 'valid' (sets approved_by, approved_at; unlocks /verify/[cardId] & Post Studio badge)
+         ├──► Revoke  ──► status = 'revoked' (immediately blocks verification on /verify/[cardId])
+         └──► Expire  ──► status = 'expired' (event concluded; shown amber on /verify/[cardId])
+```
+
+---
+
+## 12. Rate Limiting & Credit Protection Matrix (`src/lib/intake/guards.ts`, `src/lib/helpdesk/session.ts`)
+
+| Endpoint | Limit Scope | Max Upload / Body | Enforcement |
+| :--- | :--- | :--- | :--- |
+| `POST /api/voice-intake` | Per client IP + event | 5 MB audio (`AUDIO_MIME_TYPES`) | `429 RATE_LIMITED` with `Retry-After` |
+| `POST /api/voice-correct` | Per client IP | 5 MB audio + `draftToken` | `429 RATE_LIMITED` |
+| `POST /api/doc-intake` | Per client IP | 5 MB PDF / PNG / JPEG | `429 RATE_LIMITED` + `try/finally` cleanup |
+| `POST /api/post/*` | Per client IP (`src/lib/post/http.ts`) | 5 MB audio / 4,000 char story | `429 RATE_LIMITED` |
+| `GET /api/voice-agent/session/*` | 5/hr card · 10/10m IP · 40/hr global | Read-only session token | `429` + 3-min client call timer |
+| `POST /api/agnipariksha/run` | `AGNIPARIKSHA_RUN_KEY` bearer auth | Batch-throttled | Rejects unauthorized callers (`401`) |
+
+---
+
+## 13. Standardized API Error & HTTP Status Contract
+All API routes return structured JSON errors (`{ error, code }`) so client flows (`toProblem()` in `src/components/participate/participate-api.ts`) render localized, actionable recovery prompts:
+
+| HTTP Status | Error Code | Trigger Condition |
+| :--- | :--- | :--- |
+| `400` | `BAD_REQUEST` / `GOV_ID_BLOCKED` | Invalid schema, malformed UUID, or government ID lookalike prompt |
+| `401` | `UNAUTHORIZED` | Missing/expired organiser, participant, MCP, or Agnipariksha run auth |
+| `404` | `NOT_FOUND` | Unknown `eventId`, `cardId`, or `resultId` |
+| `411` | `LENGTH_REQUIRED` | Missing or non-positive `Content-Length` on guarded upload/JSON routes |
+| `413` | `TOO_LARGE` | Upload exceeds 5 MB or body exceeds route cap |
+| `422` | `UNPROCESSABLE_ENTITY` | Empty/unintelligible audio transcript or unreadable document |
+| `429` | `RATE_LIMITED` | Exceeded per-IP/card/event request quota (includes `Retry-After`) |
+| `502` / `503` | `SARVAM_ERROR` / `UNAVAILABLE` | Upstream Sarvam error after retries or unconfigured optional env var |

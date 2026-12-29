@@ -23,15 +23,22 @@
 
 ---
 
-## 3. Add-On 5 Products (Switched On Only When End-to-End Verified)
+## 3. Add-On 5 Products (All Implemented on `main`)
 
-| # | Product | Endpoint / Mechanism | Planned Route / Owner | Feature Added | Pre-Flight Check |
+| # | Product | Endpoint / Mechanism | Wrapper & Route | Feature Added | Status |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| 7 | **Content Studio** | `/voices/create`, `/voices/clone` | `/api/voice-clone` (Abhinav, `#14`) | Speaks name on `/verify/[cardId]` in holder's own cloned voice (10s consented sample) | Clone quality on phone mic |
-| 8 | **Token Factory** | Open model via `/v2/chat/completions` | `/api/doc-intake` (Abhinav, `#13`) | Independent second opinion; disagreements with `105B` flag card for organiser | Verify open models on key |
-| 9 | **Dictate** | `/v2/dictate` | `/api/dictate-roster` (Abhinav, `#14`) | Organiser speaks a full roster ("add 12 mentors: ...") into a structured review list | Verify Indian names survive cleanup |
-| 10 | **Voice Agents** | Web widget + status tool | `/api/voice-agent/status` (Mahak, `#19`) | Event help desk answering card approval & badge pickup questions | Tool call to status lookup |
-| 11 | **Cowork** | MCP server connector | `src/lib/mcp/server.ts` & `src/app/api/mcp/route.ts` (Vicky, `#11` — implemented) | Organiser lists & approves pending cards via Cowork chat | Verify Cowork account access |
+| 7 | **Content Studio** | `/voices/create`, `/voices/clone` | `src/lib/sarvam/voices.ts` → `/api/voice-clone` | Speaks name on `/verify/[cardId]` in holder's own cloned voice (10s consented sample) | Implemented |
+| 8 | **Token Factory** | Open model via `/v2/chat/completions` | `src/lib/sarvam/token-factory.ts` → `/api/doc-intake` | Independent second opinion; disagreements with `105B` flag card for organiser | Implemented |
+| 9 | **Dictate** | `/v2/dictate` | `src/lib/sarvam/dictate.ts` → `/api/dictate-roster` | Organiser speaks a full roster ("add 12 mentors: ...") into a structured review list | Implemented |
+| 10 | **Voice Agents** | Vendored browser SDK (`src/vendor/sarvam-voice-agents.js`) + server proxy | `src/lib/helpdesk/session.ts` & `status.ts` → `/api/voice-agent/*` | Event help desk answering card approval & badge pickup questions | Implemented (text fallback when `VOICE_AGENT_*` unset) |
+| 11 | **Cowork** | MCP server connector | `src/lib/mcp/server.ts` → `/api/mcp` | Organiser lists & approves pending cards via Cowork chat | Implemented |
+
+---
+
+## 3a. Additional Sarvam-Powered Workflows
+- **Post Studio (`src/lib/post/writer.ts`, `gender.ts`, `names.ts`):** Uses `Saaras` (`/api/post/listen`, `/api/post/voice`), `105B` (`/api/post/write`, `/api/post/change`), `Mayura` (native/codemix post generation), and `Bulbul` (`/api/read-back`) to turn a 20s spoken story into 4 platform-ready posts.
+- **Naam Yatra (`src/lib/yatra/engine.ts`, `stops.ts`):** Demonstrates step-by-step where Indian names break across `Saaras`, `105B`, `Mayura`, and `Bulbul`, with pre-recorded playback (`src/lib/yatra/saved.ts`) when offline or conserving credits.
+- **Break Test CLI (`scripts/break-test.ts`, `scripts/break-cases.json`):** Automated test harness (`npm run break:test`) probing challenging Indian names against live Sarvam endpoints.
 
 ---
 
@@ -45,3 +52,24 @@
 6. **Document AI Is Job Based:** There is no synchronous extract call. `extractDocument()` starts a job, polls it (45 s deadline) and fetches the results. The start call is never retried. Sarvam keeps job data for 8 days, and the results include a signed link to the uploaded file, which the wrapper does not return.
 7. **Bulbul v4-flash Speakers:** Ids look like `aparna_hi_customer`; the older bare names get a 400. `BULBUL_DEFAULT_SPEAKERS` has one per language. The body is `text` and `language_code`.
 8. **Live Smoke Test:** Run `npm run smoke:day1` (`scripts/day1-smoke.ts`) to verify `105B`, `Mayura`, `Prism`, and `Bulbul` against your `SARVAM_API_KEY`.
+
+---
+
+## 5. HTTP Client, Retries & Timeout Architecture (`src/lib/sarvam/client.ts`)
+- **Shared Client (`sarvamFetchJson`):** All Sarvam wrappers route through `sarvamFetchJson()` so auth headers (`api-subscription-key`), base URL (`SARVAM_API_BASE_URL`), timeouts, and error normalization (`SarvamApiError`) are handled uniformly.
+- **Timeout & Retry Policy:** Requests use a 20-second `AbortSignal.timeout` and retry transient `429` / `5xx` responses with exponential backoff (`250ms`, `500ms`). Document AI polling uses a 45-second deadline, and its job-creation POST is never retried to avoid duplicate jobs.
+- **Empty Body Resilience:** `sarvamFetchJson` safely handles empty or non-JSON `2xx` responses (e.g., Content Studio voice endpoints).
+- **Testability:** Every wrapper accepts optional `fetch` / dependency overrides so all 57 Vitest suites run deterministically offline while `scripts/day1-smoke.ts` and `scripts/break-test.ts` validate live endpoints.
+
+---
+
+## 6. Runtime Configuration & Feature Flags
+
+| Environment Variable | Consuming Module | Effect When Unset |
+| :--- | :--- | :--- |
+| `SARVAM_API_KEY` | `src/lib/sarvam/client.ts` | Live Sarvam calls fail with `503`/`500`; `POST /api/events` falls back to `DEFAULT_THEME` |
+| `SARVAM_SECOND_MODEL` | `src/lib/sarvam/token-factory.ts` | Defaults to `gemma4` for Token Factory second opinion |
+| `YATRA_TTS_MODEL` | `src/lib/yatra/engine.ts` | Uses the default Bulbul TTS model |
+| `VOICE_AGENT_API_KEY`, `VOICE_AGENT_ORG_ID`, `VOICE_AGENT_WORKSPACE_ID`, `VOICE_AGENT_APP_ID` | `src/lib/helpdesk/session.ts` | Live voice call button is hidden; `HelpDesk` shows read-only text answers |
+| `MCP_API_KEY` | `src/app/api/mcp/route.ts` | Rejects Cowork MCP requests (`401` / `503`) |
+| `AGNIPARIKSHA_RUN_KEY` | `src/app/api/agnipariksha/run/route.ts` | Blocks unauthorized batch runs (`401`) |
