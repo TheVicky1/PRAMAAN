@@ -2,6 +2,8 @@
 
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
+import { me } from "@/components/app/me";
+import { NextStep } from "@/components/app/NextStep";
 import { CardDownloads } from "@/components/card/CardDownloads";
 import { IdCard } from "@/components/card/IdCard";
 import { SocialShareKit } from "@/components/card/SocialShareKit";
@@ -76,6 +78,18 @@ export function SentStep({ event, origin, cardId, sentEarlier, justSent, onAnoth
 }) {
   const { card, problem, retry } = useBadge(cardId);
   const drawing = useRef<HTMLDivElement>(null);
+  const gone = problem?.status === 404;
+  // Every other page can now greet them by name. Only once, so "Not you?" in another tab stays that way.
+  useEffect(() => {
+    if (!card) return;
+    const { languageCode, fullNameEn, fullNameNative, status } = card;
+    me.write({ cardId, status, languageCode, fullNameEn, fullNameNative, eventId: event.id, eventName: event.name });
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once, when the badge opens
+  }, [card === null]);
+  useEffect(() => {
+    if (gone) me.update(cardId, null);
+    else if (card) me.update(cardId, card.status);
+  }, [gone, cardId, card]);
   const [claim, setClaim] = useState(() => claims.read(cardId));
   const another = (
     <div>
@@ -119,6 +133,13 @@ export function SentStep({ event, origin, cardId, sentEarlier, justSent, onAnoth
             <Link href={postEditor(cardId)} className={PRIMARY}>Make your post</Link>
             {claim !== "saved" && <Link href={MY_BADGES} className={LINK}>My badges</Link>}
           </nav>
+        )}
+        {waiting && (
+          <NextStep
+            title="Been to the event already?"
+            text="Talk for 20 seconds about what happened and get a finished post. You don’t need to wait for the approval."
+            go={{ href: `/post?event=${event.id}`, label: "Make your post now" }}
+          />
         )}
         {(waiting || card.status === "valid") && <SaveBadge cardId={cardId} claim={claim} justSent={justSent} onClaim={setClaim} />}
         {sentEarlier && (

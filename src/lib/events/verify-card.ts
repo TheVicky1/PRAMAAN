@@ -51,3 +51,10 @@ export async function loadVerifyCard(cardId: string): Promise<PublicVerifyRespon
     audioUrl: row.status === "valid" ? (row.voice_clip_url ?? `/api/verify/${row.card_id}/audio`) : null,
   };
 }
+
+/** For the "get yours" link. Kept out of the public record above, which never needed it. */
+export async function eventOfCard(cardId: string): Promise<string | null> {
+  if (!isValidUuid(cardId)) return null;
+  const { rows } = await dbQuery<{ event_id: string }>("SELECT event_id FROM cards WHERE id = $1 LIMIT 1", [cardId]);
+  return rows[0]?.event_id ?? null;
+}

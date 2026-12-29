@@ -1,6 +1,8 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { NextStep } from "@/components/app/NextStep";
+import { SCOREBOARD } from "@/components/app/platform-links";
 import { FOCUS, PRIMARY, SECONDARY } from "@/components/organiser/ui";
 import { LINK } from "@/components/participate/ui";
 
@@ -51,6 +53,11 @@ export function DoneStep({ path, onAnother }: { path: string; onAnother: () => v
         <button type="button" onClick={onAnother} className={LINK}>Add another person</button>
       </div>
       <p className="text-lg text-ink-soft">Save the link before you add another person. It will leave this screen.</p>
+      <NextStep
+        title="How did other names do?"
+        text="See how often AI hears, reads, writes and says Indian names right. Copy your link first."
+        go={{ href: SCOREBOARD, label: "See the scores" }}
+      />
     </div>
   );
 }

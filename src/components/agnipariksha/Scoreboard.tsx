@@ -1,6 +1,9 @@
 import { Download } from "lucide-react";
 import Link from "next/link";
 import type { ReactNode } from "react";
+import { AppShell } from "@/components/app/AppShell";
+import { NextStep } from "@/components/app/NextStep";
+import { FIRST_BADGE } from "@/components/app/platform-links";
 import { STEP_ORDER, percent } from "@/lib/agnipariksha/stats";
 import {
   LANGUAGE_BY_CODE,
@@ -21,26 +24,12 @@ const NO_DATA = "Not enough data yet";
 const INK_BUTTON =
   "inline-flex min-h-12 items-center gap-2 rounded-lg border-2 border-[#1b1642] px-5 font-semibold focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-[#2f44e0]";
 
-function Frame({ children }: { children: ReactNode }) {
-  return (
-    <div className="min-h-dvh bg-[#fff8e9] text-[#1b1642]">
-      <header className="border-b-4 border-[#1b1642] bg-[#ffc72c]">
-        <div className="mx-auto flex max-w-4xl flex-wrap items-center justify-between gap-x-6 px-5 py-2 text-lg">
-          <p className="py-1 font-bold">Agnipariksha: the name test</p>
-          <Link href="/" className="rounded-sm py-1 font-semibold underline underline-offset-4 focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-[#2f44e0]">
-            Back to PRAMAAN
-          </Link>
-        </div>
-      </header>
-      <main className="mx-auto max-w-4xl px-5 pt-10 pb-20">{children}</main>
-    </div>
-  );
-}
+const Frame = ({ children }: { children: ReactNode }) => <AppShell width="max-w-4xl">{children}</AppShell>;
 
 export function ScoreboardUnavailable() {
   return (
     <Frame>
-      <h1 className="text-3xl font-bold">The scores cannot be loaded right now</h1>
+      <h1 className="font-display text-3xl">The scores cannot be loaded right now</h1>
       <p className="mt-3 text-lg">Reload the page in a minute.</p>
     </Frame>
   );
@@ -108,7 +97,7 @@ function GapNumber({ stats }: { stats: AgniparikshaStatsResponse }) {
 function LanguageTable({ stats }: { stats: AgniparikshaStatsResponse }) {
   return (
     <section aria-labelledby="languages" className="mt-14">
-      <h2 id="languages" className="text-3xl font-bold">
+      <h2 id="languages" className="font-display text-3xl">
         Scores by language
       </h2>
       <p className="mt-2 max-w-2xl text-[#55506f]">
@@ -158,7 +147,7 @@ function LanguageTable({ stats }: { stats: AgniparikshaStatsResponse }) {
 function Examples({ examples }: { examples: AgniparikshaStatsResponse["consentedExamples"] }) {
   return (
     <section aria-labelledby="examples" className="mt-14">
-      <h2 id="examples" className="text-3xl font-bold">
+      <h2 id="examples" className="font-display text-3xl">
         Names that went wrong
       </h2>
       <p className="mt-2 max-w-2xl text-[#55506f]">
@@ -209,7 +198,7 @@ function Examples({ examples }: { examples: AgniparikshaStatsResponse["consented
 function Method() {
   return (
     <section aria-labelledby="method" className="mt-14 max-w-2xl">
-      <h2 id="method" className="text-3xl font-bold">
+      <h2 id="method" className="font-display text-3xl">
         How we test
       </h2>
       <ul className="mt-4 list-disc space-y-2 pl-5 text-lg">
@@ -227,7 +216,7 @@ export function Scoreboard({ stats }: { stats: AgniparikshaStatsResponse }) {
   const hasData = stats.totalItems > 0;
   return (
     <Frame>
-      <h1 className="max-w-3xl text-4xl leading-tight font-bold text-balance sm:text-5xl">
+      <h1 className="max-w-3xl font-display text-4xl leading-tight text-balance sm:text-5xl">
         Does Sarvam AI get our names right?
       </h1>
       <p className="mt-4 max-w-2xl text-lg">
@@ -242,7 +231,7 @@ export function Scoreboard({ stats }: { stats: AgniparikshaStatsResponse }) {
         <p className="text-[#55506f]">Takes about 8 minutes, in any of 10 languages. For ages 18 and up.</p>
       </div>
       <section aria-labelledby="tests" className="mt-12">
-        <h2 id="tests" className="mb-5 text-3xl font-bold">
+        <h2 id="tests" className="mb-5 font-display text-3xl">
           The four tests
         </h2>
         <ul>
@@ -266,7 +255,7 @@ export function Scoreboard({ stats }: { stats: AgniparikshaStatsResponse }) {
       <Method />
       {hasData ? (
         <section aria-labelledby="export" className="mt-14">
-          <h2 id="export" className="text-3xl font-bold">
+          <h2 id="export" className="font-display text-3xl">
             Export Sarvam Feedback Report
           </h2>
           <p className="mt-2 max-w-2xl text-[#55506f]">
@@ -282,6 +271,13 @@ export function Scoreboard({ stats }: { stats: AgniparikshaStatsResponse }) {
           </div>
         </section>
       ) : null}
+      <div className="mt-14">
+        <NextStep
+          title="Get a badge with your name right"
+          text="Say your name in your own language. You check it before it goes on the badge."
+          go={{ href: FIRST_BADGE, label: "Get a badge" }}
+        />
+      </div>
     </Frame>
   );
 }
