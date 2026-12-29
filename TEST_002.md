@@ -254,3 +254,15 @@ Every single finding discovered during the `TEST_002` forensic audit has been fi
 
 ---
 
+## 6. Post-Fix Verification Proof
+
+```text
+npm run lint       -> eslint .        (0 errors, 0 warnings)
+npm run typecheck  -> tsc --noEmit    (0 errors)
+npm test           -> vitest run      (58 passed test files, 1,019/1,019 passed tests)
+```
+
+### Live SSR Probes on `http://localhost:3006` (PostgreSQL 17 Connected)
+- `GET /app/participant` → `200 OK`, `PARTICIPANT_H1=True` (`<h1>My badges</h1>` present in initial SSR HTML)
+- `GET /app` → `200 OK`, `APP_YATRA=True` (`href="/yatra"` rendered in `"Just looking?"` action strip)
+- `GET /api/health` → `200 OK` (`{"service":"pramaan","status":"ok","database":"connected"}`)
