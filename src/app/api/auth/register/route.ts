@@ -6,10 +6,13 @@ import {
   sessionCookieOptions,
   signSessionToken,
 } from "@/lib/auth/session";
+import { clientIp } from "@/lib/intake/guards";
+import { tooMany } from "@/lib/participant/http";
+import { NO_CONTROL, serverError } from "@/lib/safety/bad-input";
 
 const RegisterSchema = z.object({
   email: z.string().trim().email().max(200),
-  name: z.string().trim().min(2).max(120),
+  name: z.string().trim().min(2).max(120).regex(NO_CONTROL),
   password: z.string().min(8).max(128),
 });
 
@@ -20,7 +23,13 @@ interface OrganiserRow {
   created_at: string;
 }
 
+/** New accounts one address may ask for in a minute. */
+const PER_MINUTE = 20;
+
 export async function POST(request: Request): Promise<NextResponse> {
+  const limited = tooMany(`organiser-register:${clientIp(request)}`, PER_MINUTE);
+  if (limited) return limited;
+
   let body: unknown;
   try {
     body = await request.json();
@@ -78,9 +87,6 @@ export async function POST(request: Request): Promise<NextResponse> {
     response.cookies.set({ ...sessionCookieOptions(), value: token });
     return response;
   } catch (err) {
-    return NextResponse.json(
-      { error: err instanceof Error ? err.message : "Registration failed" },
-      { status: 500 }
-    );
+    return serverError("auth-register", err);
   }
 }

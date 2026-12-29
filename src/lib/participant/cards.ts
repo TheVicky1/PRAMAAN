@@ -35,6 +35,12 @@ export async function listCards(participantId: string): Promise<ParticipantCard[
   return rows;
 }
 
+/** True when the badge is saved in this account. */
+export async function ownsCard(cardId: string, participantId: string): Promise<boolean> {
+  const { rows } = await dbQuery("SELECT 1 FROM cards WHERE id = $1 AND participant_id = $2", [cardId, participantId]);
+  return rows.length > 0;
+}
+
 /** Saves a badge to an account. One statement, so two people can't both get it. */
 export async function claimCard(cardId: string, participantId: string): Promise<"saved" | "taken" | "missing"> {
   const { rows } = await dbQuery(

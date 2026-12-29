@@ -13,7 +13,8 @@ export async function GET(): Promise<NextResponse> {
       status: isError ? "unhealthy" : db.status === "connected" ? "ok" : "degraded",
       database: db.status,
       ...(db.latencyMs !== undefined ? { latencyMs: db.latencyMs } : {}),
-      ...(db.error ? { error: db.error } : {}),
+      // The reason can name the database host or user, so it stays on the server.
+      ...(db.error ? { error: "unavailable" } : {}),
       timestamp: new Date().toISOString(),
     },
     { status: isError ? 503 : 200 }

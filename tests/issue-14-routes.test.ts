@@ -4,6 +4,8 @@ import * as poolModule from "@/lib/db/pool";
 import { resetRateLimits } from "@/lib/intake/guards";
 import { POST as dictateRoster } from "@/app/api/dictate-roster/route";
 import { POST as voiceClone } from "@/app/api/voice-clone/route";
+import * as participantCards from "@/lib/participant/cards";
+import * as participantSession from "@/lib/participant/session";
 import { cloneVoiceForCard, type CloneDeps } from "@/lib/voice/clone-voice";
 
 const EVENT_ID = "11111111-1111-4111-8111-111111111111";
@@ -310,6 +312,12 @@ describe("POST /api/voice-clone", () => {
   });
   const created = () =>
     jsonResponse({ status: "success", data: { voice_id: "svc-new", reference_text: "hi" } }, 201);
+
+  // The route is for the badge's owner. These tests are about what happens after that check.
+  beforeEach(() => {
+    vi.spyOn(participantSession, "currentParticipant").mockResolvedValue({ id: "person-1", email: "r@example.com", name: "Ravi" });
+    vi.spyOn(participantCards, "ownsCard").mockResolvedValue(true);
+  });
 
   it("refuses with 403 when consent is missing or not the string true, with no Sarvam or DB call", async () => {
     for (const consent of [null, "", "false", "TRUE", "1", "yes", " true"]) {
