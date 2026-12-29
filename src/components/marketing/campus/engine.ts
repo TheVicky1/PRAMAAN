@@ -40,9 +40,9 @@ const SCENES = {
     lamps: [],
     shots: [
       { eye: [0, 1.85, 10.5], target: [0, 1.85, 0], width: [0.624, 0.27], floor: 0.212, widest: 1.5 },
-      { eye: [0.75, 1.78, 1.75], target: [0.2, 1.58, -0.25], width: [0.5, 0.3], place: { landscape: [0.36, 0.02], portrait: [0, 0.34] } },
-      { eye: [-1.75, 1.62, 1.65], target: [-1.2, 1.4, -0.1], width: [0.5, 0.36], place: { landscape: [0.36, 0], portrait: [0, 0.34] } },
       { eye: [3.75, 1.66, 1.35], target: [4.12, 1.36, -0.6], width: [0.62, 0.4], place: { landscape: [0.38, 0.05], portrait: [0, 0.36] } },
+      { eye: [-1.75, 1.62, 1.65], target: [-1.2, 1.4, -0.1], width: [0.5, 0.36], place: { landscape: [0.36, 0], portrait: [0, 0.34] } },
+      { eye: [0.75, 1.78, 1.75], target: [0.2, 1.58, -0.25], width: [0.5, 0.3], place: { landscape: [0.36, 0.02], portrait: [0, 0.34] } },
     ],
   },
   night: {

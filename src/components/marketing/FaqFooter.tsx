@@ -7,19 +7,19 @@ const REPO_URL = "https://github.com/TheVicky1/PRAMAAN";
 
 const FAQS = [
   {
-    question: "Do I need an account to get a badge?",
+    question: "Do I need an account?",
     answer:
-      "No. Open the link your organiser shares, choose your language and start talking. An account is only for keeping your badges on more than one phone.",
+      "No. You can make a post straight away, even without a badge. For a badge, open the link your organiser shares and start talking. An account only keeps your badges on more than one phone.",
   },
   {
-    question: "What if it gets my name wrong?",
+    question: "What if my badge gets my name wrong?",
     answer:
       "You hear your details read aloud before you confirm them. If something is off, say the correction and it reads the new version back.",
   },
   {
-    question: "Can I upload a letter instead of speaking?",
+    question: "Will it make things up in my post?",
     answer:
-      "Yes. Take a photo of your admission letter or upload the PDF. If the name on it doesn't match what you said, the organiser is asked to check before approving your badge.",
+      "Every post is checked against what you said, and lines you never said are taken out. The check can miss something, so read the preview before you share.",
   },
   {
     question: "Can someone copy my badge?",
@@ -56,7 +56,8 @@ const FOOTER_GROUPS = [
     title: "Agnipariksha",
     links: [
       { label: "Scoreboard", href: "/agnipariksha" },
-      { label: "Add your name", href: "/agnipariksha/submit" },
+      { label: "Test your name", href: "/agnipariksha/submit" },
+      { label: "Send a name across India", href: "/yatra" },
     ],
   },
   {
@@ -114,8 +115,8 @@ export function FaqFooter() {
               See you at the next one
             </h2>
             <p className="mt-[1.4svh] max-w-[48ch] text-lg leading-normal text-white/85 lg:text-[clamp(1rem,2.2svh,1.35rem)]">
-              Running an event? Describe the badge in one line, share the link
-              and let everyone say their own name.
+              Running an event? Describe the badge in one line, share the link,
+              and everyone goes home with a badge and a post.
             </p>
             <Link href="/app/organiser" className="hand-drawn mt-[2.2svh] inline-block bg-signal px-7 py-2.5 text-lg font-semibold text-ink hover:bg-white focus-visible:outline-3 focus-visible:outline-offset-3 focus-visible:outline-signal">
               Create your event
