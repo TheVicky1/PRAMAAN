@@ -22,3 +22,11 @@ describe("name matching", () => {
     expect(sameName("\u095c", "\u0921\u093c")).toBe(true);
   });
 });
+
+describe("Malayalam final letters", () => {
+  it("counts both ways of storing them as the same name", () => {
+    expect(sameName("മേനോന\u0d4d\u200d", "മേനോൻ")).toBe(true);
+    expect(sameName("നായര\u0d4d\u200d", "നായർ")).toBe(true);
+    expect(sameName("നായൻ", "നായർ")).toBe(false);
+  });
+});

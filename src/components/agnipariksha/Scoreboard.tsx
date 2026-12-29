@@ -6,6 +6,7 @@ import { FullMessage } from "@/components/app/FullMessage";
 import { NextStep } from "@/components/app/NextStep";
 import { FIRST_BADGE, SCOREBOARD } from "@/components/app/platform-links";
 import { PRIMARY, SECONDARY } from "@/components/organiser/ui";
+import practice from "@/lib/agnipariksha/practice-run.json";
 import { STEP_ORDER, percent } from "@/lib/agnipariksha/stats";
 import { htmlLang } from "@/lib/languages";
 import {
@@ -14,6 +15,7 @@ import {
   type AgniparikshaStatsResponse,
   type AgniparikshaStep,
   type AgniparikshaStepStats,
+  type LanguageCode,
 } from "@/types/pramaan";
 
 const STEP: Record<AgniparikshaStep, { name: string; what: string }> = {
@@ -199,6 +201,65 @@ function Examples({ examples }: { examples: AgniparikshaStatsResponse["consented
   );
 }
 
+/** One practice answer: right, or what Sarvam gave instead. */
+function PracticeCell({ passed, output, lang }: { passed: boolean; output: string; lang: string }) {
+  return (
+    <td className="px-1.5 py-3 sm:px-3">
+      {passed ? "Right" : <strong className="text-[#b93a20]">Wrong: <span lang={lang}>{output}</span></strong>}
+    </td>
+  );
+}
+
+/** Shown only until the first real name is tested. Never part of the real scores. */
+function PracticeRun() {
+  const right = (step: "write" | "say") => practice.names.filter((name) => name[step].passed).length;
+  const total = practice.names.length;
+  return (
+    <section aria-labelledby="practice" className="mt-14 border-2 border-dashed border-[#1b1642]/50 p-5 sm:p-8">
+      <h2 id="practice" className="font-display text-3xl">
+        Practice run: made-up names
+      </h2>
+      <p className="mt-2 max-w-3xl text-lg">
+        <strong>These are not real people, and no owner has judged them.</strong> We made up {total} names and tested them
+        with a computer voice on {practice.testedOn}, to show how two of the tests work. They are not part of our scores,
+        and real names will replace them.
+      </p>
+      <p className="mt-4 text-lg">
+        Sarvam got {right("write")} of {total} right in Write, and {right("say")} of {total} in Say.
+      </p>
+      <div className="mt-5 overflow-x-auto" role="region" aria-labelledby="practice" tabIndex={0}>
+        <table className="w-full border-collapse text-left text-sm sm:text-base">
+          <thead>
+            <tr className="border-b-2 border-[#1b1642]">
+              <th scope="col" className="py-2 pr-4">Made-up name</th>
+              <th scope="col" className="px-1.5 py-2 sm:px-3">Write</th>
+              <th scope="col" className="px-1.5 py-2 sm:px-3">Say, as Saaras heard it</th>
+            </tr>
+          </thead>
+          <tbody>
+            {practice.names.map((name) => {
+              const code = name.languageCode as LanguageCode;
+              const lang = htmlLang(code);
+              return (
+                <tr key={name.en} className="border-b border-[#1b1642]/15">
+                  <th scope="row" className="py-3 pr-2 font-semibold sm:pr-4">
+                    <span lang={lang}>{name.native}</span>
+                    <span className="block font-normal text-[#55506f]">
+                      {name.en}, {LANGUAGE_BY_CODE[code].englishName}
+                    </span>
+                  </th>
+                  <PracticeCell {...name.write} lang={lang} />
+                  <PracticeCell {...name.say} lang={lang} />
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+    </section>
+  );
+}
+
 function Method() {
   return (
     <section aria-labelledby="method" className="max-w-2xl">
@@ -259,7 +320,9 @@ export function Scoreboard({ stats }: { stats: AgniparikshaStatsResponse }) {
           <LanguageTable stats={stats} />
           <Examples examples={stats.consentedExamples} />
         </>
-      ) : null}
+      ) : (
+        <PracticeRun />
+      )}
       <div className="mt-12 grid items-start gap-x-14 gap-y-10 lg:grid-cols-[6fr_5fr]">
         <Method />
         <div className="space-y-10">
