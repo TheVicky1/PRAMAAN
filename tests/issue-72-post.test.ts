@@ -19,7 +19,7 @@ import { asWritten, fixName, spellings } from "@/lib/post/names";
 import { ANGLES, PLATFORMS, TEXT_LIMIT, readyPost, voicesFor, withTags, type PostText } from "@/lib/post/posts";
 import { showsUntoldGender } from "@/lib/post/gender";
 import { CHATS_PER_MINUTE, SCRIPTS_PER_MINUTE } from "@/lib/post/share";
-import { bothScripts, changePost, understand, writePost } from "@/lib/post/writer";
+import { bothScripts, changePost, forgetTidied, understand, writePost } from "@/lib/post/writer";
 
 const CARD_ID = "7c9e6679-7425-40de-944b-e07fc1f90ae7";
 const event: PublicEvent = {
@@ -243,8 +243,10 @@ describe("the routes", () => {
     const text = JSON.stringify(data);
     return new Request("https://x.test/api/post/write", { method: "POST", body: text, headers: { "content-length": String(Buffer.byteLength(text)), "x-forwarded-for": ip } });
   };
-  beforeEach(() => { resetRateLimits(); vi.stubEnv("SARVAM_API_KEY", "test"); });
+  beforeEach(() => { resetRateLimits(); forgetTidied(); vi.stubEnv("SARVAM_API_KEY", "test"); });
   afterEach(() => vi.unstubAllEnvs());
+  // One answer serves all three requests: the tidied story, the post and the check.
+  const answer = JSON.stringify({ ...post, lines: [{ line: 1, kind: "same" }], said });
   const sarvam = (content: string) => vi.stubGlobal("fetch", vi.fn(async () => Response.json({ choices: [{ message: { content } }] })));
 
   it("write a post, and refuse wrong input before using Sarvam", async () => {
@@ -270,20 +272,22 @@ describe("the routes", () => {
   });
 
   it("leave enough of Sarvam's minute for badges, and say they are busy", async () => {
-    sarvam(JSON.stringify({ ...post, lines: [{ line: 1, kind: "same" }] }));
+    sarvam(answer);
     const codes: number[] = [];
-    // Each post takes two requests: one to write and one to check.
-    for (let call = 0; call < CHATS_PER_MINUTE / 2 + 1; call += 1) codes.push((await writeRoute(send(body, `3.3.3.${call}`))).status);
-    expect(codes.slice(0, -1).every((code) => code === 200)).toBe(true);
-    expect(codes.at(-1)).toBe(503);
-    expect(fetch).toHaveBeenCalledTimes(CHATS_PER_MINUTE);
+    // The story is tidied once. After that each post takes two requests: one to write and one to check.
+    const posts = Math.floor((CHATS_PER_MINUTE - 1) / 2);
+    for (let call = 0; call < posts + 2; call += 1) codes.push((await writeRoute(send(body, `3.3.3.${call}`))).status);
+    expect(codes.slice(0, posts).every((code) => code === 200)).toBe(true);
+    expect(codes.slice(posts)).toEqual([503, 503]);
+    expect(fetch).toHaveBeenCalledTimes(1 + posts * 2);
   });
 
   it("finish as many posts as they can when ten people come at once", async () => {
-    sarvam(JSON.stringify({ ...post, lines: [{ line: 1, kind: "same" }] }));
+    sarvam(answer);
     const codes = await Promise.all(Array.from({ length: 40 }, async (_, call) => (await writeRoute(send(body, `4.4.4.${call}`))).status));
-    expect(codes.filter((code) => code === 200)).toHaveLength(CHATS_PER_MINUTE / 2);
-    expect(fetch).toHaveBeenCalledTimes(CHATS_PER_MINUTE);
+    const posts = Math.floor((CHATS_PER_MINUTE - 1) / 2);
+    expect(codes.filter((code) => code === 200)).toHaveLength(posts);
+    expect(fetch).toHaveBeenCalledTimes(1 + posts * 2);
   });
 
   it("leave enough script conversions for badges, and still give the name back", async () => {
