@@ -5,6 +5,7 @@ import { z } from "zod";
 import { checkRateLimit, clientIp } from "@/lib/intake/guards";
 import { LanguageCodeSchema, apiError } from "@/lib/intake/voice-http";
 import type { ApiErrorResponse } from "@/types/pramaan";
+import { MAX_NAMES, NAME_LIMIT } from "./names";
 import { ANSWER_LIMIT, VOICES } from "./posts";
 
 const DAY = 24 * 60 * 60_000;
@@ -17,6 +18,9 @@ export function tooMany(request: Request, route: string, perMinute: number): Nex
   const limit = mine.ok ? checkRateLimit("post-all", EVERYONE_PER_DAY, DAY) : mine;
   return limit.ok ? null : apiError(429, "Too many requests. Please wait and try again.", "RATE_LIMITED", { "Retry-After": String(limit.retryAfterSeconds) });
 }
+
+/** A spelling goes to the writer as it is, so it may only look like a name. Others are left out, and the post is still written. */
+const SPELLING = /^[\p{L}\p{M}\p{N}\u200c\u200d .'’&+-]+$/u;
 
 const MAX_BODY_BYTES = 64 * 1024;
 
@@ -34,4 +38,6 @@ export const AboutSchema = z.object({
   languageCode: LanguageCodeSchema,
   event: z.string().trim().max(200),
   said: z.array(z.string().trim().min(1).max(ANSWER_LIMIT)).min(1).max(3),
+  // The person's own name comes on top.
+  names: z.array(z.string().trim().min(1).max(NAME_LIMIT)).max(MAX_NAMES + 1).transform((names) => names.filter((name) => SPELLING.test(name))).optional(),
 });

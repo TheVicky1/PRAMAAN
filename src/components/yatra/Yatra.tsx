@@ -1,7 +1,9 @@
 "use client";
 
-import Link from "next/link";
 import { useEffect, useRef, useState, type FormEvent } from "react";
+import { SiteHeader } from "@/components/app/SiteHeader";
+import { journeyLink } from "@/components/app/platform-links";
+import { useMe } from "@/components/app/me";
 import { MAX_NAME_LENGTH, cleanName } from "@/lib/yatra/names";
 import { SAVED_NAMES, clipUrl, loadSaved, savedPath, type SavedJourney } from "@/lib/yatra/saved";
 import { HOME, STOPS, type StopResult } from "@/lib/yatra/stops";
@@ -66,7 +68,10 @@ async function askStop(name: string, stopId: string): Promise<StopResult | numbe
 }
 
 export function Yatra() {
-  const [draft, setDraft] = useState("");
+  const me = useMe();
+  /** Null until something is typed. Until then the field holds the name on their badge. */
+  const [typed, setTyped] = useState<string | null>(null);
+  const draft = typed ?? (me && cleanName(me.fullNameEn)) ?? "";
   const [start, setStart] = useState<string | null>(null);
   const [results, setResults] = useState<StopResult[]>([]);
   const [travelling, setTravelling] = useState(false);
@@ -178,6 +183,13 @@ export function Yatra() {
     void travel(name, []);
   }
 
+  // The landing page links straight to one of our made-up names.
+  useEffect(() => {
+    const name = SAVED_NAMES.find((one) => journeyLink(one).endsWith(window.location.hash) && window.location.hash);
+    if (name) depart(name);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once, when the page opens
+  }, []);
+
   function startAgain() {
     journey.current += 1;
     audio.current?.pause();
@@ -185,24 +197,19 @@ export function Yatra() {
     setResults([]);
     setError(null);
     setTravelling(false);
-    setDraft("");
+    setTyped("");
   }
 
   return (
     <div className="flex min-h-dvh flex-col bg-paper font-brand text-ink">
-      <header className="border-b-4 border-ink bg-signal">
-        <div className="mx-auto flex max-w-5xl items-center justify-between px-5 py-3">
-          <Link href="/" className="font-display text-2xl">PRAMAAN</Link>
-          <span className="font-semibold">Naam Yatra</span>
-        </div>
-      </header>
+      <SiteHeader />
 
       {start === null ? (
         <main className="mx-auto grid w-full max-w-5xl grow items-center gap-10 px-5 py-10 lg:grid-cols-[1.2fr_1fr]">
           <div>
-            <h1 className="font-display text-[clamp(2.4rem,8vw,4.2rem)] leading-[1.05] text-balance">Send your name across India</h1>
+            <h1 className="font-display text-[clamp(2.4rem,8vw,4.2rem)] leading-[1.05] text-balance">What happens to your name on the way?</h1>
             <p className="mt-4 max-w-[34ch] text-xl text-ink-soft">
-              It will be written in six scripts, one after another. Will it come home as you?
+              Others will write it in six scripts, one after another. Will it come home as you?
             </p>
             <form
               className="mt-8 max-w-lg"
@@ -216,7 +223,7 @@ export function Yatra() {
                 <input
                   id="traveller"
                   value={draft}
-                  onChange={(event) => setDraft(event.target.value)}
+                  onChange={(event) => setTyped(event.target.value)}
                   maxLength={MAX_NAME_LENGTH}
                   autoComplete="name"
                   aria-invalid={error !== null}

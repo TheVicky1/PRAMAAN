@@ -118,7 +118,7 @@ export function FaqFooter() {
               and let everyone say their own name.
             </p>
             <Link href="/app/organiser" className="hand-drawn mt-[2.2svh] inline-block bg-signal px-7 py-2.5 text-lg font-semibold text-ink hover:bg-white focus-visible:outline-3 focus-visible:outline-offset-3 focus-visible:outline-signal">
-              Enter PRAMAAN
+              Create your event
             </Link>
           </div>
           <div>

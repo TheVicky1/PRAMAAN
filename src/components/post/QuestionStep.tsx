@@ -5,14 +5,16 @@ import { FOCUS, TextField } from "@/components/organiser/ui";
 import { Notice } from "@/components/participate/ui";
 import { htmlLang } from "@/lib/languages";
 import { ANSWER_LIMIT } from "@/lib/post/posts";
+import { isIn, type SpokenName } from "@/lib/post/names";
 import type { LanguageCode } from "@/types/pramaan";
 import { Heading } from "./Heading";
 import { Mic } from "./Mic";
+import { NameTags } from "./NameTags";
 import { TypeBox } from "./TalkStep";
 
 const TOGGLE = `rounded-sm text-lg font-semibold underline underline-offset-4 disabled:opacity-60 ${FOCUS}`;
 
-export function QuestionStep({ said, question, language, busy, problem, speaking, name, eventName, onSaid, onName, onEventName, onProblem, onTap, onAnswer }: {
+export function QuestionStep({ said, question, language, busy, problem, speaking, names, name, eventName, onSaid, onFixName, onName, onEventName, onProblem, onTap, onAnswer }: {
   said: string;
   /** Empty when Sarvam had none. */
   question: string;
@@ -20,10 +22,13 @@ export function QuestionStep({ said, question, language, busy, problem, speaking
   busy: boolean;
   problem: string | null;
   speaking: boolean;
+  /** Everyone and everything else they named. */
+  names: SpokenName[];
   /** Null when the badge or the event page already says it. */
   name: string | null;
   eventName: string | null;
   onSaid: (text: string) => void;
+  onFixName: (heard: string, typed: string) => void;
   onName: (text: string) => void;
   onEventName: (text: string) => void;
   onProblem: (message: string | null) => void;
@@ -32,8 +37,11 @@ export function QuestionStep({ said, question, language, busy, problem, speaking
 }) {
   const [typing, setTyping] = useState(false);
   const mayGoOn = said.trim().length > 0;
+  // Editing the story can take a name out of it.
+  const inStory = names.filter(({ heard }) => isIn(said, heard));
   return (
     <div className="grid grid-cols-1 gap-x-16 gap-y-12 lg:grid-cols-[1.25fr_1fr]">
+      {inStory.length > 0 && <div className="lg:col-span-2"><NameTags names={inStory} language={language} busy={busy} onFix={onFixName} /></div>}
       <section>
         <p className="text-xl font-semibold">{speaking ? "Sarvam is asking you" : "One question"}</p>
         <div className="mt-2">

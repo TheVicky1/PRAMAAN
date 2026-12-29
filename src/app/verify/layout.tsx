@@ -8,5 +8,5 @@ export const metadata: Metadata = {
 };
 
 export default function VerifyLayout({ children }: Readonly<{ children: React.ReactNode }>) {
-  return <Frame>{children}</Frame>;
+  return <Frame strip={false}>{children}</Frame>;
 }
