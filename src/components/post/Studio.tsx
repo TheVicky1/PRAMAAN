@@ -23,7 +23,7 @@ import { hear, hearFirst, write, writeName } from "./api";
 import { ChooseStep } from "./ChooseStep";
 import { step as addStep, switchTemplate, undo, type PictureFacts } from "./design";
 import { FinishStep } from "./FinishStep";
-import { draftKey, firstDraft, forStorage, ownEvent, type Drafts, type Made, type Saved } from "./made";
+import { draftKey, firstDraft, forStorage, ownEvent, withoutBadge, type Drafts, type Made, type Saved } from "./made";
 import { QuestionStep } from "./QuestionStep";
 import { TalkStep } from "./TalkStep";
 import { forgetVisit, onForgotten, readVisit, writeVisit, type Visit } from "./visit-store";
@@ -93,10 +93,11 @@ export function Studio({ event: known, badge, badgeId = null, say = null, put = 
       if (!badge) { setName(saved.name); setNameNative(saved.nameNative); }
       if (!known) setEventName(saved.eventName);
       const key = draftKey(saved.voice, saved.angle);
-      const finished = saved.drafts[key];
+      const drafts = badge ? saved.drafts : withoutBadge(saved.drafts);
+      const finished = drafts[key];
       // Undo takes the badge off again.
       const history = put && badge && finished?.state === "done" && addStep(finished.history, { ...finished.history.now, design: switchTemplate(finished.history.now.design, "badge") });
-      setDrafts(history ? { ...saved.drafts, [key]: { ...finished, history } } : saved.drafts);
+      setDrafts(history ? { ...drafts, [key]: { ...finished, history } } : drafts);
       if (history) setShowPost(true);
       // Without this, a reload would put it back after an undo.
       if (put) window.history.replaceState(null, "", `/post?badge=${badgeId}`);
@@ -248,10 +249,10 @@ export function Studio({ event: known, badge, badgeId = null, say = null, put = 
   };
 
   // "Not you?" while a post is open: the next person must not see it.
-  const forgotten = useRef<(cardId: string) => void>(() => undefined);
+  const forgotten = useRef<(cardId: string | null) => void>(() => undefined);
   useEffect(() => {
     forgotten.current = (cardId) => {
-      if (cardId !== visit.current.cardId) return;
+      if (cardId !== null && cardId !== visit.current.cardId) return;
       restart();
       visit.current = { ...visit.current, cardId: null };
       if (badge) window.location.replace("/post");

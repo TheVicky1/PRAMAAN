@@ -69,6 +69,15 @@ export interface Saved {
   drafts: Drafts;
 }
 
+/** A studio without a badge may not draw one, so a post that has it goes back to its first look. */
+export function withoutBadge(drafts: Drafts): Drafts {
+  return Object.fromEntries((Object.entries(drafts) as [DraftKey, Draft][]).map(([key, draft]) => {
+    if (draft.state !== "done" || draft.history.now.design.template !== "badge") return [key, draft];
+    const { text, design } = draft.history.now;
+    return [key, { ...draft, history: startHistory({ text, design: switchTemplate(design, FIRST_LOOK[key.split(":")[1] as PostKind]) }) }];
+  }));
+}
+
 /** Photos are left out, because they are too big for this storage. So are posts still being written. */
 export function forStorage(saved: Saved): Saved {
   const drafts: Drafts = {};

@@ -1,5 +1,5 @@
 import { me } from "@/components/app/me";
-import type { Saved } from "./made";
+import { draftKey, type Made, type Saved } from "./made";
 
 /**
  * Where a post waits until it is posted. Someone with a badge on this phone gets it
@@ -28,7 +28,13 @@ function quietly<T>(work: () => T): T | null {
   }
 }
 
-const parse = (text: string | null) => quietly(() => JSON.parse(text ?? "null") as Saved | null);
+/** An older version of the page may have saved something else. That counts as nothing saved. */
+const parse = (text: string | null) => quietly(() => {
+  const kept = JSON.parse(text ?? "null") as Saved | null;
+  if (!kept || !Array.isArray(kept.said) || typeof kept.drafts !== "object" || !kept.drafts) return null;
+  if ([kept.step, kept.language, kept.name, kept.nameNative].some((one) => typeof one !== "string")) return null;
+  return Object.values(kept.drafts).every((draft) => draft?.state !== "done" || (draft.history?.now?.text && draft.history.now.design)) ? kept : null;
+});
 
 export function readVisit(visit: Visit): Saved | null {
   const kept = stays(visit) ? quietly(() => localStorage.getItem(key(visit))) : null;
@@ -71,32 +77,51 @@ export function giveToBadge(from: Visit, cardId: string): void {
   forgetVisit(from);
 }
 
-/** True when this badge has a post about this event that is written already. */
-export function hasPost(cardId: string, eventId: string): boolean {
+/** A post that is written already, with where it goes. */
+export type WrittenPost = Made & Pick<Saved, "platform" | "language" | "name" | "nameNative">;
+
+/** The post this badge has about this event: the one that was open last, or else any that is written. */
+export function writtenPost(cardId: string, eventId: string): WrittenPost | null {
   const saved = readVisit({ cardId, eventId });
-  return Boolean(saved && Object.values(saved.drafts ?? {}).some((draft) => draft?.state === "done"));
+  if (!saved) return null;
+  const { platform, language, name, nameNative, drafts } = saved;
+  const draft = [drafts[draftKey(saved.voice, saved.angle)], ...Object.values(drafts)].find((one) => one?.state === "done");
+  return draft?.state === "done" ? { ...draft.history.now, platform, language, name, nameNative } : null;
 }
 
+export const hasPost = (cardId: string, eventId: string): boolean => writtenPost(cardId, eventId) !== null;
+
 const FORGOT = "pramaan-forgot";
+
+/** Takes everything whose name starts like this off the phone and out of this tab. */
+export function clearAll(prefix: string): void {
+  for (const storage of ["localStorage", "sessionStorage"] as const) {
+    quietly(() => {
+      const kept = window[storage];
+      const keys = Array.from({ length: kept.length }, (_, index) => kept.key(index));
+      for (const one of keys) if (one?.startsWith(prefix)) kept.removeItem(one);
+    });
+  }
+}
 
 /**
  * Takes a badge's posts off this phone. An open studio starts again, unless it was
  * the organiser who removed the badge: then the person keeps what is on the screen.
  */
 export function forgetPosts(cardId: string, keepOpen = false): void {
-  const mine = `${PREFIX}${cardId}:`;
-  for (const storage of ["localStorage", "sessionStorage"] as const) {
-    quietly(() => {
-      const kept = window[storage];
-      const keys = Array.from({ length: kept.length }, (_, index) => kept.key(index));
-      for (const one of keys) if (one?.startsWith(mine)) kept.removeItem(one);
-    });
-  }
+  clearAll(`${PREFIX}${cardId}:`);
   if (!keepOpen) window.dispatchEvent(new CustomEvent(FORGOT, { detail: cardId }));
 }
 
-export function onForgotten(tell: (cardId: string) => void): () => void {
-  const heard = (event: Event) => tell((event as CustomEvent<string>).detail);
+/** For someone who is leaving this phone. It also takes the posts of people without a badge. */
+export function forgetEveryPost(): void {
+  clearAll(PREFIX);
+  window.dispatchEvent(new CustomEvent(FORGOT, { detail: null }));
+}
+
+/** Tells an open studio whose posts are gone. Null means everybody's. */
+export function onForgotten(tell: (cardId: string | null) => void): () => void {
+  const heard = (event: Event) => tell((event as CustomEvent<string | null>).detail);
   window.addEventListener(FORGOT, heard);
   return () => window.removeEventListener(FORGOT, heard);
 }
