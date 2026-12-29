@@ -23,3 +23,25 @@ This document records **what** was built, **how** every piece works internally, 
 
 ---
 
+## 2. Complete Inventory of Files Created & Modified
+
+| File | Type | Purpose & Key Changes |
+| :--- | :--- | :--- |
+| `src/types/pramaan.ts` | Modified | Added `BadgeElementLayout`, `BadgeLayout`, `EventShareConfig`, and extended `EventThemeConfig` with `layout`, `partnerLogos`, and `shareConfig`. |
+| `src/lib/events/theme.ts` | Modified | Extended `ThemeSchema` with `BadgeElementLayoutSchema` (bounded `x`/`y`, `NO_CONTROL`, max 20 entries), `partnerLogos` (`LogoSchema`, max 6), and `ShareConfigSchema`. |
+| `src/components/organiser/EditableSlot.tsx` | Created | Zero-dependency Figma/Canva-style interactive wrapper: hover dashed outline, `cursor-grab` / `cursor-grabbing`, pointer-capture drag, floating `Edit` / `×` toolbar, and inline `<input>` editing. |
+| `src/components/organiser/BadgeLanyard.tsx` | Created | Reusable inline SVG hanging lanyard strap + metal swivel clasp dynamically colored with `primaryColor` and `accentColor`. |
+| `src/components/organiser/BadgePreview.tsx` | Modified | Wrapped `title`, `name`, `logo`, each `field:<name>`, each `partner-logo:<index>`, `custom:*`, and `issuer` in `EditableSlot`; preserved crisp rounded inner corners when `overflow-visible` is active in editor mode. |
+| `src/components/organiser/LogoPicker.tsx` | Modified | Added **Partner & sponsor logos (optional)** multi-file uploader (up to 6 logos, shrunk via `shrink()`), thumbnail strip with remove buttons, and matched button styling (`SECONDARY`) with **Upload image**. |
+| `src/components/organiser/EventStudio.tsx` | Modified | Wired `layout`, `partnerLogos`, `selectedId`, **+ Add text**, **Reset layout**, `<BadgeLanyard />`, and the centered **Sharing options for participants** modal on **Create event**. |
+| `src/components/card/IdCard.tsx` | Modified | Added `<BadgeLanyard />` above the official QR ID card so downloaded/displayed cards feel like real hanging badges. |
+| `src/components/card/SharePicture.tsx` | Modified | Added `<BadgeLanyard />` hanging from the top edge of the privacy-safe share image (`Tell people you're going`). |
+| `src/components/card/captions.ts` | Modified | Switched `shareLinks().linkedin` from `/sharing/share-offsite/?url=...` to `https://www.linkedin.com/feed/?shareActive=true&text=...` so caption + event link prefill directly inside LinkedIn's composer. |
+| `src/components/card/SocialShareKit.tsx` | Modified | Wired `event.themeConfig.shareConfig` (conditionally showing LinkedIn/X buttons & prefilling organiser `postMessage`), auto-downloading the badge PNG on LinkedIn/X click, and tightened card typography/spacing. |
+| `src/components/participate/SentStep.tsx` | Modified | Reorganized the approved participant badge page into 3 balanced visual bands (Hero + Badge → Share Card → Side-by-side Save & Help Desk). |
+| `src/lib/participant/session.ts` | Modified | Updated `logIn()` to clear `pramaan_session` (`maxAge: 0`) right after setting `pramaan_participant`, preventing dual-role sessions in one browser. |
+| `src/app/api/auth/login/route.ts` & `register/route.ts` | Modified | Cleared `pramaan_participant` on organiser login/register so roles stay mutually exclusive. |
+| `src/components/app/SiteHeader.tsx` | Modified | Scoped top navigation by role: hides `Organisers` on `/participate/*` & `/app/participant/*`, and hides participant links on `/app/organiser/*`. |
+
+---
+
