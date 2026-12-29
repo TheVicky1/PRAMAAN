@@ -77,3 +77,32 @@
 
 ---
 
+### P2 — Medium Severity
+
+#### 2. Partner Logo Layout Offsets Shift to the Wrong Logo When One Is Removed
+- **Location:** `src/components/organiser/BadgePreview.tsx` (`partner-logo:${index}`) & `src/components/organiser/LogoPicker.tsx` (`partnerLogos.filter((_, i) => i !== index)`)
+- **How It Happens:** Partner logo positions in `themeConfig.layout` are keyed by array index (`partner-logo:0`, `partner-logo:1`). If an organiser drags Partner 1 (`partner-logo:0`) to `(60, -30)` and then removes Partner 1 in `LogoPicker`, Partner 2 shifts to index `0` and inherits Partner 1's `(60, -30)` position, while `partner-logo:1` remains orphaned in `layout`.
+- **Recommended Fix:** When removing a partner logo at index `removedIndex` in `EventStudio.tsx`, shift or prune `layout["partner-logo:*"]` keys to stay aligned with the updated array.
+
+#### 3. Touch Dragging on Mobile Phones Conflicts With Page Scroll
+- **Location:** `src/components/organiser/EditableSlot.tsx`
+- **How It Happens:** Draggable slots attach `onPointerDown` / `onPointerMove`, but lack Tailwind `touch-none` (`touch-action: none`) and `onPointerCancel` cleanup. On mobile/tablet touchscreens, dragging vertically triggers native browser scrolling and cancels the pointer sequence mid-drag.
+- **Recommended Fix:** Add `touch-none` when `!editing` and clean up `dragRef.current = null` in `onPointerCancel`.
+
+#### 4. Create Event Share Modal Does Not Close on `Escape` Key
+- **Location:** `src/components/organiser/EventStudio.tsx` (`shareModalOpen` dialog)
+- **How It Happens:** The centered `role="dialog"` modal closes on backdrop click and the **Back** button, but has no `keydown` listener for `Escape` (unlike `PostPreview.tsx`'s native `<dialog>`).
+- **Recommended Fix:** Add a `useEffect` listening for `Escape` when `shareModalOpen && !busy` (or use native `<dialog>` + `showModal()`).
+
+#### 5. `SocialShareKit` Helper Copy Mentions LinkedIn & X Even When Both Are Toggled `OFF`
+- **Location:** `src/components/card/SocialShareKit.tsx`
+- **How It Happens:** If an organiser turns both **LinkedIn** and **X** `OFF` in the Create Event modal, only **WhatsApp** is rendered—yet the helper text underneath still reads *"LinkedIn and X open with your caption filled in. Your badge picture downloads automatically so you can attach it to your post."*
+- **Recommended Fix:** Render platform-accurate helper text based on `showLinkedin` and `showX` (e.g., hide the LinkedIn/X note when neither is enabled).
+
+#### 6. `SocialShareKit` Concurrent `copy()` + `download()` Race in `openLinkedin`
+- **Location:** `src/components/card/SocialShareKit.tsx` (`openLinkedin`)
+- **How It Happens:** `openLinkedin()` fires `void copy(...)` and `void download(...)` in parallel; both call `setMessage(...)`, so if clipboard copying fails (`Your browser blocked copying...`) while download succeeds, the download message immediately overwrites the clipboard warning.
+- **Recommended Fix:** Await `download()` and `copy()` cleanly in sequence (or combine their result into one status message).
+
+---
+
