@@ -75,9 +75,9 @@ export function EventList({ organiserName }: { organiserName: string }) {
                   <Link href={`/app/organiser/events/${event.id}`} className="grid grid-cols-[auto_1fr] items-center gap-x-5 gap-y-1 px-5 py-4 hover:bg-cream focus-visible:outline-3 focus-visible:-outline-offset-4 focus-visible:outline-cobalt sm:grid-cols-[auto_1fr_auto] sm:px-7">
                     <span
                       aria-hidden="true"
-                      className="pointer-events-none relative row-span-2 h-[104px] w-[74px] shrink-0 select-none overflow-hidden sm:row-span-1"
+                      className="pointer-events-none relative row-span-2 h-[122px] w-[72px] shrink-0 select-none overflow-hidden sm:row-span-1"
                     >
-                      <span className="block w-[320px] origin-top-left scale-[0.23]">
+                      <span className="block w-[320px] origin-top-left scale-[0.215]">
                         <BadgeLanyard
                           primaryColor={event.themeConfig.primaryColor}
                           accentColor={event.themeConfig.accentColor}
