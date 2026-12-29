@@ -8,6 +8,7 @@ import {
 } from "@/lib/auth/session";
 import { clientIp } from "@/lib/intake/guards";
 import { tooMany } from "@/lib/participant/http";
+import { logOut as clearParticipantSession } from "@/lib/participant/session";
 import { NO_CONTROL, serverError } from "@/lib/safety/bad-input";
 
 const RegisterSchema = z.object({
@@ -85,6 +86,8 @@ export async function POST(request: Request): Promise<NextResponse> {
       { status: 201 }
     );
     response.cookies.set({ ...sessionCookieOptions(), value: token });
+    // Clear any participant session in this browser so roles stay strictly separated.
+    clearParticipantSession(response);
     return response;
   } catch (err) {
     return serverError("auth-register", err);

@@ -208,7 +208,14 @@ export function ParticipantHome({ origin, badge }: {
 
   const told = notice && <div className="mb-6"><Notice action={notice.retry && { label: "Try again", onClick: notice.retry }}>{notice.message}</Notice></div>;
 
-  if (view.at === "loading") return <p role="status" className="text-xl">Opening your badges</p>;
+  if (view.at === "loading") {
+    return (
+      <div>
+        <PageTitle>My badges</PageTitle>
+        <p role="status" className="mt-4 text-xl">Opening your badges</p>
+      </div>
+    );
+  }
   if (view.at === "failed") return <Notice action={{ label: "Try again", onClick: () => void start() }}>{view.message}</Notice>;
   if (view.at === "ask") {
     return (

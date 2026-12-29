@@ -2,12 +2,26 @@ import { z } from "zod";
 import { NO_CONTROL } from "@/lib/safety/bad-input";
 import { chatComplete } from "@/lib/sarvam";
 import { SUPPORTED_LANGUAGES, type EventThemeConfig, type LanguageCode } from "@/types/pramaan";
+import { LogoSchema } from "./logo";
 
 const MAX_FIELDS = 6;
 const MAX_FIELD_LENGTH = 40;
 const HEX_COLOR = /^#[0-9a-f]{6}$/i;
 const BADGE_STYLES = ["minimal", "modern", "classic", "woven", "arch", "bold"] as const;
 const LANGUAGE_CODES = SUPPORTED_LANGUAGES.map(({ code }) => code) as [LanguageCode, ...LanguageCode[]];
+
+const BadgeElementLayoutSchema = z.object({
+  x: z.number().finite().min(-180).max(180).optional(),
+  y: z.number().finite().min(-240).max(240).optional(),
+  text: z.string().trim().max(120).regex(NO_CONTROL).optional(),
+  hidden: z.boolean().optional(),
+});
+
+const ShareConfigSchema = z.object({
+  linkedin: z.boolean(),
+  x: z.boolean(),
+  postMessage: z.string().trim().max(500).regex(NO_CONTROL).optional(),
+});
 
 export const ThemeSchema = z.object({
   primaryColor: z.string().regex(HEX_COLOR),
@@ -16,6 +30,12 @@ export const ThemeSchema = z.object({
   fields: z.array(z.string().trim().min(1).max(MAX_FIELD_LENGTH).regex(NO_CONTROL)).min(1).max(MAX_FIELDS),
   language: z.enum(LANGUAGE_CODES).optional(),
   hostName: z.string().trim().min(1).max(80).regex(NO_CONTROL).optional(),
+  layout: z
+    .record(z.string().min(1).max(60).regex(NO_CONTROL), BadgeElementLayoutSchema)
+    .refine((obj) => Object.keys(obj).length <= 20, "Too many layout entries")
+    .optional(),
+  partnerLogos: z.array(LogoSchema).max(6).optional(),
+  shareConfig: ShareConfigSchema.optional(),
 });
 
 export const DEFAULT_THEME: EventThemeConfig = {
