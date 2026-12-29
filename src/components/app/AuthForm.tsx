@@ -14,7 +14,7 @@ export interface AuthInput {
 export function AuthForm({ intro, name, art, waiting = false, onSubmit, children }: {
   intro: string;
   name: { label: string; hint?: string; autoComplete: string };
-  art: { src: string; width: number; height: number };
+  art: { src: string };
   /** The next page is on its way. */
   waiting?: boolean;
   /** Throws an error whose message can be shown. */
@@ -50,8 +50,8 @@ export function AuthForm({ intro, name, art, waiting = false, onSubmit, children
   }
 
   return (
-    <div className="hand-drawn grid overflow-hidden bg-white lg:grid-cols-[5fr_6fr]">
-      <div className="p-6 sm:p-10">
+    <div className="hand-drawn fill grid overflow-hidden bg-white lg:grid-cols-[5fr_7fr]">
+      <div className="mx-auto flex w-full max-w-xl flex-col justify-center p-6 sm:p-10">
         <PageTitle>{isNew ? "Create your account" : "Sign in"}</PageTitle>
         <p className="mt-2 text-xl leading-snug text-ink-soft">{intro}</p>
         <form method="post" onSubmit={submit} className="mt-7 space-y-5">
@@ -71,7 +71,7 @@ export function AuthForm({ intro, name, art, waiting = false, onSubmit, children
             maxLength={128}
           />
           <Problem error={error} />
-          <button type="submit" disabled={busy || !ready} className={PRIMARY}>
+          <button type="submit" disabled={busy || !ready} className={`${PRIMARY} w-full`}>
             {isNew ? (busy ? "Creating account…" : "Create account") : busy ? "Signing in…" : "Sign in"}
           </button>
         </form>
@@ -83,14 +83,9 @@ export function AuthForm({ intro, name, art, waiting = false, onSubmit, children
         </p>
         {children}
       </div>
-      <Image
-        {...art}
-        alt=""
-        sizes="(min-width: 1152px) 600px, (min-width: 1024px) 52vw, 1px"
-        quality={90}
-        priority
-        className="h-full w-full border-l-[2.5px] border-ink object-cover max-lg:hidden"
-      />
+      <div className="relative border-l-[2.5px] border-ink max-lg:hidden">
+        <Image src={art.src} alt="" fill sizes="(min-width: 1024px) 58vw, 1px" quality={90} priority className="object-cover" />
+      </div>
     </div>
   );
 }
