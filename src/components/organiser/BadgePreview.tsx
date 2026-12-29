@@ -419,6 +419,147 @@ export function BadgePreview({ event, issuerName, sampleLanguage = "ta-IN", hold
         </>
       ));
 
+    case "generative":
+      return frame("border-ink bg-[#faf8f4] text-ink shadow-md", {}, (
+        <>
+          <div className="relative">
+            <div className="overflow-hidden rounded-t-[13px]">
+              <BauhausMosaic primary={primaryColor} accent={accentColor} />
+            </div>
+            <div className="absolute bottom-2.5 right-3 z-20">
+              {roleTag(
+                <div
+                  className="rounded-md px-3 py-1 font-mono text-xs font-bold uppercase tracking-wider shadow-sm"
+                  style={{ background: primaryColor, color: onPrimary }}
+                >
+                  {roleText}
+                </div>
+              )}
+            </div>
+          </div>
+          <div className="flex flex-1 flex-col rounded-b-[13px] p-6">
+            <div className="mb-3 flex items-center gap-2.5">{logo}{title}</div>
+            {name}
+            {details}
+            <div className="mt-auto">{issuer}</div>
+          </div>
+        </>
+      ));
+
+    case "terminal":
+      return frame("border-ink font-mono shadow-md", { background: primaryColor, color: onPrimary }, (
+        <>
+          <div
+            className="flex flex-1 flex-col rounded-t-[13px] p-6"
+            style={{
+              backgroundImage: "linear-gradient(to right, rgba(255,255,255,0.05) 1px, transparent 1px), linear-gradient(to bottom, rgba(255,255,255,0.05) 1px, transparent 1px)",
+              backgroundSize: "18px 18px",
+            }}
+          >
+            <div className="flex items-center justify-between text-[11px] opacity-65">
+              <span>+ badge/{yearLabel}</span>
+              <span>01 of 01 +</span>
+            </div>
+            <div className="mt-3 flex items-center gap-2.5" style={{ color: accentColor }}>{logo}{title}</div>
+            <p className="mt-5 text-xs opacity-65">~/pramaan $ whoami</p>
+            <div className="mt-2">{name}</div>
+            <div className="mt-2 text-sm opacity-90">{details}</div>
+            <div className="mt-auto pt-2 text-xs opacity-75">{issuer}</div>
+          </div>
+          <div
+            className="flex items-center justify-between rounded-b-[13px] px-6 py-2.5 text-xs font-extrabold uppercase tracking-[0.2em]"
+            style={{ background: accentColor, color: onAccent }}
+          >
+            {roleTag(<span>{roleText}</span>)}
+            <span>{yearLabel}</span>
+          </div>
+        </>
+      ));
+
+    case "sticker":
+      return frame("border-ink p-5 shadow-md", { background: primaryColor, color: onPrimary }, (
+        <>
+          <div className="flex items-start justify-between gap-2">
+            <div className="flex items-center gap-2.5">{logo}{title}</div>
+            <span
+              className="grid size-12 shrink-0 rotate-6 place-items-center rounded-full border-2 border-ink font-mono text-xs font-black shadow-[3px_3px_0_#1b1642]"
+              style={{ background: accentColor, color: onAccent }}
+            >
+              {yearLabel}
+            </span>
+          </div>
+          <div className="mt-5 -rotate-1 rounded-xl border-2 border-ink bg-white p-4 text-ink shadow-[4px_4px_0_#1b1642]">
+            {name}
+          </div>
+          <div className="mt-5 flex flex-wrap items-center justify-between gap-2">
+            <div className="rounded-lg border-2 border-ink bg-white px-3 py-1.5 text-ink shadow-[3px_3px_0_#1b1642]">
+              {details}
+            </div>
+            {roleTag(
+              <span
+                className="-rotate-2 inline-block rounded-md border-2 border-ink px-3 py-1 font-mono text-xs font-black uppercase tracking-wider shadow-[3px_3px_0_#1b1642]"
+                style={{ background: accentColor, color: onAccent }}
+              >
+                {roleText}
+              </span>
+            )}
+          </div>
+          <div className="mt-auto pt-3 text-xs font-semibold">{issuer}</div>
+        </>
+      ));
+
+    case "diagonal":
+      return frame("border-ink bg-[#faf7f0] text-ink shadow-md", {}, (
+        <>
+          <div className="relative overflow-hidden rounded-t-[13px] px-6 pb-10 pt-5" style={{ background: primaryColor, color: onPrimary, clipPath: "polygon(0 0, 100% 0, 100% 72%, 0 100%)" }}>
+            <div className="flex items-center gap-2.5">{logo}{title}</div>
+            <p className="mt-1 font-mono text-xs opacity-85">{yearLabel}</p>
+          </div>
+          <div className="relative flex flex-1 flex-col rounded-b-[13px] px-6 pb-6 pt-2">
+            <div className="absolute -top-11 right-4 z-20">
+              {roleTag(<SealBadge bg={accentColor} fg={onAccent} text={roleText} />)}
+            </div>
+            <div className="mt-3">{name}</div>
+            {details}
+            <div className="mt-auto">{issuer}</div>
+          </div>
+        </>
+      ));
+
+    case "pass":
+      return frame("border-ink shadow-md", { background: primaryColor, color: onPrimary }, (
+        <>
+          <div className="rounded-t-[13px] px-6 pb-3 pt-4">
+            <PunchSlot />
+            <div className="flex items-center justify-between gap-2 text-xs opacity-80">
+              <div className="flex items-center gap-2">{logo}{title}</div>
+              <span className="font-mono">{yearLabel}</span>
+            </div>
+            {roleTag(
+              <p
+                className="mt-3 -rotate-2 font-display text-3xl font-black uppercase tracking-tight"
+                style={{ color: accentColor }}
+              >
+                {roleText}
+              </p>
+            )}
+          </div>
+          <div className="border-y py-0.5" style={{ borderColor: accentColor, background: `${accentColor}22` }}>
+            <WaveStrip color={accentColor} />
+          </div>
+          <div className="flex flex-1 flex-col rounded-b-[13px] p-6">
+            {name}
+            {details}
+            <div className="mt-auto pt-4">
+              <div className="inline-block rounded-md bg-white px-3.5 py-1.5 font-mono text-xs font-extrabold text-ink">
+                PASS // {yearLabel}
+              </div>
+              <div className="mt-2 text-xs opacity-80">{issuer}</div>
+            </div>
+          </div>
+        </>
+      ));
+
     case "minimal":
       return frame("border-ink bg-white text-ink", {}, (
         <div className="rounded-[13px] border-l-[16px] p-6" style={{ borderColor: primaryColor }}>
