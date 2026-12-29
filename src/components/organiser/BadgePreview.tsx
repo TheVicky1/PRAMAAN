@@ -4,6 +4,7 @@ import { htmlLang } from "@/lib/languages";
 import type { EventConfig, LanguageCode } from "@/types/pramaan";
 import { readableText } from "./badge-colors";
 import { fieldLabel, isNameField } from "./badge-designs";
+import { EditableSlot, type BadgeEditorActions } from "./EditableSlot";
 
 const SAMPLE_VALUES: [RegExp, string][] = [
   [/college|school|university|institute/i, "Govt. Arts College"],
@@ -42,7 +43,7 @@ export interface BadgeHolder {
 }
 
 /** A badge drawn from an event's theme, with a made-up holder unless one is given. */
-export function BadgePreview({ event, issuerName, sampleLanguage = "ta-IN", holder, hideDetails = false, footer }: {
+export function BadgePreview({ event, issuerName, sampleLanguage = "ta-IN", holder, hideDetails = false, footer, editable }: {
   event: PreviewEvent;
   issuerName: string;
   /** Script for the made-up holder when the event has no fixed language. */
@@ -52,8 +53,10 @@ export function BadgePreview({ event, issuerName, sampleLanguage = "ta-IN", hold
   hideDetails?: boolean;
   /** Goes under the issuer, such as a QR code. */
   footer?: ReactNode;
+  /** Enables Figma/Canva-style drag, inline edit, and delete strictly in the Badge Preview studio. */
+  editable?: BadgeEditorActions;
 }) {
-  const { primaryColor, accentColor, badgeStyle, fields, hostName } = event.themeConfig;
+  const { primaryColor, accentColor, badgeStyle, fields, hostName, layout = {}, partnerLogos = [] } = event.themeConfig;
   const language = holder?.languageCode ?? event.themeConfig.language ?? sampleLanguage;
   const onPrimary = readableText(primaryColor);
   const person = LANGUAGE_SAMPLES[language];
@@ -61,6 +64,7 @@ export function BadgePreview({ event, issuerName, sampleLanguage = "ta-IN", hold
   const nameEn = holder ? holder.fullNameEn : person.nameEn.join(" ");
   const centred = badgeStyle === "classic" || badgeStyle === "arch";
   const shown = fields.filter((field) => !hideDetails && !isNameField(field) && (!holder || holder.fields[field]));
+  const customBlocks = Object.entries(layout).filter(([key, item]) => key.startsWith("custom:") && !item.hidden);
 
   const valueOf = (field: string) => {
     if (holder) return holder.fields[field];
@@ -70,44 +74,86 @@ export function BadgePreview({ event, issuerName, sampleLanguage = "ta-IN", hold
   };
 
   const logo = event.logoUrl && (
-    // A plain img: logos are data URLs or come from any website, which next/image refuses.
-    // eslint-disable-next-line @next/next/no-img-element
-    <img src={event.logoUrl} alt="" className="size-12 shrink-0 rounded-md bg-white object-contain p-1" />
+    <EditableSlot id="logo" label="Logo" item={layout.logo} editable={editable} className="shrink-0">
+      {/* A plain img: logos are data URLs or come from any website, which next/image refuses. */}
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img src={event.logoUrl} alt="" draggable={false} className="size-12 shrink-0 rounded-md bg-white object-contain p-1" />
+    </EditableSlot>
   );
+  const titleText = layout.title?.text ?? (event.name.trim() || "Your event");
   const title = (
-    <div className="min-w-0 wrap-anywhere">
-      <p className="font-display text-2xl leading-tight">{event.name.trim() || "Your event"}</p>
+    <EditableSlot id="title" label="Event title" item={layout.title} editable={editable} editableText={titleText} className="min-w-0 wrap-anywhere">
+      <p className="font-display text-2xl leading-tight">{titleText}</p>
       {hostName && <p className="mt-0.5 leading-snug">{hostName}</p>}
-    </div>
+    </EditableSlot>
   );
+  // Never allow a preview text override to replace a real participant's English name.
+  const displayEn = holder ? nameEn : (layout.name?.text ?? nameEn);
   const name = (
-    <div className="wrap-anywhere">
+    <EditableSlot id="name" label="Holder name" item={layout.name} editable={editable} editableText={displayEn} className="wrap-anywhere">
       <p lang={htmlLang(language)} className="font-native text-[clamp(1rem,14cqw-1rem,2rem)] font-bold leading-[1.35]">
         {/* An arch is narrow at the top, so the surname gets its own line. */}
         {badgeStyle === "arch" ? nameLines(nameNative).map((part, index) => <span key={index} className="block">{part}</span>) : nameNative}
       </p>
-      <p className="text-xl font-medium">{nameEn !== nameNative && nameEn}</p>
-    </div>
+      <p className="text-xl font-medium">{displayEn !== nameNative && displayEn}</p>
+    </EditableSlot>
   );
   const details = shown.length > 0 && (
     <dl className={`mt-5 flex flex-wrap gap-x-7 gap-y-3 leading-tight ${centred ? "justify-center" : ""}`}>
-      {shown.map((field) => (
-        <div key={field} className="min-w-0 wrap-anywhere">
-          <dt>{fieldLabel(field)}</dt>
-          <dd className="text-lg font-semibold">{valueOf(field)}</dd>
-        </div>
-      ))}
+      {shown.map((field) => {
+        const slotId = `field:${field}`;
+        const slotItem = layout[slotId];
+        const displayLabel = slotItem?.text ?? fieldLabel(field);
+        return (
+          <EditableSlot key={field} id={slotId} label={displayLabel} item={slotItem} editable={editable} editableText={displayLabel} className="min-w-0 wrap-anywhere">
+            <dt>{displayLabel}</dt>
+            <dd className="text-lg font-semibold">{valueOf(field)}</dd>
+          </EditableSlot>
+        );
+      })}
     </dl>
   );
+  const customElements = customBlocks.length > 0 && (
+    <div className={`mt-3 flex flex-wrap gap-2 ${centred ? "justify-center" : ""}`}>
+      {customBlocks.map(([id, item]) => (
+        <EditableSlot key={id} id={id} label="Custom text" item={item} editable={editable} editableText={item.text ?? "Custom label"} className="inline-block">
+          <p className="text-base font-semibold leading-snug">{item.text ?? "Custom label"}</p>
+        </EditableSlot>
+      ))}
+    </div>
+  );
+  const partnerElements = partnerLogos.length > 0 && (
+    <div className={`mt-4 flex flex-wrap items-center gap-2.5 ${centred ? "justify-center" : ""}`}>
+      {partnerLogos.map((src, index) => {
+        const slotId = `partner-logo:${index}`;
+        return (
+          <EditableSlot key={slotId} id={slotId} label={`Partner ${index + 1}`} item={layout[slotId]} editable={editable} className="shrink-0">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={src} alt={`Partner ${index + 1}`} draggable={false} className="size-9 rounded-md bg-white object-contain p-1 shadow-xs" />
+          </EditableSlot>
+        );
+      })}
+    </div>
+  );
+  const issuerText = layout.issuer?.text ?? `Issued by ${issuerName}`;
   const issuer = (
     <>
-      <p className="mt-6 wrap-anywhere">Issued by {issuerName}</p>
+      {customElements}
+      {partnerElements}
+      <EditableSlot id="issuer" label="Issuer" item={layout.issuer} editable={editable} editableText={issuerText} className="mt-6 wrap-anywhere">
+        <p>{issuerText}</p>
+      </EditableSlot>
       {footer}
     </>
   );
 
   const frame = (className: string, style: { background?: string; color?: string; borderColor?: string }, children: ReactNode) => (
-    <div data-style={badgeStyle} className={`@container mx-auto w-full max-w-[22rem] overflow-hidden rounded-2xl border-[3px] ${className}`} style={style}>
+    <div
+      data-style={badgeStyle}
+      onClick={editable ? () => editable.onSelect(null) : undefined}
+      className={`@container mx-auto w-full max-w-[22rem] ${editable ? "overflow-visible" : "overflow-hidden"} rounded-2xl border-[3px] ${className}`}
+      style={style}
+    >
       {children}
     </div>
   );
@@ -115,7 +161,7 @@ export function BadgePreview({ event, issuerName, sampleLanguage = "ta-IN", hold
   switch (badgeStyle) {
     case "minimal":
       return frame("border-ink bg-white text-ink", {}, (
-        <div className="border-l-[16px] p-6" style={{ borderColor: primaryColor }}>
+        <div className="rounded-[13px] border-l-[16px] p-6" style={{ borderColor: primaryColor }}>
           <div className="flex items-center gap-3">{logo}{title}</div>
           <div className="my-5 h-1.5 w-14" style={{ background: accentColor }} />
           {name}{details}{issuer}
@@ -139,12 +185,12 @@ export function BadgePreview({ event, issuerName, sampleLanguage = "ta-IN", hold
     case "woven":
       return frame("border-ink bg-white text-ink", {}, (
         <>
-          <div style={{ background: primaryColor, color: onPrimary }}>
+          <div className="rounded-t-[13px]" style={{ background: primaryColor, color: onPrimary }}>
             <div className="flex items-center gap-3 px-6 pb-5 pt-6">{logo}{title}</div>
             <Weave color={accentColor} />
           </div>
           <div className="px-6 pb-5 pt-6">{name}{details}{issuer}</div>
-          <div className="pt-px" style={{ background: primaryColor }}><Weave color={accentColor} /></div>
+          <div className="overflow-hidden rounded-b-[13px] pt-px" style={{ background: primaryColor }}><Weave color={accentColor} /></div>
         </>
       ));
 
@@ -170,7 +216,7 @@ export function BadgePreview({ event, issuerName, sampleLanguage = "ta-IN", hold
     default:
       return frame("border-ink bg-white text-ink", {}, (
         <>
-          <div className="flex items-center gap-3 border-b-[10px] px-6 pb-4 pt-5" style={{ background: primaryColor, color: onPrimary, borderColor: accentColor }}>{logo}{title}</div>
+          <div className="flex items-center gap-3 rounded-t-[13px] border-b-[10px] px-6 pb-4 pt-5" style={{ background: primaryColor, color: onPrimary, borderColor: accentColor }}>{logo}{title}</div>
           <div className="p-6">{name}{details}{issuer}</div>
         </>
       ));

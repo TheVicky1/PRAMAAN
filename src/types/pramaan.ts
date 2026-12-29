@@ -67,6 +67,28 @@ export interface OrganiserRecord {
   createdAt: string;
 }
 
+export interface BadgeElementLayout {
+  /** Horizontal offset in px relative to natural position. */
+  x?: number;
+  /** Vertical offset in px relative to natural position. */
+  y?: number;
+  /** Custom text override for labels, titles, issuer, or added text blocks. */
+  text?: string;
+  /** True when the organiser deleted/hid this element from the badge. */
+  hidden?: boolean;
+}
+
+export type BadgeLayout = Record<string, BadgeElementLayout>;
+
+export interface EventShareConfig {
+  /** Whether participants see the LinkedIn share option. */
+  linkedin: boolean;
+  /** Whether participants see the X share option. */
+  x: boolean;
+  /** Optional starter post message template that participants can edit before posting. */
+  postMessage?: string;
+}
+
 export interface EventThemeConfig {
   primaryColor: string;
   accentColor: string;
@@ -77,6 +99,12 @@ export interface EventThemeConfig {
   language?: LanguageCode;
   /** College or organisation printed under the event name. */
   hostName?: string;
+  /** Optional per-element position/text/visibility overrides from the Badge Preview editor. */
+  layout?: BadgeLayout;
+  /** Optional extra partner or sponsor logos (up to 6). */
+  partnerLogos?: string[];
+  /** Optional sharing toggles (LinkedIn/X) and starter post message template. */
+  shareConfig?: EventShareConfig;
 }
 
 export interface EventConfig {

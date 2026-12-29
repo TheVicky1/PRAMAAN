@@ -8,6 +8,7 @@ import {
 } from "@/lib/auth/session";
 import { clientIp, giveBackRateLimit } from "@/lib/intake/guards";
 import { tooMany } from "@/lib/participant/http";
+import { logOut as clearParticipantSession } from "@/lib/participant/session";
 import { serverError } from "@/lib/safety/bad-input";
 
 const LoginSchema = z.object({
@@ -90,6 +91,8 @@ export async function POST(request: Request): Promise<NextResponse> {
       { status: 200 }
     );
     response.cookies.set({ ...sessionCookieOptions(), value: token });
+    // Clear any participant session in this browser so roles stay strictly separated.
+    clearParticipantSession(response);
     return response;
   } catch (err) {
     return serverError("auth-login", err);
