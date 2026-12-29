@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
+import { ActionBar } from "@/components/app/ActionBar";
 import { me } from "@/components/app/me";
 import { CardDownloads } from "@/components/card/CardDownloads";
 import { IdCard } from "@/components/card/IdCard";
@@ -150,9 +151,9 @@ export function SentStep({ event, origin, cardId, sentEarlier, justSent, onAnoth
   const waiting = isWaiting(card.status);
   const arrived = card.status === "valid" && hadToWait;
   const next = postStep(cardId, event.id);
-  const page = (
-    <div className="grid gap-x-12 gap-y-8 md:grid-cols-2 md:grid-rows-[auto_1fr]">
-      <div className="space-y-6">
+  return (
+    <div className="fill flex flex-col gap-6 md:grid md:grid-cols-2 md:grid-rows-[auto_1fr] md:gap-x-12">
+      <div className="space-y-6 max-md:-order-2">
         <div role="status">
           {waiting && <StepTitle key="waiting" id="waiting" language={card.languageCode} />}
           {card.status === "valid" && <StepTitle key="approved" id="approved" language={card.languageCode} />}
@@ -167,7 +168,16 @@ export function SentStep({ event, origin, cardId, sentEarlier, justSent, onAnoth
         </div>
         {(waiting || arrived) && <Progress approved={!waiting} />}
       </div>
-      <div className="space-y-6 max-md:order-last">
+      <div className="max-md:contents md:flex md:flex-col md:gap-6">
+        {card.status === "valid" && (
+          <ActionBar>
+            <nav aria-label="Your badge" className="flex flex-wrap items-center gap-x-6 gap-y-3">
+              <Link href={next.href} className={`${PRIMARY} text-center max-md:grow`}>{next.label}</Link>
+              {claim !== "saved" && <Link href={MY_BADGES} className={LINK}>My badges</Link>}
+            </nav>
+          </ActionBar>
+        )}
+        {card.status === "valid" && <CardDownloads card={drawing} quiet names={[event.name, card.fullNameEn]} />}
         {waiting && (
           <section className="hand-drawn bg-white p-5 text-ink sm:p-7">
             <h2 className="font-display text-3xl leading-tight">{written ? "Your post is saved" : "Make your post while you wait"}</h2>
@@ -182,31 +192,17 @@ export function SentStep({ event, origin, cardId, sentEarlier, justSent, onAnoth
           <Notice>You had already sent this badge, so your last change was not added. If something is wrong, make another badge.</Notice>
         )}
         {problem && <p className="text-lg text-ink-soft">Could not check for news just now. Trying again soon.</p>}
+        {another}
         {/* A new status starts it again, or it would keep giving the old answer. */}
         <HelpDesk key={card.status} cardId={card.cardId} />
-        {card.status !== "valid" && another}
       </div>
       {/* On a phone an approved badge comes right under the news. A waiting one has nothing to do yet, so it is last. */}
-      <div className={`space-y-6 md:col-start-2 md:row-span-2 md:row-start-1 ${waiting ? "max-md:order-last" : ""}`}>
+      <div className={`space-y-6 md:col-start-2 md:row-span-2 md:row-start-1 ${waiting ? "max-md:order-last" : "max-md:-order-1"}`}>
         <div className={arrived ? "animate-badge-in motion-reduce:animate-none" : ""}>
           <IdCard ref={drawing} event={event} card={card} link={cardLink(card.cardId, origin)} />
         </div>
         {card.status === "valid" && card.audioUrl && <HearName src={card.audioUrl} language={card.languageCode} label="Hear my name" />}
-        {card.status === "valid" && (
-          <nav aria-label="Your badge" className="flex flex-wrap items-center gap-x-6 gap-y-3">
-            <Link href={next.href} className={PRIMARY}>{next.label}</Link>
-            {claim !== "saved" && <Link href={MY_BADGES} className={LINK}>My badges</Link>}
-          </nav>
-        )}
-        {card.status === "valid" && <CardDownloads card={drawing} names={[event.name, card.fullNameEn]} />}
       </div>
     </div>
-  );
-  if (card.status !== "valid") return page;
-  return (
-    <>
-      {page}
-      <div className="mt-14 border-t-2 border-ink pt-9">{another}</div>
-    </>
   );
 }
