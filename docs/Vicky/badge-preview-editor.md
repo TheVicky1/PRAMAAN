@@ -45,3 +45,27 @@ This document records **what** was built, **how** every piece works internally, 
 
 ---
 
+## 3. Deep Technical Breakdown: How Each Feature Works
+
+### 3.1 Mini Figma/Canva Badge Preview Editor (`EditableSlot.tsx`, `BadgePreview.tsx`, `EventStudio.tsx`)
+- **Relative Delta Storage (`BadgeLayout`):** Instead of switching the entire badge to fragile absolute pixel positioning (which breaks across the 6 badge styles and responsive container widths), each element keeps its natural semantic layout and stores only its delta:
+  ```ts
+  export interface BadgeElementLayout {
+    x?: number;      // clamped to [-180, 180] px
+    y?: number;      // clamped to [-240, 240] px
+    text?: string;   // custom text override (max 120 chars, NO_CONTROL)
+    hidden?: boolean;// true when deleted/hidden by the organiser
+  }
+  ```
+- **Deterministic Slot Keys:** Every movable part of the card maps to a stable key:
+  - `title` — Event title & host subtitle
+  - `logo` — Primary event logo (`draggable={false}` prevents native browser ghost-image dragging)
+  - `name` — Holder dual-script name block
+  - `field:<fieldName>` — Each detail field (`field:college`, `field:role`, etc.) moves, edits, and deletes independently
+  - `partner-logo:<index>` — Each partner/sponsor logo moves and deletes independently
+  - `custom:<n>` — Organiser-added custom text labels (`+ Add text`)
+  - `issuer` — `"Issued by <organiser>"` footer line
+- **Pointer-Capture Drag Mechanics:** `EditableSlot` uses `setPointerCapture` on `onPointerDown` with a 2px movement threshold so clicking or double-clicking never jitters the position, and `[data-editor-control]` guards ensure toolbar buttons and inline `<input>` clicks never initiate a drag.
+- **Strict Read-Only Isolation:** When `editable` is omitted (in `DesignPicker` thumbnails, `IdCard`, `SharePicture`, and `PublicEventPage`), `EditableSlot` renders a plain SSR-safe `<div>` applying only `transform: translate(x, y)` and `hidden`—zero hover borders, zero grab cursors, zero floating toolbars.
+- **Overflow & Corner Preservation:** In editor mode, the card frame switches to `overflow-visible` so the `-top-7` floating toolbar is never clipped at the top edge; `rounded-t-[13px]` and `rounded-b-[13px]` on inner color strips keep card corners crisp across `minimal`, `woven`, and `modern` styles.
+
