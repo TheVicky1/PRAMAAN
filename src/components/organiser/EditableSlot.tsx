@@ -143,3 +143,39 @@ export function EditableSlot({
           type="button"
           aria-label={`Delete ${label}`}
           onClick={(event) => {
+            event.stopPropagation();
+            editable.onDelete(id);
+          }}
+          className="rounded px-1 py-0.5 text-rani hover:bg-geru hover:text-white"
+        >
+          ×
+        </button>
+      </div>
+
+      {editing ? (
+        <input
+          data-editor-control="true"
+          type="text"
+          autoFocus
+          aria-label={`Edit ${label} text`}
+          value={draft}
+          maxLength={120}
+          onChange={(event) => setDraft(event.target.value)}
+          onBlur={commitEdit}
+          onKeyDown={(event) => {
+            if (event.key === "Enter") {
+              event.preventDefault();
+              commitEdit();
+            } else if (event.key === "Escape") {
+              event.preventDefault();
+              setEditing(false);
+            }
+          }}
+          className="w-full min-w-[8rem] rounded border-2 border-cobalt bg-white px-2 py-0.5 text-base font-medium text-ink outline-none"
+        />
+      ) : (
+        children
+      )}
+    </div>
+  );
+}
