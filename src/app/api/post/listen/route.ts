@@ -48,11 +48,11 @@ export async function POST(request: Request): Promise<NextResponse> {
     if (form.get("ask") !== "1") return NextResponse.json({ said });
 
     // The question is a bonus. Without it the person still gets their posts.
-    const heard = await understand(said, language.data).catch(() => ({ name: "", event: "", question: "" }));
+    const heard = await understand(said, language.data).catch(() => ({ name: "", event: "", question: "", names: [] }));
     const [name, event] = await Promise.all([bothScripts(heard.name, language.data), bothScripts(heard.event, language.data)]);
     // Signed, so /api/read-back will say the question out loud.
     const questionToken = heard.question ? signReadBack({ text: heard.question, languageCode: language.data }) : null;
-    return NextResponse.json({ said, question: heard.question, questionToken, name: name.english, nameNative: name.native, event: event.english });
+    return NextResponse.json({ said, question: heard.question, questionToken, name: name.english, nameNative: name.native, event: event.english, names: heard.names });
   } catch (err) {
     return voiceErrorResponse("post-listen", err);
   }

@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { me } from "@/components/app/me";
 import { AuthForm } from "@/components/app/AuthForm";
 import { PRIMARY, PageTitle } from "@/components/organiser/ui";
 import { toProblem } from "@/components/participate/participate-api";
@@ -163,6 +164,8 @@ export function ParticipantHome({ origin, badge }: {
     setNotice(null);
     try {
       await signOut(signal);
+      // The next person on this phone should not be greeted by their name.
+      me.write(null);
       // From the list, the next person to sign in may be someone else. From the question, they chose to switch.
       if (view.at === "badges") coming.current = null;
       showForm(false);

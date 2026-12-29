@@ -1,6 +1,9 @@
 "use client";
 
 import { useState } from "react";
+import { NextStep } from "@/components/app/NextStep";
+import { FIRST_BADGE } from "@/components/app/platform-links";
+import { useMe } from "@/components/app/me";
 import { sameName } from "@/lib/agnipariksha/match";
 import type { YatraAnswer } from "@/lib/yatra/answers";
 import { changedStops, distinctSpellings } from "@/lib/yatra/names";
@@ -23,6 +26,7 @@ interface Props {
 export function Homecoming({ start, results, hasOwner }: Props) {
   const spelled = results.map((result) => result.english);
   const end = spelled[spelled.length - 1];
+  const me = useMe();
   const spellings = distinctSpellings(start, spelled);
   return (
     <section aria-labelledby="homecoming">
@@ -46,6 +50,13 @@ export function Homecoming({ start, results, hasOwner }: Props) {
           <p className="mt-4 text-xl font-semibold">That was a made-up name. Now send your own.</p>
         </>
       )}
+      <div className="mt-10">
+        <NextStep
+          title="Keep your name in one piece"
+          text="Say it once in your own language. You check it in English and in your script before it goes on your badge."
+          go={me ? { href: `/participate/${me.eventId}`, label: "See your badge" } : { href: FIRST_BADGE, label: "Get your badge" }}
+        />
+      </div>
     </section>
   );
 }

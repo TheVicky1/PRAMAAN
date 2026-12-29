@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
+import { useMe } from "@/components/app/me";
 import { FOCUS, PRIMARY } from "@/components/organiser/ui";
 import { Notice } from "@/components/participate/ui";
 import { htmlLang } from "@/lib/languages";
@@ -28,7 +29,10 @@ export function ConsentStep({ start, losesAnswers, onStart }: {
   losesAnswers: (language: LanguageCode) => boolean;
   onStart: (consent: Consent, language: LanguageCode) => void;
 }) {
-  const [language, setLanguage] = useState(start.language);
+  const [picked, setLanguage] = useState(start.language);
+  // Someone with a badge has already told us their language.
+  const known = useMe()?.languageCode ?? null;
+  const language = picked ?? known;
   const [consent, setConsent] = useState<Consent>({
     agreed: start.agreed,
     consentPublishName: start.consentPublishName,

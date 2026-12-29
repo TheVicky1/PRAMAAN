@@ -2,6 +2,8 @@
 
 import { Check, X } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
+import { NextStep } from "@/components/app/NextStep";
+import { SCOREBOARD } from "@/components/app/platform-links";
 import type { JudgeItem } from "@/lib/agnipariksha/judge";
 import type { AgniparikshaItemType } from "@/types/pramaan";
 import { ClipButton } from "./ClipButton";
@@ -233,6 +235,13 @@ export function JudgeFlow({
             </p>
           )}
           {letterTest}
+          <div className="mt-10">
+            <NextStep
+              title="See where your answers go"
+              text="They count towards a public score of how well AI handles Indian names."
+              go={{ href: SCOREBOARD, label: "See the scores" }}
+            />
+          </div>
         </>
       )}
     </>

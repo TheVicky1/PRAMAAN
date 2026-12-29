@@ -1,15 +1,9 @@
 import type { ReactNode } from "react";
+import { AppShell } from "@/components/app/AppShell";
 
-/** Same colours as the marketing pages and app shell (#45). */
+/** For private links. No menu, and never the name of whoever used this phone before. */
 export function PageFrame({ children }: { children: ReactNode }) {
-  return (
-    <div className="flex min-h-dvh flex-col bg-[#fff8e9] text-[#1b1642]">
-      <header className="border-b-4 border-[#1b1642] bg-[#ffc72c] print:hidden">
-        <p className="mx-auto max-w-xl px-5 py-3 text-lg font-bold">Agnipariksha: the name test</p>
-      </header>
-      <main className="mx-auto w-full max-w-xl grow px-5 py-8">{children}</main>
-    </div>
-  );
+  return <AppShell width="max-w-xl" menu={false}>{children}</AppShell>;
 }
 
 export function BadLink() {

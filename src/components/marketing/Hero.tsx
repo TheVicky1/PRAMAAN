@@ -1,13 +1,7 @@
 import Link from "next/link";
+import { NAV_LINKS, ORGANISER_HOME } from "@/components/app/platform-links";
 import { CampusScene } from "./campus/CampusScene";
-
-const NAV_LINKS = [
-  { label: "Languages", href: "#languages" },
-  { label: "Sarvam", href: "#sarvam" },
-  { label: "Share", href: "#share" },
-  { label: "Safety", href: "#safety" },
-  { label: "Questions", href: "#faq" },
-] as const;
+import { HeroStart } from "./HeroStart";
 
 /** Each step has its own camera position in campus/engine.ts, in the same order. */
 const STEPS = [
@@ -39,13 +33,13 @@ export function Hero() {
           </Link>
           <nav aria-label="Main" className="hidden gap-8 md:flex">
             {NAV_LINKS.map((link) => (
-              <a key={link.href} href={link.href} className="rounded-sm text-lg font-medium underline-offset-6 hover:underline focus-visible:outline-3 focus-visible:outline-offset-3 focus-visible:outline-ink">
+              <Link key={link.href} href={link.href} className="rounded-sm text-lg font-medium underline-offset-6 hover:underline focus-visible:outline-3 focus-visible:outline-offset-3 focus-visible:outline-ink">
                 {link.label}
-              </a>
+              </Link>
             ))}
           </nav>
-          <Link href="/app" className="hand-drawn whitespace-nowrap bg-white px-4 py-1.5 text-lg font-semibold hover:bg-cream focus-visible:outline-3 focus-visible:outline-offset-3 focus-visible:outline-ink">
-            Open app
+          <Link href={ORGANISER_HOME} className="hand-drawn whitespace-nowrap bg-white px-4 py-1.5 text-lg font-semibold hover:bg-cream focus-visible:outline-3 focus-visible:outline-offset-3 focus-visible:outline-ink">
+            Organisers
           </Link>
         </header>
 
@@ -60,11 +54,9 @@ export function Hero() {
             scripts, and a post about it that&rsquo;s ready to share.
           </p>
           <div className="mt-6 flex flex-wrap gap-3 lg:mt-[2.6svh]">
-            <Link href="/app/organiser" className="hand-drawn bg-ink px-7 py-3 text-lg font-semibold text-white hover:bg-geru focus-visible:outline-3 focus-visible:outline-offset-3 focus-visible:outline-ink lg:py-2.5">
-              Enter PRAMAAN
-            </Link>
-            <Link href="/agnipariksha" className="hand-drawn bg-white px-7 py-3 text-lg font-semibold hover:bg-cream focus-visible:outline-3 focus-visible:outline-offset-3 focus-visible:outline-ink max-sm:hidden lg:py-2.5">
-              See the name test scores
+            <HeroStart />
+            <Link href={ORGANISER_HOME} className="hand-drawn bg-white px-7 py-3 text-lg font-semibold hover:bg-cream focus-visible:outline-3 focus-visible:outline-offset-3 focus-visible:outline-ink lg:py-2.5">
+              Run an event
             </Link>
           </div>
         </div>
