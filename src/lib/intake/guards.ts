@@ -3,6 +3,8 @@
 // That is enough for one Render instance; a shared store would be needed to
 // scale out.
 
+import { isIP } from "node:net";
+
 export const MAX_UPLOAD_BYTES = 5 * 1024 * 1024;
 
 interface Bucket {
@@ -28,8 +30,18 @@ export interface RateLimitResult {
  * the app, set PRAMAAN_PROXY_HOPS to that number so the client's address is
  * picked (2 = second from the right). Too small a number only makes more
  * people share one allowance; it never lets a client pick its own key.
+ *
+ * On the live host the app also sits behind Cloudflare, and the rightmost
+ * entry is then one of a few shared proxy addresses, so every visitor would
+ * share one allowance. Cloudflare puts the visitor's address in
+ * cf-connecting-ip. It sets that header itself and refuses a request that
+ * brings its own (checked on the live host: the edge answers 403). It is used
+ * when it holds exactly one address, and anything else falls back to the list.
+ * On a host with no such edge in front, a client could type this header.
  */
 export function clientIp(request: Request): string {
+  const fromEdge = request.headers.get("cf-connecting-ip") ?? "";
+  if (fromEdge.length <= 64 && isIP(fromEdge) !== 0) return fromEdge;
   const parts = (request.headers.get("x-forwarded-for") ?? "")
     .split(",")
     .map((part) => part.trim())

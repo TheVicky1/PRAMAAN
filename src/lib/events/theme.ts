@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { NO_CONTROL } from "@/lib/safety/bad-input";
 import { chatComplete } from "@/lib/sarvam";
 import { SUPPORTED_LANGUAGES, type EventThemeConfig, type LanguageCode } from "@/types/pramaan";
 
@@ -12,9 +13,9 @@ export const ThemeSchema = z.object({
   primaryColor: z.string().regex(HEX_COLOR),
   accentColor: z.string().regex(HEX_COLOR),
   badgeStyle: z.enum(BADGE_STYLES),
-  fields: z.array(z.string().trim().min(1).max(MAX_FIELD_LENGTH)).min(1).max(MAX_FIELDS),
+  fields: z.array(z.string().trim().min(1).max(MAX_FIELD_LENGTH).regex(NO_CONTROL)).min(1).max(MAX_FIELDS),
   language: z.enum(LANGUAGE_CODES).optional(),
-  hostName: z.string().trim().min(1).max(80).optional(),
+  hostName: z.string().trim().min(1).max(80).regex(NO_CONTROL).optional(),
 });
 
 export const DEFAULT_THEME: EventThemeConfig = {

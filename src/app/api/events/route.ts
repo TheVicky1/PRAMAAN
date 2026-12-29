@@ -4,6 +4,7 @@ import { getAuthenticatedOrganiser } from "@/lib/auth/session";
 import { dbQuery } from "@/lib/db/pool";
 import { LogoSchema } from "@/lib/events/logo";
 import { ThemeSchema, generateTheme } from "@/lib/events/theme";
+import { NO_CONTROL, NO_CONTROL_BUT_LINES, serverError } from "@/lib/safety/bad-input";
 import {
   GovIdBlockedError,
   assertNotGovIdLookalike,
@@ -11,11 +12,11 @@ import {
 import type { EventConfig, EventThemeConfig } from "@/types/pramaan";
 
 const CreateEventSchema = z.object({
-  name: z.string().trim().min(2).max(120),
-  prompt: z.string().trim().min(5).max(500),
+  name: z.string().trim().min(2).max(120).regex(NO_CONTROL),
+  prompt: z.string().trim().min(5).max(500).regex(NO_CONTROL_BUT_LINES),
   logoUrl: LogoSchema.nullable().optional(),
-  hashtag: z.string().trim().max(80).nullable().optional(),
-  socialHandles: z.string().trim().max(200).nullable().optional(),
+  hashtag: z.string().trim().max(80).regex(NO_CONTROL).nullable().optional(),
+  socialHandles: z.string().trim().max(200).regex(NO_CONTROL).nullable().optional(),
   /** The theme the organiser saw in the preview. Generated from the prompt when missing. */
   themeConfig: ThemeSchema.optional(),
 });
@@ -118,9 +119,6 @@ export async function POST(request: Request): Promise<NextResponse> {
         { status: 400 }
       );
     }
-    return NextResponse.json(
-      { error: err instanceof Error ? err.message : "Failed to create event" },
-      { status: 500 }
-    );
+    return serverError("events", err);
   }
 }
