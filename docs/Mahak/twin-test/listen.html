@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Twin Test: which name do you hear?</title>
+<style>
+  body { margin: 0; background: #faf7f2; color: #1f1b16; font: 18px/1.5 system-ui, "Noto Sans", sans-serif; }
+  main { max-width: 34rem; margin: 0 auto; padding: 2rem 1.25rem; }
+  h1 { font-size: 1.6rem; line-height: 1.25; margin: 0 0 .75rem; }
+  label { display: block; padding: .35rem 0; }
+  input[type=text] { font: inherit; width: 100%; box-sizing: border-box; padding: .6rem .75rem; border: 1px solid #8b8172; border-radius: .5rem; background: #fff; }
+  button { font: inherit; display: block; width: 100%; margin: .75rem 0; padding: .9rem 1rem; border: 1px solid #8b8172; border-radius: .6rem; background: #fff; color: inherit; cursor: pointer; }
+  [hidden] { display: none !important; }
+  button.main { background: #7a2e12; border-color: #7a2e12; color: #fff; }
+  button:disabled { opacity: .45; cursor: default; }
+  button:focus-visible, input:focus-visible { outline: 3px solid #c2703d; outline-offset: 2px; }
+  .name { font-size: 1.7rem; }
+  .en, .small { color: #655c4f; font-size: .95rem; }
+  .en { display: block; }
+  progress { width: 100%; accent-color: #7a2e12; }
+</style>
+</head>
+<body>
+<main id="app"></main>
+<script>
+const DATA = {"clips":[{"clip":"clips/014aa7ea829b.mp3","language":"hi-IN","names":[{"native":"शनिचर","en":"Shanichar"},{"native":"शनिश्चर","en":"Shanishchar"}]},{"clip":"clips/03741bfa2b35.mp3","language":"hi-IN","names":[{"native":"शनिचर","en":"Shanichar"},{"native":"शनिश्चर","en":"Shanishchar"}]},{"clip":"clips/126fbe31d9ed.mp3","language":"pa-IN","names":[{"native":"ਸੁਨੀਤਾ","en":"Sunita"},{"native":"ਅਨੀਤਾ","en":"Anita"}]},{"clip":"clips/19e80bb6fac9.mp3","language":"hi-IN","names":[{"native":"सुनीता","en":"Sunita"},{"native":"अनिता","en":"Anita"}]},{"clip":"clips/255a51b6b926.mp3","language":"ml-IN","names":[{"native":"സുനിത","en":"Sunitha"},{"native":"അനിത","en":"Anitha"}]},{"clip":"clips/29cd185ef024.mp3","language":"hi-IN","names":[{"native":"मीना","en":"Meena"},{"native":"मीणा","en":"Meena"}]},{"clip":"clips/2ae60c3f8e56.mp3","language":"pa-IN","names":[{"native":"ਗਰੇਵਾਲ","en":"Garewal"},{"native":"ਗ੍ਰੇਵਾਲ","en":"Grewal"}]},{"clip":"clips/2b3779386961.mp3","language":"od-IN","names":[{"native":"ସୁନୀତା","en":"Sunita"},{"native":"ଅନିତା","en":"Anita"}]},{"clip":"clips/2d5a7087fb96.mp3","language":"od-IN","names":[{"native":"ସାହୁ","en":"Sahu"},{"native":"ଶାହୁ","en":"Shahu"}]},{"clip":"clips/2ebd5f63745c.mp3","language":"bn-IN","names":[{"native":"সুনীতা","en":"Sunita"},{"native":"অনিতা","en":"Anita"}]},{"clip":"clips/380d61bbbf99.mp3","language":"ml-IN","names":[{"native":"അനഘ","en":"Anagha"},{"native":"അനഖ","en":"Anakha"}]},{"clip":"clips/3dee1333faed.mp3","language":"gu-IN","names":[{"native":"શાહ","en":"Shah"},{"native":"સાહ","en":"Sah"}]},{"clip":"clips/3e6445ff8e07.mp3","language":"od-IN","names":[{"native":"ଦାଶ","en":"Dash"},{"native":"ଦାସ","en":"Das"}]},{"clip":"clips/45447c272f75.mp3","language":"bn-IN","names":[{"native":"রুখসানা","en":"Rukhsana"},{"native":"রুকসানা","en":"Ruksana"}]},{"clip":"clips/473f4d77b90f.mp3","language":"bn-IN","names":[{"native":"রুখসানা","en":"Rukhsana"},{"native":"রুকসানা","en":"Ruksana"}]},{"clip":"clips/4d3eef2bd3e7.mp3","language":"ml-IN","names":[{"native":"സുനിത","en":"Sunitha"},{"native":"അനിത","en":"Anitha"}]},{"clip":"clips/4fc4bcb05d16.mp3","language":"hi-IN","names":[{"native":"शनिचर","en":"Shanichar"},{"native":"शनिश्चर","en":"Shanishchar"}]},{"clip":"clips/5686d1d8022c.mp3","language":"bn-IN","names":[{"native":"রুখসানা","en":"Rukhsana"},{"native":"রুকসানা","en":"Ruksana"}]},{"clip":"clips/568a50bd3ea8.mp3","language":"gu-IN","names":[{"native":"શાહ","en":"Shah"},{"native":"સાહ","en":"Sah"}]},{"clip":"clips/58932163bccc.mp3","language":"pa-IN","names":[{"native":"ਗਰੇਵਾਲ","en":"Garewal"},{"native":"ਗ੍ਰੇਵਾਲ","en":"Grewal"}]},{"clip":"clips/58fe611dc606.mp3","language":"pa-IN","names":[{"native":"ਗਰੇਵਾਲ","en":"Garewal"},{"native":"ਗ੍ਰੇਵਾਲ","en":"Grewal"}]},{"clip":"clips/5b500a18a3c6.mp3","language":"hi-IN","names":[{"native":"शनिचर","en":"Shanichar"},{"native":"शनिश्चर","en":"Shanishchar"}]},{"clip":"clips/5beb805bf34f.mp3","language":"od-IN","names":[{"native":"ସାହୁ","en":"Sahu"},{"native":"ଶାହୁ","en":"Shahu"}]},{"clip":"clips/5e10c68e62a8.mp3","language":"pa-IN","names":[{"native":"ਗਰੇਵਾਲ","en":"Garewal"},{"native":"ਗ੍ਰੇਵਾਲ","en":"Grewal"}]},{"clip":"clips/616f656e2bc3.mp3","language":"ml-IN","names":[{"native":"അനഘ","en":"Anagha"},{"native":"അനഖ","en":"Anakha"}]},{"clip":"clips/6347a0f2b040.mp3","language":"ml-IN","names":[{"native":"അനഘ","en":"Anagha"},{"native":"അനഖ","en":"Anakha"}]},{"clip":"clips/6527fbc2ff0b.mp3","language":"ml-IN","names":[{"native":"അനഘ","en":"Anagha"},{"native":"അനഖ","en":"Anakha"}]},{"clip":"clips/664bae0cc258.mp3","language":"hi-IN","names":[{"native":"शनिचर","en":"Shanichar"},{"native":"शनिश्चर","en":"Shanishchar"}]},{"clip":"clips/67a709dbd220.mp3","language":"gu-IN","names":[{"native":"સુનીતા","en":"Sunita"},{"native":"અનિતા","en":"Anita"}]},{"clip":"clips/6baed19ecae4.mp3","language":"od-IN","names":[{"native":"ଦାଶ","en":"Dash"},{"native":"ଦାସ","en":"Das"}]},{"clip":"clips/7018c1fb0b36.mp3","language":"ml-IN","names":[{"native":"സുനിത","en":"Sunitha"},{"native":"അനിത","en":"Anitha"}]},{"clip":"clips/7042966dc550.mp3","language":"ml-IN","names":[{"native":"സുനിത","en":"Sunitha"},{"native":"അനിത","en":"Anitha"}]},{"clip":"clips/70e08f9801b5.mp3","language":"hi-IN","names":[{"native":"सुनीता","en":"Sunita"},{"native":"अनिता","en":"Anita"}]},{"clip":"clips/73a9144127ba.mp3","language":"gu-IN","names":[{"native":"શાહ","en":"Shah"},{"native":"સાહ","en":"Sah"}]},{"clip":"clips/75166869d953.mp3","language":"pa-IN","names":[{"native":"ਸੁਨੀਤਾ","en":"Sunita"},{"native":"ਅਨੀਤਾ","en":"Anita"}]},{"clip":"clips/755a925e0b48.mp3","language":"od-IN","names":[{"native":"ଦାଶ","en":"Dash"},{"native":"ଦାସ","en":"Das"}]},{"clip":"clips/79c797b9ecb1.mp3","language":"od-IN","names":[{"native":"ସୁନୀତା","en":"Sunita"},{"native":"ଅନିତା","en":"Anita"}]},{"clip":"clips/7a8affbfb07d.mp3","language":"gu-IN","names":[{"native":"શાહ","en":"Shah"},{"native":"સાહ","en":"Sah"}]},{"clip":"clips/7ac379f11818.mp3","language":"hi-IN","names":[{"native":"सुनीता","en":"Sunita"},{"native":"अनिता","en":"Anita"}]},{"clip":"clips/7daac1794446.mp3","language":"ml-IN","names":[{"native":"അനഘ","en":"Anagha"},{"native":"അനഖ","en":"Anakha"}]},{"clip":"clips/7e485acc96da.mp3","language":"od-IN","names":[{"native":"ସାହୁ","en":"Sahu"},{"native":"ଶାହୁ","en":"Shahu"}]},{"clip":"clips/84887437d04b.mp3","language":"od-IN","names":[{"native":"ଦାଶ","en":"Dash"},{"native":"ଦାସ","en":"Das"}]},{"clip":"clips/84c904f2e3f1.mp3","language":"hi-IN","names":[{"native":"शनिचर","en":"Shanichar"},{"native":"शनिश्चर","en":"Shanishchar"}]},{"clip":"clips/8a90546fdaf7.mp3","language":"gu-IN","names":[{"native":"સુનીતા","en":"Sunita"},{"native":"અનિતા","en":"Anita"}]},{"clip":"clips/a4bb90d24d3b.mp3","language":"od-IN","names":[{"native":"ଦାଶ","en":"Dash"},{"native":"ଦାସ","en":"Das"}]},{"clip":"clips/a5a6f57e8d9e.mp3","language":"bn-IN","names":[{"native":"রুখসানা","en":"Rukhsana"},{"native":"রুকসানা","en":"Ruksana"}]},{"clip":"clips/a6a99b165941.mp3","language":"bn-IN","names":[{"native":"সুনীতা","en":"Sunita"},{"native":"অনিতা","en":"Anita"}]},{"clip":"clips/b07e57f8494a.mp3","language":"gu-IN","names":[{"native":"સુનીતા","en":"Sunita"},{"native":"અનિતા","en":"Anita"}]},{"clip":"clips/b251f14b34a1.mp3","language":"od-IN","names":[{"native":"ସାହୁ","en":"Sahu"},{"native":"ଶାହୁ","en":"Shahu"}]},{"clip":"clips/b9ecb9aa72f4.mp3","language":"bn-IN","names":[{"native":"সুনীতা","en":"Sunita"},{"native":"অনিতা","en":"Anita"}]},{"clip":"clips/bd60613b25d6.mp3","language":"gu-IN","names":[{"native":"શાહ","en":"Shah"},{"native":"સાહ","en":"Sah"}]},{"clip":"clips/bee8baec4d2d.mp3","language":"hi-IN","names":[{"native":"मीना","en":"Meena"},{"native":"मीणा","en":"Meena"}]},{"clip":"clips/c0578c077193.mp3","language":"bn-IN","names":[{"native":"রুখসানা","en":"Rukhsana"},{"native":"রুকসানা","en":"Ruksana"}]},{"clip":"clips/cd5d761d9f6b.mp3","language":"ml-IN","names":[{"native":"അനഘ","en":"Anagha"},{"native":"അനഖ","en":"Anakha"}]},{"clip":"clips/cdb49e7066d4.mp3","language":"hi-IN","names":[{"native":"मीना","en":"Meena"},{"native":"मीणा","en":"Meena"}]},{"clip":"clips/ce1af1d52b84.mp3","language":"pa-IN","names":[{"native":"ਸੁਨੀਤਾ","en":"Sunita"},{"native":"ਅਨੀਤਾ","en":"Anita"}]},{"clip":"clips/d646e70092d2.mp3","language":"od-IN","names":[{"native":"ଦାଶ","en":"Dash"},{"native":"ଦାସ","en":"Das"}]},{"clip":"clips/d714b522bc8f.mp3","language":"bn-IN","names":[{"native":"সুনীতা","en":"Sunita"},{"native":"অনিতা","en":"Anita"}]},{"clip":"clips/dc31ade7d311.mp3","language":"od-IN","names":[{"native":"ସାହୁ","en":"Sahu"},{"native":"ଶାହୁ","en":"Shahu"}]},{"clip":"clips/e2851e1a0063.mp3","language":"od-IN","names":[{"native":"ସାହୁ","en":"Sahu"},{"native":"ଶାହୁ","en":"Shahu"}]},{"clip":"clips/e3d8755d12d8.mp3","language":"hi-IN","names":[{"native":"मीना","en":"Meena"},{"native":"मीणा","en":"Meena"}]},{"clip":"clips/e5424c033c5b.mp3","language":"gu-IN","names":[{"native":"સુનીતા","en":"Sunita"},{"native":"અનિતા","en":"Anita"}]},{"clip":"clips/ea21cc9f641c.mp3","language":"pa-IN","names":[{"native":"ਗਰੇਵਾਲ","en":"Garewal"},{"native":"ਗ੍ਰੇਵਾਲ","en":"Grewal"}]},{"clip":"clips/ed46983faaea.mp3","language":"hi-IN","names":[{"native":"मीना","en":"Meena"},{"native":"मीणा","en":"Meena"}]},{"clip":"clips/eec1207dc760.mp3","language":"pa-IN","names":[{"native":"ਗਰੇਵਾਲ","en":"Garewal"},{"native":"ਗ੍ਰੇਵਾਲ","en":"Grewal"}]},{"clip":"clips/eee238e29427.mp3","language":"pa-IN","names":[{"native":"ਸੁਨੀਤਾ","en":"Sunita"},{"native":"ਅਨੀਤਾ","en":"Anita"}]},{"clip":"clips/ef7050744745.mp3","language":"bn-IN","names":[{"native":"রুখসানা","en":"Rukhsana"},{"native":"রুকসানা","en":"Ruksana"}]},{"clip":"clips/f4bdaa29d7bd.mp3","language":"od-IN","names":[{"native":"ସୁନୀତା","en":"Sunita"},{"native":"ଅନିତା","en":"Anita"}]},{"clip":"clips/f68e344d9854.mp3","language":"hi-IN","names":[{"native":"मीना","en":"Meena"},{"native":"मीणा","en":"Meena"}]},{"clip":"clips/fb2be2e63712.mp3","language":"gu-IN","names":[{"native":"શાહ","en":"Shah"},{"native":"સાહ","en":"Sah"}]},{"clip":"clips/fd82eea25959.mp3","language":"od-IN","names":[{"native":"ସୁନୀତା","en":"Sunita"},{"native":"ଅନିତା","en":"Anita"}]},{"clip":"clips/ff6d7931aa52.mp3","language":"hi-IN","names":[{"native":"सुनीता","en":"Sunita"},{"native":"अनिता","en":"Anita"}]}],"languages":{"hi-IN":"Hindi","pa-IN":"Punjabi","ml-IN":"Malayalam","od-IN":"Odia","bn-IN":"Bengali","gu-IN":"Gujarati"}};
+const app = document.getElementById("app");
+const answers = {};
+let queue = [];
+let at = 0;
+let listener = "";
+
+const el = (tag, props = {}, ...kids) => {
+  const node = Object.assign(document.createElement(tag), props);
+  node.append(...kids);
+  return node;
+};
+const shuffle = (list) => {
+  const out = [...list];
+  for (let i = out.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [out[i], out[j]] = [out[j], out[i]];
+  }
+  return out;
+};
+
+function start() {
+  const who = el("input", { type: "text", id: "who", maxLength: 30, autocomplete: "off" });
+  const boxes = Object.entries(DATA.languages).map(([code, name]) => {
+    const box = el("input", { type: "checkbox", value: code });
+    const count = DATA.clips.filter((one) => one.language === code).length;
+    return { box, row: el("label", {}, box, ` ${name} (${count} clips)`) };
+  });
+  const go = el("button", { className: "main", textContent: "Start", disabled: true });
+  const check = () => { go.disabled = !who.value.trim() || !boxes.some(({ box }) => box.checked); };
+  who.oninput = check;
+  boxes.forEach(({ box }) => { box.onchange = check; });
+  go.onclick = () => {
+    listener = who.value.trim();
+    const picked = boxes.filter(({ box }) => box.checked).map(({ box }) => box.value);
+    queue = shuffle(DATA.clips.filter((one) => picked.includes(one.language)));
+    ask();
+  };
+  app.replaceChildren(
+    el("h1", { textContent: "Which name do you hear?" }),
+    el("p", { textContent: "You will hear a voice say a name. Pick the name you hear. If both sound the same to you, say so. That is a useful answer too." }),
+    el("p", { className: "small", textContent: "Use earphones in a quiet room. Please don't discuss answers with others before they finish." }),
+    el("label", { htmlFor: "who", textContent: "A short name for your answer file" }), who,
+    el("p", { textContent: "Tick only the languages you know well:" }),
+    ...boxes.map(({ row }) => row), go
+  );
+}
+
+function ask() {
+  if (at >= queue.length) return finish();
+  const { clip, names, language } = queue[at];
+  const audio = new Audio(clip);
+  const status = el("p", { className: "small", role: "status", textContent: "Play the clip to see the names." });
+  const play = el("button", { className: "main", textContent: "▶ Play" });
+  const choices = [
+    ...shuffle(names).map(({ native, en }) => {
+      const button = el("button", {}, el("span", { className: "name", lang: language, textContent: native }), el("span", { className: "en", textContent: en }));
+      button.onclick = () => choose(native);
+      return button;
+    }),
+    el("button", { textContent: "I can't tell", onclick: () => choose("can't tell") }),
+  ];
+  const box = el("div", { hidden: true }, ...choices);
+  const choose = (value) => { audio.pause(); answers[clip] = value; at++; ask(); };
+  play.onclick = () => {
+    audio.currentTime = 0;
+    audio.play().catch(() => { status.textContent = "This clip did not play. Keep this page next to the clips folder."; });
+  };
+  audio.onended = () => { box.hidden = false; play.textContent = "▶ Play again"; status.textContent = "Which name was it?"; };
+  app.replaceChildren(
+    el("progress", { max: queue.length, value: at, ariaLabel: "Clips done" }),
+    el("p", { className: "small", textContent: `Clip ${at + 1} of ${queue.length} · ${DATA.languages[language]}` }),
+    play, status, box,
+    el("button", { textContent: "Stop here and save", onclick: finish, hidden: at === 0 })
+  );
+  play.focus();
+}
+
+function finish() {
+  const text = JSON.stringify({ listener, answers }, null, 1);
+  const file = `${listener.toLowerCase().replace(/[^\p{L}\p{M}\p{N}]+/gu, "-").replace(/^-|-$/g, "") || "listener"}.json`;
+  const save = el("button", { className: "main", textContent: `Save ${file}` });
+  save.onclick = () => {
+    const url = URL.createObjectURL(new Blob([text], { type: "application/json" }));
+    el("a", { href: url, download: file }).click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  };
+  app.replaceChildren(
+    el("h1", { textContent: "Thank you" }),
+    el("p", { textContent: `You answered ${Object.keys(answers).length} clips. Save the file and send it to Mahak. It holds only your short name and your answers.` }),
+    save
+  );
+}
+start();
+</script>
+</body>
+</html>
