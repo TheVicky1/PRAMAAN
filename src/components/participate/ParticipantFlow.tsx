@@ -32,11 +32,13 @@ export function ParticipantFlow({ event, origin }: {
   const [ready, setReady] = useState(false);
   /** The post this name came from. It joins the badge once the badge is sent. */
   const [cameFrom, setCameFrom] = useState<Handoff | null>(null);
+  /** False when they said it here after all, for example because the name could not be sent. */
+  const [nameFromPost, setNameFromPost] = useState(false);
   const startFrom = (given: Handoff) => {
     setCameFrom(given);
     run(
       (signal) => sendName({ eventId: event.id, languageCode: fixedLanguage ?? given.languageCode }, given, signal),
-      (reply) => show(fromVoice(reply))
+      (reply) => { setNameFromPost(true); show(fromVoice(reply)); }
     );
   };
 
@@ -96,6 +98,7 @@ export function ParticipantFlow({ event, origin }: {
     reset();
     setDraft(null);
     setCameFrom(null);
+    setNameFromPost(false);
   };
 
   const pickLanguage = (next: LanguageCode) => {
@@ -123,7 +126,7 @@ export function ParticipantFlow({ event, origin }: {
     hush();
     run(
       async (signal) => sendDocument(where, await prepareLetter(file), draft && shownCard(draft), signal),
-      (reply) => show(fromDocument(reply, draft !== null))
+      (reply) => { setNameFromPost(false); show(fromDocument(reply, draft !== null)); }
     );
   };
   const confirm = (current: Draft) => {
@@ -134,7 +137,9 @@ export function ParticipantFlow({ event, origin }: {
         savedBadge.write(event.id, cardId);
         savedCaptions.write(cardId, current.captions);
         if (claimToken) claims.write(cardId, { token: claimToken });
-        if (cameFrom) giveToBadge(cameFrom.from, cardId);
+        // Someone else may have spoken instead, and then the post is not theirs.
+        const same = cameFrom?.fullNameEn.trim().toLowerCase() === shownCard(current).fullNameEn.trim().toLowerCase();
+        if (cameFrom && (nameFromPost || same)) giveToBadge(cameFrom.from, cardId);
         setSent({ cardId, sentEarlier, justSent: true });
       }
     );
@@ -169,7 +174,7 @@ export function ParticipantFlow({ event, origin }: {
           key={draft.token}
           event={event}
           draft={draft}
-          fromPost={cameFrom !== null}
+          fromPost={nameFromPost}
           playing={player.playing}
           loadingSound={loadingSound}
           soundFailed={soundFailed}
@@ -195,7 +200,7 @@ export function ParticipantFlow({ event, origin }: {
             language={language}
             details={detailFields(event.themeConfig.fields)}
             onTap={player.unlock}
-            onRecorded={(audio) => run((signal) => sendVoice(where, audio, signal), (reply) => show(fromVoice(reply)))}
+            onRecorded={(audio) => run((signal) => sendVoice(where, audio, signal), (reply) => { setNameFromPost(false); show(fromVoice(reply)); })}
             onLetter={sendLetter}
             onLanguage={fixedLanguage ? undefined : pickLanguage}
           />
