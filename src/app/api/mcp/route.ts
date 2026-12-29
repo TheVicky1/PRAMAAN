@@ -60,6 +60,12 @@ export async function GET(): Promise<NextResponse> {
 }
 
 export async function POST(request: Request): Promise<NextResponse> {
+  const session = await getAuthenticatedOrganiser();
+  const hasApiKey = verifyMcpApiKey(request);
+  if (!session && !hasApiKey) {
+    return jsonRpcError(null, -32001, "Unauthorized MCP client", 401);
+  }
+
   let payload: JsonRpcRequest;
   try {
     payload = (await request.json()) as JsonRpcRequest;
@@ -74,12 +80,6 @@ export async function POST(request: Request): Promise<NextResponse> {
   const rpcId = payload.id ?? null;
   if (payload.jsonrpc !== "2.0" || typeof payload.method !== "string") {
     return jsonRpcError(rpcId, -32600, "Invalid JSON-RPC 2.0 request", 400);
-  }
-
-  const session = await getAuthenticatedOrganiser();
-  const hasApiKey = verifyMcpApiKey(request);
-  if (!session && !hasApiKey) {
-    return jsonRpcError(rpcId, -32001, "Unauthorized MCP client", 401);
   }
 
   switch (payload.method) {
