@@ -15,6 +15,7 @@ import { CONSENT_STEP, EMPTY_ANSWER, REVIEW_STEP, losesAnswers, toParts, withLan
 import { finishDraft, isFinished, loadDraft, saveDraft, sentLink } from "./draft-store";
 import { ItemStep } from "./ItemStep";
 import { ReviewStep } from "./ReviewStep";
+import { SendingNames } from "./SendingNames";
 
 const SAVE_AFTER_MS = 300;
 const LEAVE = backFrom("/agnipariksha/submit");
@@ -137,13 +138,7 @@ export function SubmitFlow() {
   };
 
   if (busy) {
-    return (
-      <div role="status" className="fill flex flex-col justify-center">
-        <h1 className="font-display text-[clamp(2.25rem,6vw,3.75rem)] leading-tight">Sending your names</h1>
-        <p className="mt-4 text-xl leading-snug">Keep this page open. On a slow connection it can take a minute.</p>
-        <div aria-hidden="true" className="mt-8 h-7 animate-pulse bg-[url(/art/border.svg)] bg-[length:33.6px_28px] bg-repeat-x motion-reduce:animate-none" />
-      </div>
-    );
+    return <SendingNames draft={draft} />;
   }
 
   if (draft.step >= REVIEW_STEP) {

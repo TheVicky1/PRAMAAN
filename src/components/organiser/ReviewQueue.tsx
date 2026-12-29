@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState, type KeyboardEvent } from "react";
+import { QueueOutline } from "@/components/app/Outlines";
 import { htmlLang } from "@/lib/languages";
 import { LANGUAGE_BY_CODE, type CardRecord } from "@/types/pramaan";
 import { listCards, setCardStatus, toApiError, OrganiserApiError, type CardAction } from "./organiser-api";
@@ -142,7 +143,7 @@ export function ReviewQueue({ eventId, fields = [], onWaiting }: {
   }
 
   if (!cards || !chosen) {
-    return loadError ? <Problem error={loadError} onRetry={load} /> : <p role="status" className="text-lg text-ink-soft">Loading cards…</p>;
+    return loadError ? <Problem error={loadError} onRetry={load} /> : <QueueOutline />;
   }
 
   const groups = groupCards(cards);

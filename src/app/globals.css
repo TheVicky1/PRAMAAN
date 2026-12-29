@@ -46,6 +46,18 @@
   --animate-shine: shine 2.4s ease-in-out infinite;
   --animate-rays: spin 60s linear infinite;
 
+  --animate-sound: sound 900ms ease-in-out infinite;
+  --animate-outline-in: outline-in 300ms 200ms both;
+
+  @keyframes sound {
+    0%, 100% { transform: scaleY(0.35); }
+    50% { transform: scaleY(1); }
+  }
+
+  @keyframes outline-in {
+    from { opacity: 0; }
+  }
+
   /* A badge hanging from its lanyard. */
   @keyframes swing {
     0%, 100% { transform: rotate(-3deg); }
