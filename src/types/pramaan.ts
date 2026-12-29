@@ -92,7 +92,23 @@ export interface EventShareConfig {
 export interface EventThemeConfig {
   primaryColor: string;
   accentColor: string;
-  badgeStyle: "minimal" | "modern" | "classic" | "woven" | "arch" | "bold";
+  badgeStyle:
+    | "minimal"
+    | "modern"
+    | "classic"
+    | "woven"
+    | "arch"
+    | "bold"
+    | "naam"
+    | "stub"
+    | "editorial"
+    | "kaarigari"
+    | "roleblock"
+    | "generative"
+    | "terminal"
+    | "sticker"
+    | "diagonal"
+    | "pass";
   /** Details shown for each person, such as "college" or "role". */
   fields: string[];
   /** One language for every badge. Missing means each person's own language. */
