@@ -3,9 +3,10 @@
 import { useState } from "react";
 import { LANGUAGE_SAMPLES } from "@/components/marketing/language-samples";
 import { FOCUS, PRIMARY } from "@/components/organiser/ui";
+import { LanguagePicker } from "@/components/participate/LanguagePicker";
 import { Notice } from "@/components/participate/ui";
 import { ANSWER_LIMIT } from "@/lib/post/posts";
-import { SUPPORTED_LANGUAGES, type LanguageCode } from "@/types/pramaan";
+import type { LanguageCode } from "@/types/pramaan";
 import { newDesign } from "./design";
 import { ownEvent } from "./made";
 import { Mic } from "./Mic";
@@ -51,12 +52,7 @@ export function TalkStep({ eventName, language, onLanguage, site, busy, problem,
         <Heading>{eventName ? `What happened at ${eventName}?` : "What happened at your event?"}</Heading>
         <p className="mt-5 max-w-[34ch] text-2xl leading-snug">Talk for 20 seconds, like you’re telling a friend. You’ll get a finished post.</p>
         {onLanguage && (
-          <p className="mt-6 text-xl">
-            <label htmlFor="post-language">I’ll speak in </label>
-            <select id="post-language" value={language} disabled={busy} onChange={(change) => onLanguage(change.target.value as LanguageCode)} className={`cursor-pointer rounded-lg border-2 border-ink bg-white px-3 py-2 font-native text-lg font-semibold ${FOCUS}`}>
-              {SUPPORTED_LANGUAGES.map(({ code, nativeName, englishName }) => <option key={code} value={code}>{nativeName} ({englishName})</option>)}
-            </select>
-          </p>
+          <div className="mt-6"><LanguagePicker language={language} disabled={busy} onLanguage={onLanguage} /></div>
         )}
         <div className="mt-9 flex max-w-[32rem] flex-col items-center gap-5 sm:items-start">
           {typing
