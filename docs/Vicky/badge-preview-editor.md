@@ -81,3 +81,21 @@ This document records **what** was built, **how** every piece works internally, 
 - Reuses `shrink()` (resizing PNG/JPEG/WebP on an offscreen `<canvas>` down to `MAX_LOGO_DATA_URL_LENGTH`, rejecting SVGs to prevent embedded scripts) and supports multi-file selection (`<input multiple>`), individual removal, and full drag-and-drop placement on the Badge Preview.
 - Both **Upload image** and **+ Add partner logo** share identical `SECONDARY` button styling for visual consistency.
 
+### 3.4 Create Event Share Settings Modal & LinkedIn/X Prefill (`EventStudio.tsx`, `SocialShareKit.tsx`, `captions.ts`)
+- Clicking **Create event** validates the form (`reportValidity()`) and opens a centered modal (`role="dialog"`, `aria-modal="true"`) featuring:
+  - **LinkedIn** `role="switch"` toggle (default `ON`)
+  - **X (Twitter)** `role="switch"` toggle (default `ON`)
+  - **Post message** `<textarea>` prefilled with *"Excited to be part of \<Event Name\>! Here is my official badge."* (editable by the organiser, max 500 chars)
+  - **Back** and **Confirm & create event** buttons
+- On the participant side (`SocialShareKit.tsx`):
+  - Reads `event.themeConfig.shareConfig` (defaulting to both `true` for older events without `shareConfig`).
+  - Prefills the participant's editable caption `<textarea>` with the organiser's `postMessage` + event hashtag/handles.
+  - Hides the **LinkedIn** button if `linkedin === false` and hides the **X** button (and X character-count warning) if `x === false`.
+- **LinkedIn Composer Fix (`captions.ts`):** Switched to `https://www.linkedin.com/feed/?shareActive=true&text=${encodeURIComponent(`${caption.trim()}\n\n${link}`)}` (matching Post Studio's `platforms.ts`) so the full post message and event link appear directly inside LinkedIn's composer. Clicking **LinkedIn** or **X** also triggers an automatic PNG download of the privacy-safe badge image (`saveFile`) so participants can attach it in one click.
+
+### 3.5 Approved Participant Page Redesign (`SentStep.tsx` & `SocialShareKit.tsx`)
+Reorganized `/participate/[eventId]` (when `status === "valid"`) from an uneven 2-column stack into **3 clear horizontal bands**:
+1. **Band 1 — Hero Status & Official Badge:** Left column pairs the bilingual approval heading, **Make your post** / **My badges**, and **Download your official badge** (`Download PDF to print`, `Download picture`); right column frames the lanyard-mounted QR `IdCard` in `hand-drawn bg-mist`.
+2. **Band 2 — Share Card (`Tell people you're going`):** Self-contained white `hand-drawn` card with balanced `0.9fr / 1.1fr` split between the lanyard-mounted `SharePicture` and the caption/share controls.
+3. **Band 3 — Utility Row & Footer:** `SaveBadge` and `HelpDesk` sit evenly side-by-side (`md:grid-cols-2`), followed by a quiet footer strip for **Make another badge**.
+
