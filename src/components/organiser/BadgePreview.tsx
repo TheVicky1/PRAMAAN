@@ -59,8 +59,8 @@ export function BadgePreview({ event, issuerName, sampleLanguage = "ta-IN", hold
 }) {
   const { primaryColor, accentColor, badgeStyle, fields, hostName, partnerLogos = [] } = event.themeConfig;
   const layout = safeLayout(event.themeConfig.layout ?? {});
-  // On a real badge the name and the issuer stay where the design puts them, so neither can be pushed off the card.
-  const placed = (id: "name" | "issuer") => (holder && layout[id] ? { ...layout[id], x: 0, y: 0 } : layout[id]);
+  // Outside the editor the name and the issuer stay where the design puts them, so neither can be pushed off the card.
+  const placed = (id: "name" | "issuer") => (!editable && layout[id] ? { ...layout[id], x: 0, y: 0 } : layout[id]);
   const language = holder?.languageCode ?? event.themeConfig.language ?? sampleLanguage;
   const onPrimary = readableText(primaryColor);
   const person = LANGUAGE_SAMPLES[language];

@@ -2,6 +2,7 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { BadgePreview, type BadgeHolder } from "@/components/organiser/BadgePreview";
+import type { BadgeEditorActions } from "@/components/organiser/EditableSlot";
 import { layoutTexts, safeLayout } from "@/lib/events/layout-safety";
 import { ThemeSchema } from "@/lib/events/theme";
 import { assertNotGovIdLookalike, GovIdBlockedError } from "@/lib/safety/gov-id-guard";
@@ -22,12 +23,15 @@ const HOLDER: BadgeHolder = {
   fields: { college: "Govt. Arts College" },
 };
 
-const badge = (layout: BadgeLayout, holder?: BadgeHolder) =>
+const EDITOR: BadgeEditorActions = { selectedId: null, onSelect() {}, onMove() {}, onEditText() {}, onDelete() {} };
+
+const badge = (layout: BadgeLayout, holder?: BadgeHolder, editable?: BadgeEditorActions) =>
   renderToStaticMarkup(
     createElement(BadgePreview, {
       issuerName: "Sangam Club",
       event: { name: "Sangam Tech Fest", logoUrl: null, themeConfig: { ...THEME, layout } },
       holder,
+      editable,
     })
   );
 
@@ -83,7 +87,22 @@ describe("a badge drawn from an old or hand-made theme", () => {
     expect(html).toContain("translate(12px, 0px)");
   });
 
-  it("still lets the organiser move them in the sample", () => {
-    expect(badge({ name: { x: 20, y: 10 } })).toContain("translate(20px, 10px)");
+  it("keeps them in place on the sample shown on the public event page too", () => {
+    const html = badge({ name: { x: 180, y: 240 }, issuer: { x: -150, y: -200 } });
+    expect(html).not.toContain("translate(180px, 240px)");
+    expect(html).not.toContain("translate(-150px, -200px)");
+    expect(html).toContain("Issued by Sangam Club");
+  });
+
+  it("still lets the organiser drag them inside the editor", () => {
+    expect(badge({ name: { x: 20, y: 10 } }, undefined, EDITOR)).toContain("translate(20px, 10px)");
+  });
+
+  it("gives the name and the issuer no delete button in the editor", () => {
+    const html = badge({}, undefined, EDITOR);
+    expect(html).toContain('aria-label="Delete Event title"');
+    expect(html).not.toContain('aria-label="Delete Holder name"');
+    expect(html).not.toContain('aria-label="Delete Issuer"');
+    expect(html).not.toContain('aria-label="Edit Issuer"');
   });
 });
