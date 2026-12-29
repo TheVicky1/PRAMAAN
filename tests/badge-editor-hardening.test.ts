@@ -1,0 +1,44 @@
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { describe, expect, it, vi } from "vitest";
+import { shareLinks } from "@/components/card/captions";
+import { BadgeLanyard } from "@/components/organiser/BadgeLanyard";
+import { BadgePreview } from "@/components/organiser/BadgePreview";
+import { ThemeSchema } from "@/lib/events/theme";
+import type { EventThemeConfig } from "@/types/pramaan";
+
+vi.mock("next/navigation", () => ({
+  usePathname: () => "/app/participant",
+  useSearchParams: () => new URLSearchParams(),
+}));
+
+const BASE_THEME: EventThemeConfig = {
+  primaryColor: "#7A1C1C",
+  accentColor: "#D9A404",
+  badgeStyle: "classic",
+  fields: ["college", "role"],
+  language: "hi-IN",
+  hostName: "rydo",
+};
+
+describe("ThemeSchema badge layout, partner logos, and shareConfig validation", () => {
+  it("accepts valid layout offsets, partner logos, and shareConfig", () => {
+    const parsed = ThemeSchema.safeParse({
+      ...BASE_THEME,
+      partnerLogos: ["https://example.com/partner-1.png", "https://example.com/partner-2.png"],
+      shareConfig: {
+        linkedin: true,
+        x: false,
+        postMessage: "Excited to join Anvil Hackathon!",
+      },
+      layout: {
+        logo: { x: 12, y: -8 },
+        "partner-logo:0": { x: -24, y: 10 },
+        name: { x: 0, y: 16, text: "Sample Preview Name" },
+        "custom:tagline": { x: 0, y: 40, text: "Mentor Pass" },
+      },
+    });
+    expect(parsed.success).toBe(true);
+  });
+
+  it("rejects out-of-bounds layout offsets and excessive partner logos", () => {
