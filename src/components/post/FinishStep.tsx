@@ -92,7 +92,8 @@ export function FinishStep({ made, canUndo, facts, angle, voice, about, platform
   const moving = kind === "video" && video !== null;
   /** What gets shared or saved. */
   const chosen = moving ? (video instanceof File ? video : null) : file;
-  const canSend = moving && video instanceof File ? Boolean(navigator.canShare?.({ files: [video], text: "" })) : canShare;
+  // Asked with an empty file while the video is being made, so the button does not come and go.
+  const canSend = moving ? Boolean(navigator.canShare?.({ files: [video instanceof File ? video : new File([], "post.mp4", { type: "video/mp4" })], text: "" })) : canShare;
   const [thing, waiting] = moving ? ["video", "Making your video…"] : ["picture", "Getting the picture ready…"];
 
   const setDesign = (next: Design, group: string | null = null) => onMade((now) => ({ ...now, design: next }), group);
