@@ -1,7 +1,7 @@
 import type { BadgeHolder } from "@/components/organiser/BadgePreview";
 import { contrast, readableText } from "@/components/organiser/badge-colors";
 import type { PublicEvent } from "@/lib/events/public-event";
-import type { Angle, Platform } from "@/lib/post/posts";
+import type { Platform, PostKind } from "@/lib/post/posts";
 import { PLATFORM } from "./platforms";
 
 export const TEMPLATES = [
@@ -16,7 +16,7 @@ export const TEMPLATES = [
 export type TemplateId = (typeof TEMPLATES)[number]["id"];
 
 /** Each kind of post starts with its own look, so the four never look alike. */
-export const FIRST_LOOK: Record<Angle, TemplateId> = { story: "story", proud: "burst", funny: "bubble", thanks: "note" };
+export const FIRST_LOOK: Record<PostKind, TemplateId> = { story: "story", proud: "burst", funny: "bubble", thanks: "note", going: "name" };
 
 export const FONTS = {
   painted: "Painted",
