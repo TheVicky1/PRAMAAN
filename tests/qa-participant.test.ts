@@ -115,7 +115,7 @@ describe("a letter added to a spoken badge", () => {
   });
   const nothing = () => {};
   const check = (draft: ReturnType<typeof fromDocument>) =>
-    renderToStaticMarkup(h(CheckStep, { event, draft, playing: false, loadingSound: false, soundFailed: false, onHear: nothing, onTap: nothing, onChange: nothing, onConfirm: nothing, onCorrection: nothing, onType: nothing, onLetter: nothing, onRestart: nothing }));
+    renderToStaticMarkup(h(CheckStep, { mode: "check", onMode: nothing, event, draft, playing: false, loadingSound: false, soundFailed: false, onHear: nothing, onTap: nothing, onChange: nothing, onConfirm: nothing, onCorrection: nothing, onType: nothing, onLetter: nothing, onRestart: nothing }));
 
   it("says the names match", () => {
     expect(letterNote(reply(0.93))).toBe("The name on your letter matches the name you said.");
