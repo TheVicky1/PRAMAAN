@@ -1,6 +1,8 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { knownLanguage, pickedLanguage } from "@/components/app/language";
+import { giveToBadge, handoffFor, type Handoff } from "@/components/post/visit-store";
 import type { PublicEvent } from "@/lib/events/public-event";
 import { claims } from "@/components/participant/claims";
 import type { LanguageCode } from "@/types/pramaan";
@@ -9,7 +11,7 @@ import { afterCorrection, afterTyping, detailFields, fromDocument, fromVoice, sa
 import { forgetBadge } from "./forget";
 import { LanguageStep } from "./LanguageStep";
 import { prepareLetter } from "./letter";
-import { confirmCard, getReadBack, sendCorrection, sendDocument, sendVoice } from "./participate-api";
+import { confirmCard, getReadBack, sendCorrection, sendDocument, sendName, sendVoice } from "./participate-api";
 import { SentStep } from "./SentStep";
 import { SpeakStep } from "./SpeakStep";
 import { LINK, Notice, StepTitle } from "./ui";
@@ -27,11 +29,28 @@ export function ParticipantFlow({ event, origin }: {
   const [sent, setSent] = useState<{ cardId: string; sentEarlier: boolean; justSent: boolean } | null>(null);
   const player = usePlayer();
   const { busy, problem, retry, run, reset } = useRequest();
+  const [ready, setReady] = useState(false);
+  /** The post this name came from. It joins the badge once the badge is sent. */
+  const [cameFrom, setCameFrom] = useState<Handoff | null>(null);
+  const startFrom = (given: Handoff) => {
+    setCameFrom(given);
+    run(
+      (signal) => sendName({ eventId: event.id, languageCode: fixedLanguage ?? given.languageCode }, given, signal),
+      (reply) => show(fromVoice(reply))
+    );
+  };
 
   // The phone's memory is only readable after the page has loaded.
   useEffect(() => {
     const cardId = savedBadge.read(event.id);
     if (cardId) setSent({ cardId, sentEarlier: false, justSent: false });
+    else {
+      const given = handoffFor(event.id);
+      setLanguage(fixedLanguage ?? given?.languageCode ?? knownLanguage());
+      if (given) startFrom(given);
+    }
+    setReady(true);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once, when the page opens
   }, [event.id]);
 
   const sound = useRef<AbortController | null>(null);
@@ -76,6 +95,13 @@ export function ParticipantFlow({ event, origin }: {
     hush();
     reset();
     setDraft(null);
+    setCameFrom(null);
+  };
+
+  const pickLanguage = (next: LanguageCode) => {
+    pickedLanguage.write(next);
+    reset();
+    setLanguage(next);
   };
 
   if (sent) {
@@ -83,13 +109,13 @@ export function ParticipantFlow({ event, origin }: {
       forgetBadge(event.id, sent.cardId);
       restart();
       setSent(null);
-      setLanguage(fixedLanguage);
+      setLanguage(fixedLanguage ?? knownLanguage());
     };
     return <SentStep key={sent.cardId} event={event} origin={origin} {...sent} onAnother={another} />;
   }
 
   if (!language) {
-    return <LanguageStep eventName={event.name} hostName={event.themeConfig.hostName} onChoose={setLanguage} />;
+    return <LanguageStep eventName={event.name} hostName={event.themeConfig.hostName} ready={ready} onChoose={pickLanguage} />;
   }
 
   const where = { eventId: event.id, languageCode: language };
@@ -108,6 +134,7 @@ export function ParticipantFlow({ event, origin }: {
         savedBadge.write(event.id, cardId);
         savedCaptions.write(cardId, current.captions);
         if (claimToken) claims.write(cardId, { token: claimToken });
+        if (cameFrom) giveToBadge(cameFrom.from, cardId);
         setSent({ cardId, sentEarlier, justSent: true });
       }
     );
@@ -142,6 +169,7 @@ export function ParticipantFlow({ event, origin }: {
           key={draft.token}
           event={event}
           draft={draft}
+          fromPost={cameFrom !== null}
           playing={player.playing}
           loadingSound={loadingSound}
           soundFailed={soundFailed}
@@ -162,12 +190,14 @@ export function ParticipantFlow({ event, origin }: {
       ) : (
         <div className="mx-auto max-w-lg">
           <SpeakStep
+            eventName={event.name}
+            hostName={event.themeConfig.hostName}
             language={language}
             details={detailFields(event.themeConfig.fields)}
             onTap={player.unlock}
             onRecorded={(audio) => run((signal) => sendVoice(where, audio, signal), (reply) => show(fromVoice(reply)))}
             onLetter={sendLetter}
-            onChangeLanguage={fixedLanguage ? undefined : () => { reset(); setLanguage(null); }}
+            onLanguage={fixedLanguage ? undefined : pickLanguage}
           />
         </div>
       )}
