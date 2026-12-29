@@ -70,7 +70,6 @@ describe("BadgePreview & BadgeLanyard (TEST_002 Fix #1)", () => {
       createElement(BadgePreview, {
         event: {
           name: "Anvil Hackathon",
-          issuerName: "rydo",
           logoUrl: null,
           themeConfig: {
             ...BASE_THEME,
@@ -87,7 +86,6 @@ describe("BadgePreview & BadgeLanyard (TEST_002 Fix #1)", () => {
       createElement(BadgePreview, {
         event: {
           name: "Anvil Hackathon",
-          issuerName: "rydo",
           logoUrl: null,
           themeConfig: {
             ...BASE_THEME,
