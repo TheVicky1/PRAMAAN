@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { Rays } from "@/components/app/Rays";
 import { BadgeLanyard } from "@/components/organiser/BadgeLanyard";
 import { BadgePreview, type BadgeHolder } from "@/components/organiser/BadgePreview";
 import type { PublicEvent } from "@/lib/events/public-event";
@@ -32,13 +33,6 @@ export const DOING = {
 export type Doing = keyof typeof DOING;
 
 const NEXT_SCRIPT_MS = 1400;
-const RAYS = Array.from({ length: 12 }, (_, ray) => {
-  const at = (part: number) => {
-    const turn = ((ray + part) / 12) * Math.PI * 2;
-    return `${(50 + Math.cos(turn) * 50).toFixed(2)} ${(50 + Math.sin(turn) * 50).toFixed(2)}`;
-  };
-  return `M50 50L${at(0)}L${at(0.5)}z`;
-}).join("");
 
 /** The event's own badge on its lanyard, while Sarvam works on the name. */
 export function MakingBadge({ event, language, doing, holder = null }: {
@@ -71,7 +65,7 @@ export function MakingBadge({ event, language, doing, holder = null }: {
       </div>
       {/* Only to look at. What matters is said in the words beside it. */}
       <div aria-hidden="true" inert className="hand-drawn relative grid min-h-[26rem] justify-items-center overflow-hidden bg-signal px-6 pb-8">
-        <svg viewBox="0 0 100 100" className="absolute left-1/2 top-1/2 size-[90rem] -translate-1/2 animate-rays text-white/45 motion-reduce:animate-none"><path d={RAYS} fill="currentColor" /></svg>
+        <Rays />
         <div className="relative w-full max-w-[19rem] origin-[50%_-8rem] animate-swing self-center motion-reduce:animate-none lg:max-w-[22rem]">
           {/* The straps go on up to the top edge, so the badge hangs from something. */}
           {(["-ml-[26px]", "ml-[10px]"] as const).map((place) => (
