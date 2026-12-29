@@ -106,3 +106,19 @@
 
 ---
 
+### P3 — Low Severity / Polish
+
+#### 7. `/app/participant` Initial SSR HTML Has No `<h1>`
+- **Location:** `src/components/participant/ParticipantHome.tsx`
+- **Observed:** Live probe `GET /app/participant` returned `200` with `h1='(no h1)'` on initial SSR because `ParticipantHome` renders a client loading state before `GET /api/participant/me` resolves. Adding a static `<h1>My badges</h1>` during loading improves accessibility and SEO.
+
+#### 8. `/yatra` (Naam Yatra) Still Not Linked in `/app` Navigation
+- **Location:** `src/components/app/platform-links.ts`
+- **Observed:** `/yatra` renders cleanly (`200`), but is not directly linked from `/app`, making it harder for hackathon judges to discover.
+
+#### 9. Standalone Post Studio (`/post`) Does Not Yet Mirror `event.themeConfig.shareConfig`
+- **Location:** `src/components/post/FinishStep.tsx`
+- **Observed:** `SocialShareKit` respects the organiser's `linkedin` / `x` toggles and `postMessage` template, whereas the standalone Post Studio (`/post`) always lists all 4 platforms (`linkedin`, `whatsapp`, `x`, `instagram`).
+
+---
+
