@@ -12,7 +12,7 @@ const STYLE: Record<Platform, { bar: string; body: string; captionFirst: boolean
 };
 
 /** Roughly how the post will look, with the caption cut where the platform cuts it. */
-export function PostFrame({ platform, name, caption, voice, language, link, children }: {
+export function PostFrame({ platform, name, caption, voice, language, link, whole = false, children }: {
   platform: Platform;
   name: string;
   caption: string;
@@ -20,11 +20,13 @@ export function PostFrame({ platform, name, caption, voice, language, link, chil
   language: LanguageCode;
   /** As it shows in the post, or null when the platform gets none. */
   link: string | null;
+  /** The caption to its end, as it reads after someone taps "more". */
+  whole?: boolean;
   children: ReactNode;
 }) {
   const style = STYLE[platform];
   const letters = [...caption.trim()];
-  const folded = letters.length > PLATFORM[platform].folds;
+  const folded = !whole && letters.length > PLATFORM[platform].folds;
   // Cut between words, so half a hashtag is never left over.
   const start = letters.slice(0, PLATFORM[platform].folds).join("").replace(/\s+\S*$/, "");
   const words = (

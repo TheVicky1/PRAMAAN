@@ -19,6 +19,7 @@ import { Picture } from "./Picture";
 import { PictureEditor } from "./PictureEditor";
 import { PLATFORM, lettersOver, openLink, postText } from "./platforms";
 import { PostFrame } from "./PostFrame";
+import { Clip, PostPreview } from "./PostPreview";
 import { ScaledPicture } from "./ScaledPicture";
 import { TalkingPost } from "./TalkingPost";
 
@@ -50,6 +51,7 @@ export function FinishStep({ made, canUndo, facts, angle, voice, about, platform
   const [problem, setProblem] = useState<string | null>(null);
   const [wantsPhoto, setWantsPhoto] = useState(false);
   const [message, setMessage] = useState("");
+  const [previewing, setPreviewing] = useState(false);
   const [picture, setPicture] = useState<{ key: string; file: File } | null>(null);
   const [failed, setFailed] = useState(false);
   const [canShare, setCanShare] = useState(false);
@@ -202,6 +204,7 @@ export function FinishStep({ made, canUndo, facts, angle, voice, about, platform
             <button type="button" onClick={() => void open()} disabled={!chosen} className={canSend ? SECONDARY : `${PRIMARY} py-3.5! text-xl!`}>{chosen || (failed && !moving) ? `Post on ${shape.name}` : waiting}</button>
             <button type="button" onClick={() => chosen && saveFile(chosen)} disabled={!chosen} className={SECONDARY}>Save {thing}</button>
             <button type="button" onClick={() => void copyOnly()} className={SECONDARY}>Copy caption</button>
+            <button type="button" onClick={() => setPreviewing(true)} className={SECONDARY}>Preview</button>
           </div>
           {/* Both videos sit under the one Video choice, so there is a single place to look. */}
           {kind === "video" && (
@@ -212,6 +215,11 @@ export function FinishStep({ made, canUndo, facts, angle, voice, about, platform
           )}
           <p role="status" className={message ? "text-lg leading-snug" : "sr-only"}>{message}</p>
           {failed && <Notice>The picture could not be made. Change something and it will try again.</Notice>}
+          {previewing && (
+            <PostPreview platform={platform} name={facts.holder.fullNameEn || "You"} caption={caption} voice={voice} language={about.languageCode} link={platform === "instagram" ? null : link.replace(/^https?:\/\//, "")} onClose={() => setPreviewing(false)}>
+              {moving && video instanceof File ? <Clip file={video} /> : <ScaledPicture design={design} facts={facts} platform={platform} />}
+            </PostPreview>
+          )}
         </section>
 
         <section aria-labelledby="change-heading" className="order-4 space-y-4 rounded-2xl border-[3px] border-ink bg-signal p-5 sm:p-6">
