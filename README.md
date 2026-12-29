@@ -175,16 +175,18 @@ Agnipariksha evaluates ~25 consented volunteers (~300 items across 5+ languages)
 
 > Indian-language text is always sent in **native script** (never romanised). Odia uses `od-IN` for Translate/TTS and `or-IN` for `saaras:v4` realtime STT.
 
-- [ ] Hindi (`hi-IN`)
-- [ ] Tamil (`ta-IN`)
-- [ ] Telugu (`te-IN`)
-- [ ] Kannada (`kn-IN`)
-- [ ] Malayalam (`ml-IN`)
-- [ ] Bengali (`bn-IN`)
-- [ ] Marathi (`mr-IN`)
-- [ ] Gujarati (`gu-IN`)
-- [ ] Punjabi (`pa-IN`)
-- [ ] Odia (`od-IN` / `or-IN`)
+- [x] Hindi (`hi-IN`)
+- [x] Tamil (`ta-IN`)
+- [ ] Telugu (`te-IN`): the flow works, but the name came out as one word (లక్ష్మీరెడ్డి for లక్ష్మి రెడ్డి)
+- [x] Kannada (`kn-IN`)
+- [ ] Malayalam (`ml-IN`): the flow works, but the name came out wrong (അണു നായർ for അനൂപ് നായർ)
+- [x] Bengali (`bn-IN`)
+- [x] Marathi (`mr-IN`)
+- [x] Gujarati (`gu-IN`)
+- [x] Punjabi (`pa-IN`)
+- [x] Odia (`od-IN` / `or-IN`)
+
+Checked on 29 Dec 2026 with one synthetic speech clip for each language, on a local build with real Sarvam calls. Details: [docs/Mahak/issue-19.md](docs/Mahak/issue-19.md).
 
 ---
 
