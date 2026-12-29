@@ -108,11 +108,19 @@ export function fitSize(text: string, largest: number, width: number, lines: num
   return Math.min(largest, width / (longest * each), room / (Math.max(1, letters(text)) * each));
 }
 
+/** How much taller each badge design is than the plain one, measured on the drawn badge. */
+const EXTRA_HEIGHT: Partial<Record<string, number>> = {
+  naam: 54, stub: 49, editorial: 59, kaarigari: 110, roleblock: 59, generative: 92, terminal: 68, diagonal: 28, pass: 31,
+};
+
 /** A badge grows with its text, so a wordy one is drawn narrower to stay inside `height` units. */
 function badgeSize({ event, holder }: PictureFacts, largest: number, height: number): number {
   const linesOf = (text: string, perLine: number) => Math.ceil(Math.max(1, letters(text) * (letterWidth(text) / 0.6)) / perLine);
   const names = holder.fullNameNative.split(/\s+/).reduce((total, word) => total + linesOf(word, 14), 0);
-  const drawn = 270 + (event.logoUrl ? 60 : 0) + (event.themeConfig.hostName ? 25 : 0) + linesOf(event.name, 20) * 30 + names * 32 + linesOf(holder.fullNameEn, 26) * 28 - 90;
+  const { badgeStyle, partnerLogos, layout, hostName } = event.themeConfig;
+  const added = Object.entries(layout ?? {}).filter(([id, item]) => id.startsWith("custom:") && !item.hidden);
+  const extras = (EXTRA_HEIGHT[badgeStyle] ?? 0) + (partnerLogos?.length ? 52 : 0) + added.reduce((total, [, item]) => total + 12 + linesOf(item.text ?? "", 26) * 24, 0);
+  const drawn = extras + 270 + (event.logoUrl ? 60 : 0) + (hostName ? 25 : 0) + linesOf(event.name, 20) * 30 + names * 32 + linesOf(holder.fullNameEn, 26) * 28 - 90;
   return Math.min(largest, (height / drawn) * 352);
 }
 

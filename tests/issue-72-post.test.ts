@@ -379,6 +379,28 @@ describe("the design", () => {
     expect(named("வெங்கடநாராயணசுப்பிரமணியன்")).toBeLessThan(named("ராவ்"));
   });
 
+  it("draws the taller badge designs narrower, and makes room for added text and logos", () => {
+    const size = (theme: Partial<typeof event.themeConfig> & { layout?: object; partnerLogos?: string[] }) => {
+      // A long name, so that no design reaches its largest size.
+      const themeConfig = { ...event.themeConfig, ...theme } as typeof event.themeConfig;
+      return layersOf(newDesign("badge"), { ...facts, event: { ...event, name: "National Student Innovation Hackathon 2026", themeConfig } }).find(({ id }) => id === "badge")!.size;
+    };
+    const plain = size({ badgeStyle: "modern" });
+    for (const badgeStyle of ["naam", "stub", "editorial", "kaarigari", "roleblock", "generative", "terminal", "diagonal", "pass"] as const) {
+      expect(size({ badgeStyle }), badgeStyle).toBeLessThan(plain);
+    }
+    expect(size({ layout: { "custom:1": { x: 0, y: 0, text: "Bring your laptop" } } })).toBeLessThan(size({}));
+    expect(size({ layout: { "custom:1": { x: 0, y: 0, text: "Bring your laptop", hidden: true } } })).toBe(size({}));
+    expect(size({ partnerLogos: ["https://example.com/logo.png"] })).toBeLessThan(size({}));
+  });
+
+  it("leaves out the empty space of a full badge on a post", () => {
+    const signature = { ...event, themeConfig: { ...event.themeConfig, badgeStyle: "naam" as const } };
+    const badgeOf = (hideDetails: boolean) => renderToStaticMarkup(h(BadgePreview, { event: signature, issuerName: event.issuerName, holder, hideDetails }));
+    expect(badgeOf(false)).toContain("min-h-[32rem]");
+    expect(badgeOf(true)).not.toContain("min-h-[32rem]");
+  });
+
   it("draws a wordy badge narrower, so it stays clear of the headline", () => {
     const size = (name: string) => layersOf(newDesign("badge"), { ...facts, event: { ...event, name } }).find(({ id }) => id === "badge")!.size;
     expect(size("Sri Venkateswara Engineering College Annual Innovation Hackathon 2026")).toBeLessThan(size("Hack Night"));
