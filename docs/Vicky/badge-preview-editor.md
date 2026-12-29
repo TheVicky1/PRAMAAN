@@ -227,3 +227,32 @@ npm test           -> vitest run      (58 passed test files, 1,019/1,019 passed 
 
 ---
 
+## 9. Forensic Hardening & Loophole Remediation (`TEST_002` — All 9 Fixes)
+
+Following the second live DB-connected smoke test (`TEST_002.md`), 9 subtle edge cases and loopholes (1 P1, 5 P2, 3 P3) were identified and fixed across the editor, share kit, post studio, and participant pages:
+
+### 9.1 Real Participant Name Protection (P1 — `BadgePreview.tsx`)
+- **Problem:** Double-clicking the sample name in the Event Studio saved `themeConfig.layout.name.text`, which was previously evaluated via `layout.name?.text ?? nameEn` even when rendering real participant badges (`holder` present).
+- **Fix:** Scoped `layout.name.text` strictly to preview mode (`const displayEn = holder ? nameEn : (layout.name?.text ?? nameEn)`). Positional `x`/`y` layout offsets continue to apply to issued badges, while real participant names are guaranteed never to be overwritten.
+
+### 9.2 Partner Logo Re-Indexing on Delete (P2 — `EventStudio.tsx`)
+- **Problem:** Removing a partner logo shifted subsequent logos to lower array indices while `layout["partner-logo:<index>"]` remained tied to the old index, moving the wrong logo and leaving orphaned keys.
+- **Fix:** Added `updatePartnerLogos(next)` in `EventStudio.tsx` to match surviving logo URLs to their previous indices, preserve each logo's exact `(x, y)` offset at its new index, and prune any removed `partner-logo:*` entries.
+
+### 9.3 Mobile Touch Drag Stability (P2 — `EditableSlot.tsx`)
+- **Problem:** Touch-dragging elements vertically on phones could trigger browser scroll and cancel pointer events without clearing `dragRef`.
+- **Fix:** Added Tailwind `touch-none` (`touch-action: none`) when `!editing` and wired `onPointerCancel={onPointerUp}` so touch gestures never fight page scroll or leave stuck drag state.
+
+### 9.4 Keyboard `Escape` Dismissal for Share Modal (P2 — `EventStudio.tsx`)
+- **Problem:** The Create Event Share Settings Modal supported backdrop clicks and the **Back** button, but did not dismiss on `Escape`.
+- **Fix:** Registered a `keydown` `useEffect` listener closing `shareModalOpen` on `Escape` whenever `!busy`.
+
+### 9.5 Dynamic Helper Copy & Race-Free LinkedIn Sharing (P2 — `SocialShareKit.tsx`)
+- **Problem:** Helper copy hardcoded mentions of LinkedIn and X even if both toggles were `OFF`, and `openLinkedin()` fired `copy()` and `download()` concurrently, creating a `setMessage()` race.
+- **Fix:** Made helper copy dynamically reflect `showLinkedin` and `showX`, and refactored `openLinkedin()` into a sequential `async` handler that completes the PNG download and clipboard backup before setting a single deterministic status message.
+
+### 9.6 Accessibility, Discoverability & Post Studio Parity (P3 — `ParticipantHome.tsx`, `/app`, `FinishStep.tsx`)
+- **SSR `<h1>` on `/app/participant`:** Rendered `<PageTitle>My badges</PageTitle>` during the initial loading state of `ParticipantHome.tsx` (verified live: `PARTICIPANT_H1=True`).
+- **Naam Yatra Discovery on `/app`:** Added `"Try Naam Yatra"` (`/yatra`) to the `"Just looking?"` quick-start strip in `src/app/app/page.tsx` (verified live: `APP_YATRA=True`).
+- **Share Toggle Parity in Post Studio:** Filtered `PLATFORMS` in `src/components/post/FinishStep.tsx` against `facts.event.themeConfig?.shareConfig` (`linkedin !== false`, `x !== false`) with automatic fallback to the first enabled platform if the current selection is disabled.
+
