@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { cache } from "react";
+import { ServiceUnavailable } from "@/components/app/ServiceUnavailable";
 import { ParticipantFlow } from "@/components/participate/ParticipantFlow";
 import { loadPublicEvent } from "@/lib/events/public-event";
 import { siteOrigin } from "@/lib/events/site-origin";
@@ -19,7 +20,17 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 }
 
 export default async function ParticipatePage({ params }: Props) {
-  const event = await loadEvent((await params).eventId);
+  let event;
+  try {
+    event = await loadEvent((await params).eventId);
+  } catch {
+    return (
+      <ServiceUnavailable
+        title="This event can’t be opened right now"
+        detail="We couldn’t reach the badge database. Please try opening this link again in a moment."
+      />
+    );
+  }
   if (!event) notFound();
   return <ParticipantFlow event={event} origin={await siteOrigin()} />;
 }

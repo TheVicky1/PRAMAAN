@@ -13,6 +13,13 @@ export async function GET(
     return NextResponse.json({ error: "Invalid verification ID" }, { status: 400 });
   }
 
-  const card = await loadVerifyCard(cardId);
-  return card ? NextResponse.json(card) : NextResponse.json({ error: "Card not found" }, { status: 404 });
+  try {
+    const card = await loadVerifyCard(cardId);
+    return card ? NextResponse.json(card) : NextResponse.json({ error: "Card not found" }, { status: 404 });
+  } catch {
+    return NextResponse.json(
+      { error: "Verification service is temporarily unavailable.", code: "DB_UNAVAILABLE" },
+      { status: 503 }
+    );
+  }
 }
