@@ -106,3 +106,55 @@ Instead of maintaining a separate thumbnail renderer that could drift from the a
 
 ---
 
+## 5. Backwards Compatibility & WCAG Contrast Guarantee
+
+| Check | Status | Details |
+| :--- | :---: | :--- |
+| **Legacy 6 Styles Preserved** | **PASS** | `minimal`, `modern`, `classic`, `woven`, `arch`, and `bold` remain valid in `EventThemeConfig`, `ThemeSchema`, and `BadgePreview.tsx` so all existing PostgreSQL events and legacy tests render identically. |
+| **WCAG AA Contrast (>4.5:1)** | **PASS** | All 10 new `BADGE_DESIGNS` `primaryColor` values pass `contrast(primaryColor, readableText(primaryColor)) > 4.5` (enforced automatically by `tests/issue-16-organiser.test.ts`). |
+| **Unique Design Keys** | **PASS** | All 10 presets have unique `badgeStyle + primaryColor` tuples. |
+| **Zero CORS Tainting on PNG/PDF Export** | **PASS** | All 6 new decorative motifs (`PunchSlot`, `HalftoneBurst`, `KolamMotif`, `BauhausMosaic`, `WaveStrip`, `SealBadge`) are pure inline SVG / CSS with zero external image URLs. |
+
+---
+
+## 6. Verification & Regression Proof
+
+```text
+npm run lint       -> eslint .        (0 errors, 0 warnings)
+npm run typecheck  -> tsc --noEmit    (0 errors)
+npm test           -> vitest run      (63 passed test files, 1,115 / 1,115 passed tests)
+```
+
+### Key Suites Verified
+- `tests/issue-16-organiser.test.ts` (35/35 passed) — `BADGE_DESIGNS` uniqueness, WCAG AA >4.5 contrast across all 10 designs, and legacy style rendering.
+- `tests/badge-editor-hardening.test.ts` (7/7 passed) — `ThemeSchema`, `BadgePreview` real-holder name protection, `BadgeLanyard` inline SVG tinting.
+- `tests/qa-organiser.test.ts` (20/20 passed) — Organiser Event Studio and `EventList` flows.
+- `tests/issue-21-card.test.ts` (27/27 passed) — `IdCard` rendering and exports.
+
+### Live Local Verification (`http://localhost:3006`)
+- Verified `/app/organiser` displays scaled miniature ID cards with hanging lanyards next to each event.
+- Verified `/app/organiser/events/new` renders all 10 signature designs uniformly sized like **Kaarigari**, with smooth curved inner corners in edit mode, draggable/editable/deletable `role-tag` pills, and clean `"PARTICIPANT"` fit inside the **Diagonal** `SealBadge`.
+
+---
+
+## 7. Before vs. After User Experience Summary
+
+| Surface | Before This Update | After This Update |
+| :--- | :--- | :--- |
+| **Organiser Dashboard (`/app/organiser`)** | Small `40×56px` solid color box with no preview of card style, logo, or layout. | Live `74×104px` scaled miniature of the real ID card + theme-matched `BadgeLanyard` for every event. |
+| **Design Picker (`/app/organiser/events/new`)** | 8 basic legacy card presets with uneven heights across styles. | 10 poster-grade conference designs (`Naam`, `Stub`, `Editorial`, `Kaarigari`, `Roleblock`, `Generative`, `Terminal`, `Sticker`, `Diagonal`, `Pass`), all locked to uniform portrait proportions (`min-h-[32rem]`, `scale-[.285]`). |
+| **Edit Mode Visual Polish** | Inner colored headers/footers/spines showed sharp 90° corners against the `rounded-2xl` card border under `overflow-visible`. | Exact `13px` inner radii (`rounded-t-[13px]`, `rounded-b-[13px]`, `rounded-l-[13px]`, `rounded-r-[13px]`) across every panel on all 10 styles. |
+| **Role Tag Customisation** | Static `MENTOR` / `PARTICIPANT` pill could not be edited, moved, or hidden. | Wrapped in `<EditableSlot id="role-tag">` across all 10 designs — fully draggable, double-click editable, and deletable, persisted in `themeConfig.layout["role-tag"]`. |
+| **Diagonal Circular Stamp (`SealBadge`)** | Long role names like `"PARTICIPANT"` overflowed outside the circular stamp. | `size-16` dashed circle with length-aware dynamic font scaling (`6.5px` / `7.5px` / `9px`) and `break-words` containment. |
+
+---
+
+## 8. Design Selection Guide for Event Organisers
+
+- **Tech Hackathons & Developer Summits:** `Terminal` (monospace CLI aesthetic), `Generative` (Bauhaus geometric art), or `Roleblock` (high-visibility role banner for judges/mentors/volunteers).
+- **Cultural Fests & Heritage Campus Events:** `Kaarigari` (golden kolam lattice on deep maroon) or `Editorial` (classic magazine spine on warm cream).
+- **Workshops, Concerts & Demo Days:** `Stub` (perforated `ADMIT ONE` ticket stub), `Pass` (VIP backstage pass), `Sticker` (playful zine stickers), `Naam` (bold typography-first poster), or `Diagonal` (Swiss slash with scalloped seal).
+- **Custom Branding:** Every design responds live to **Main colour**, **Second colour**, **Primary Logo**, **Partner & Sponsor Logos (up to 6)**, **Drag-and-Drop repositioning**, and **Inline Text Editing**.
+
+---
+
