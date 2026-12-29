@@ -18,6 +18,21 @@ Say your name once, and every page after that already knows you.
 
 Every page now has the same header. The landing page has the same menu over its own artwork.
 
+## One memory for the badge and the post
+
+| Moment | Before | Now |
+|---|---|---|
+| Making a post while waiting | Lost when the tab closed, and empty again after the approval | Saved on the phone with the badge. After approval, "Put it on your post" opens the same post with the badge on it |
+| Starting with a post | "Get your badge" asked for the name and language again | The badge opens already filled in. Only missing details, such as the college, are asked for |
+| The approval | One small line at the top changed | A pink band on every page. The badge page shows Sent, Checked, Approved, and has "Hear my name" |
+| Sharing | Two tools on the badge page | One studio. It asks "Have you been yet?", and "No, I'm going" makes a post in one tap |
+| Microphone and language | Two looks, and each page asked for the language | The same button and picker. A language picked on one page is remembered on the other |
+
+**My badges** opens without an account when this phone has a badge. It shows the newest badge with its post next to it and one main button. Other badges are short rows that open. An account is only needed to see badges on another phone. "Not you?" and signing out take every badge and post off the phone.
+
+- `src/components/post/visit-store.ts` keeps the post. Only a badge that "Not you?" can remove keeps one after the tab is closed. Photos are not saved.
+- `POST /api/name-intake` starts a badge from the name on a post. The person still checks it, and the organiser sees a note that there was no recording for this badge.
+
 ## How it works
 
 - `src/components/app/me.ts` keeps the last badge opened on this phone: its id, status, language, both names and the event.
@@ -30,12 +45,12 @@ Every page now has the same header. The landing page has the same menu over its 
 ## Privacy
 
 - The name stays in the phone's storage. It is never put into a link.
-- "Not you?" asks first and then takes the badge off the phone, so the next person starts fresh. A badge saved in an account is still there.
+- "Not you?" asks first and then takes the badge and its posts off the phone, so the next person starts fresh. A badge saved in an account is still there.
 - Signing out clears the strip.
 - The strip is hidden on the page that opens after a scan, so a volunteer never sees two names at once.
 - "Get yours" carries only the event. It is not shown for a badge that is not valid.
 
-Tests: `tests/connected-flow.test.ts` and `tests/issue-72-post.test.ts`.
+Tests: `tests/connected-flow.test.ts`, `tests/one-memory.test.ts` and `tests/issue-72-post.test.ts`.
 
 ## Screenshots
 

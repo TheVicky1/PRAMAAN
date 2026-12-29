@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { FOCUS } from "@/components/organiser/ui";
 import type { LanguageCode } from "@/types/pramaan";
+import { MicFace, MicNote } from "./MicFace";
 import { AIM_SECONDS, MAX_RECORDING_MS, RecorderError, startRecording, type Recording } from "./recorder";
 import { Bilingual, Notice } from "./ui";
 
@@ -60,22 +61,7 @@ export function RecordButton({ language, onTap, onRecorded, onActive, aimSeconds
   return (
     <div className="flex flex-col items-center gap-4">
       <button type="button" onClick={tap} aria-disabled={phase === "asking"} className={`group flex flex-col items-center gap-4 rounded-3xl px-4 pt-6 text-center text-2xl font-semibold ${FOCUS}`}>
-        <span className="relative grid size-36 place-items-center">
-          {active && (
-            <span
-              aria-hidden="true"
-              className="absolute inset-0 rounded-full bg-geru/25 transition-transform duration-100"
-              style={{ transform: `scale(${1 + Math.min(progress.level, 0.6) * 0.6})` }}
-            />
-          )}
-          <span className={`relative grid size-36 place-items-center rounded-full border-[3px] border-ink ${active ? "bg-geru text-white" : "bg-signal text-ink group-hover:bg-signal-deep"}`}>
-            <svg aria-hidden="true" viewBox="0 0 48 48" className="size-16" fill="none" stroke="currentColor" strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round">
-              {active
-                ? <rect x="13" y="13" width="22" height="22" rx="3" fill="currentColor" />
-                : <><rect x="17" y="5" width="14" height="24" rx="7" /><path d="M10 23c0 8 6 13.500 14 13.500S38 31 38 23M24 37v7M17 44h14" /></>}
-            </svg>
-          </span>
-        </span>
+        <MicFace active={active} level={progress.level} />
         <span><Bilingual id={active ? "tapToStop" : "tapToSpeak"} language={language} /></span>
       </button>
 
@@ -88,7 +74,10 @@ export function RecordButton({ language, onTap, onRecorded, onActive, aimSeconds
           {seconds >= aimSeconds && <p className="mt-2 text-lg">Finish now. It stops at {maxMs / 1000} seconds.</p>}
         </div>
       ) : (
-        <p className="text-lg text-ink-soft">{phase === "asking" ? "Allow the microphone when your phone asks." : `About ${aimSeconds} seconds is enough.`}</p>
+        <div className="text-center text-lg">
+          <p>{phase === "asking" ? "Allow the microphone when your phone asks." : `About ${aimSeconds} seconds is enough.`}</p>
+          {phase === "idle" && <MicNote why="We need the microphone to hear you." />}
+        </div>
       )}
       <p role="status" className="sr-only">{active ? "Recording" : ""}</p>
       {problem && <Notice>{problem}</Notice>}
