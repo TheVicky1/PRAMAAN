@@ -42,3 +42,24 @@ describe("ThemeSchema badge layout, partner logos, and shareConfig validation", 
   });
 
   it("rejects out-of-bounds layout offsets and excessive partner logos", () => {
+    const badOffset = ThemeSchema.safeParse({
+      ...BASE_THEME,
+      layout: { title: { x: 999, y: 0 } },
+    });
+    expect(badOffset.success).toBe(false);
+
+    const tooManyLogos = ThemeSchema.safeParse({
+      ...BASE_THEME,
+      partnerLogos: Array.from({ length: 7 }, (_, i) => `https://example.com/p${i}.png`),
+    });
+    expect(tooManyLogos.success).toBe(false);
+  });
+
+  it("rejects SVG data URIs in partnerLogos", () => {
+    const svgPartner = ThemeSchema.safeParse({
+      ...BASE_THEME,
+      partnerLogos: ["data:image/svg+xml;base64,PHN2Zz48L3N2Zz4="],
+    });
+    expect(svgPartner.success).toBe(false);
+  });
+});
