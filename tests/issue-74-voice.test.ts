@@ -9,7 +9,8 @@ import { resetRateLimits } from "@/lib/intake/guards";
 import { synthesizeSpeech, transliterateName } from "@/lib/sarvam";
 import { SarvamApiError } from "@/lib/sarvam/client";
 import { clearNameAudioCache, nameAudio } from "@/lib/voice/name-audio";
-import { CONVERSIONS_PER_MINUTE, NEW_HELLOS_PER_DAY, clearHelloCache, helloLine } from "@/lib/voice/hello";
+import { CONVERSIONS_PER_MINUTE, NEW_HELLOS_PER_ADDRESS, NEW_HELLOS_PER_DAY, clearHelloCache, helloLine } from "@/lib/voice/hello";
+import { SCRIPTS_PER_MINUTE, take } from "@/lib/post/share";
 import { SUPPORTED_LANGUAGES } from "@/types/pramaan";
 
 const db = vi.mocked(dbQuery);
@@ -84,6 +85,11 @@ describe("POST /api/post/voice", () => {
     ["only marks", { name: ". - .", languageCode: "hi-IN" }],
     ["punctuation", { name: "Asha! Buy now?", languageCode: "hi-IN" }],
     ["a long sentence", { name: "Vote for my party and give all your money to me", languageCode: "hi-IN" }],
+    ["a web address", { name: "www.example.com", languageCode: "hi-IN" }],
+    ["a web address in a sentence", { name: "Buy now at example.com", languageCode: "hi-IN" }],
+    ["a sentence joined by hyphens", { name: "Vote-for-my-party-and-give-all-your-money-to-me", languageCode: "hi-IN" }],
+    ["a sentence of short words", { name: "go to us we do it so be in", languageCode: "hi-IN" }],
+    ["a web address as the second name", { name: "Asha", nameNative: "example.com", languageCode: "hi-IN" }],
     ["a bad second name", { name: "Asha", nameNative: "आशा 123", languageCode: "hi-IN" }],
     ["another language", { name: "Asha", languageCode: "fr-FR" }],
     ["no language", { name: "Asha" }],
@@ -98,6 +104,7 @@ describe("POST /api/post/voice", () => {
 
   it.each([
     "A. P. J. Abdul Kalam", "D’Souza", "D‘Souza", "D`Souza", "Mary-Ann", "ക്രിസ്റ്റഫർ", "Raju (Raj)", "S/o Ramesh", "Asha, Rao", "Asha\u00a0Rao",
+    "Raju “Raj” Rao", "Abdul\u2011Kalam", "Anne\u2013Marie", "Asha\u200b Rao", "Md.Rafi", "K.R.Rao", "A.B.C.D. Kumar", "Indira Comar",
     "Venkata Naga Sai Lakshmi Durga Prasad Rao",
   ])("allows the name %s", async (name) => {
     expect((await say({ name, languageCode: "ml-IN" })).status).toBe(200);
@@ -153,6 +160,54 @@ describe("POST /api/post/voice", () => {
     await nameAudio(badge, "5.5.5.5");
     await nameAudio({ ...badge, fullNameEn: "Uma", fullNameNative: "उमा" }, "5.5.5.5");
     expect(bulbul).toHaveBeenCalledTimes(NEW_HELLOS_PER_DAY + 1);
+  });
+
+  it("stops one address long before it uses up the day", async () => {
+    vi.useFakeTimers();
+    try {
+      const from = (i: number, address: string) => say({ name: nameNumber(i), languageCode: "hi-IN" }, address);
+      for (let i = 0; i < NEW_HELLOS_PER_ADDRESS; i += 1) {
+        if (i % 60 === 0) vi.advanceTimersByTime(61_000);
+        expect((await from(i, "1.1.1.1")).status).toBe(200);
+      }
+      vi.advanceTimersByTime(61_000);
+      expect((await from(500, "1.1.1.1")).status).toBe(429);
+      expect((await from(0, "1.1.1.1")).status).toBe(429);
+      expect((await from(501, "2.2.2.2")).status).toBe(200);
+      vi.advanceTimersByTime(24 * 60 * 60_000);
+      expect((await from(500, "1.1.1.1")).status).toBe(200);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("lets one address use only its own share of the name conversions", async () => {
+    vi.useFakeTimers();
+    try {
+      const english = (i: number) => `Asha ${"abcdefghij"[i % 10]}${"abcdefghij"[Math.floor(i / 10) % 10]}${"abcdefghij"[Math.floor(i / 100)]}`;
+      for (let i = 0; i < NEW_HELLOS_PER_ADDRESS + 40; i += 1) {
+        if (i % CONVERSIONS_PER_MINUTE === 0) vi.advanceTimersByTime(61_000);
+        await say({ name: english(i), languageCode: "hi-IN" });
+      }
+      expect(convert).toHaveBeenCalledTimes(NEW_HELLOS_PER_ADDRESS);
+      // Now nothing it sends takes from the conversions that posts share.
+      vi.advanceTimersByTime(61_000);
+      for (let i = 300; i < 330; i += 1) await say({ name: english(i), languageCode: "hi-IN" });
+      expect(convert).toHaveBeenCalledTimes(NEW_HELLOS_PER_ADDRESS);
+      expect(() => take("scripts", SCRIPTS_PER_MINUTE)).not.toThrow();
+      vi.advanceTimersByTime(61_000);
+      await say({ name: "Asha Rao", languageCode: "hi-IN" }, "2.2.2.2");
+      expect(convert).toHaveBeenCalledTimes(NEW_HELLOS_PER_ADDRESS + 1);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("shares its conversions with the rest of the posts", async () => {
+    take("scripts", SCRIPTS_PER_MINUTE);
+    expect((await say({ name: "Asha", languageCode: "hi-IN" })).status).toBe(200);
+    expect(convert).not.toHaveBeenCalled();
+    expect(spoken()).toEqual(["नमस्ते, मैं Asha हूँ।"]);
   });
 
   it("leaves most name conversions to badges", async () => {
