@@ -18,4 +18,7 @@ const UP: [path: RegExp, back: Back][] = [
   [/^\/verify\//, { href: "/", label: "PRAMAAN home" }],
 ];
 
+/** Pages with steps draw the row themselves: there, back is one step. */
+export const drawsOwnBack = (pathname: string) => pathname === "/app/organiser/events/new";
+
 export const backFrom = (pathname: string): Back => UP.find(([path]) => path.test(pathname))?.[1] ?? START;

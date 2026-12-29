@@ -6,7 +6,7 @@ import { LANGUAGE_BY_CODE, type CardRecord } from "@/types/pramaan";
 import { listCards, setCardStatus, toApiError, OrganiserApiError, type CardAction } from "./organiser-api";
 import { detailsInOrder, fieldLabel } from "./badge-designs";
 import { ACTIONS, QUEUES, describeMatch, firstQueue, groupCards, mergeCards, type MatchTone, type QueueId } from "./review-model";
-import { FOCUS, Problem } from "./ui";
+import { FOCUS, PRIMARY, Problem } from "./ui";
 
 const REFRESH_MS = 15_000;
 
@@ -28,7 +28,7 @@ export function CardRow({ card, queue, busy, onAct, order = [] }: {
   const match = describeMatch(card.prismConfidence);
   const fields = detailsInOrder(card.fields, order);
   return (
-    <li aria-busy={busy} className="grid gap-x-8 gap-y-4 border-b-2 border-line px-5 py-5 last:border-b-0 sm:px-7 md:grid-cols-[1fr_auto] md:items-start">
+    <li aria-busy={busy} className="grid gap-x-8 gap-y-4 border-b-2 border-line px-5 py-5 last:border-b-0 sm:px-7 md:grid-cols-[1fr_auto] md:items-center">
       <div className="min-w-0">
         <h3 className="flex flex-wrap items-baseline gap-x-3 leading-snug wrap-anywhere">
           <span className="text-xl font-semibold">{card.fullNameEn}</span>
@@ -47,7 +47,8 @@ export function CardRow({ card, queue, busy, onAct, order = [] }: {
           </ul>
         )}
       </div>
-      <div className="flex flex-wrap gap-2.5">
+      {/* Each action keeps its place in every list, so a thumb always finds it. */}
+      <div className="grid grid-cols-2 gap-2.5 md:w-80">
         {ACTIONS[queue].map(({ action, label }) => (
           <button
             key={action}
@@ -55,8 +56,8 @@ export function CardRow({ card, queue, busy, onAct, order = [] }: {
             disabled={busy}
             aria-label={`${label} ${card.fullNameEn}`}
             onClick={() => onAct(card, action)}
-            className={`hand-drawn px-5 py-1.5 text-lg font-semibold disabled:cursor-progress disabled:opacity-60 ${FOCUS} ${
-              action === "approve" ? "bg-peacock text-white hover:bg-ink" : "bg-white text-ink hover:bg-[#fbdcd5]"
+            className={`hand-drawn min-h-12 px-2 py-1.5 text-lg font-semibold disabled:cursor-progress disabled:opacity-60 ${FOCUS} ${
+              action === "approve" ? "col-start-1 bg-peacock text-white hover:bg-ink" : "col-start-2 bg-white text-ink hover:bg-[#fbdcd5]"
             }`}
           >
             {label}
@@ -67,7 +68,12 @@ export function CardRow({ card, queue, busy, onAct, order = [] }: {
   );
 }
 
-export function ReviewQueue({ eventId, fields = [] }: { eventId: string; fields?: readonly string[] }) {
+export function ReviewQueue({ eventId, fields = [], onWaiting }: {
+  eventId: string;
+  fields?: readonly string[];
+  /** Told how many badges still wait, each time that changes. */
+  onWaiting?: (count: number) => void;
+}) {
   const [cards, setCards] = useState<CardRecord[] | null>(null);
   const [chosen, setChosen] = useState<QueueId | null>(null);
   const [busy, setBusy] = useState<ReadonlySet<string>>(new Set());
@@ -107,6 +113,11 @@ export function ReviewQueue({ eventId, fields = [] }: { eventId: string; fields?
     };
   }, [load]);
 
+  const waiting = cards && cards.filter(({ status }) => status === "flagged" || status === "pending").length;
+  useEffect(() => {
+    if (waiting !== null) onWaiting?.(waiting);
+  }, [waiting, onWaiting]);
+
   async function act(card: CardRecord, action: CardAction) {
     if (running.current.has(card.id)) return;
     running.current.add(card.id);
@@ -138,6 +149,9 @@ export function ReviewQueue({ eventId, fields = [] }: { eventId: string; fields?
   const queue = chosen;
   const current = QUEUES.find(({ id }) => id === queue)!;
 
+  /** The other list with badges to check, once this one is done. */
+  const more = groups[queue].length === 0 ? QUEUES.find(({ id }) => (id === "flagged" || id === "pending") && groups[id].length > 0) : undefined;
+
   function moveTab(event: KeyboardEvent<HTMLDivElement>) {
     const index = QUEUES.findIndex(({ id }) => id === queue);
     const target = { ArrowRight: index + 1, ArrowLeft: index - 1, Home: 0, End: QUEUES.length - 1 }[event.key];
@@ -149,8 +163,8 @@ export function ReviewQueue({ eventId, fields = [] }: { eventId: string; fields?
   }
 
   return (
-    <div>
-      <div role="tablist" aria-label="Card status" onKeyDown={moveTab} className="flex flex-wrap gap-x-2 gap-y-2">
+    <div className="flex grow flex-col">
+      <div role="tablist" aria-label="Card status" onKeyDown={moveTab} className="flex flex-wrap gap-1.5 sm:gap-2">
         {QUEUES.map(({ id, label }) => (
           <button
             key={id}
@@ -161,20 +175,23 @@ export function ReviewQueue({ eventId, fields = [] }: { eventId: string; fields?
             aria-controls="queue-panel"
             tabIndex={queue === id ? 0 : -1}
             onClick={() => setChosen(id)}
-            className={`rounded-lg border-2 border-ink/30 px-3.5 py-1.5 text-lg font-semibold hover:border-ink aria-selected:border-ink aria-selected:bg-ink aria-selected:text-white ${FOCUS}`}
+            className={`rounded-lg border-2 border-ink/30 px-2 py-1.5 font-semibold hover:border-ink sm:px-3.5 sm:text-lg aria-selected:border-ink aria-selected:bg-ink aria-selected:text-white ${FOCUS}`}
           >
             {label} <span className="tabular-nums">{groups[id].length}</span>
           </button>
         ))}
       </div>
-      <p role="status" className="mt-3 min-h-7 text-lg font-medium text-peacock">{message}</p>
-      <div className="space-y-3">
+      <p role="status" className="my-2 min-h-7 text-lg font-medium text-peacock">{message}</p>
+      <div className="space-y-3 has-[>*]:mb-3">
         <Problem error={actionError} />
         <Problem error={loadError} onRetry={load} />
       </div>
-      <div ref={panelRef} id="queue-panel" role="tabpanel" aria-labelledby={`tab-${queue}`} tabIndex={-1} className={`hand-drawn mt-3 overflow-hidden bg-white ${FOCUS}`}>
+      <div ref={panelRef} id="queue-panel" role="tabpanel" aria-labelledby={`tab-${queue}`} tabIndex={-1} className={`hand-drawn flex grow flex-col overflow-hidden bg-white ${FOCUS}`}>
         {groups[queue].length === 0 ? (
-          <p className="px-5 py-10 text-lg text-ink-soft sm:px-7">{current.empty}</p>
+          <div className="m-auto max-w-[48ch] px-5 py-10 text-center text-xl leading-snug sm:px-7">
+            <p className="text-ink-soft">{current.empty}</p>
+            {more && <button type="button" onClick={() => setChosen(more.id)} className={`mt-5 ${PRIMARY}`}>See {groups[more.id].length} {more.label.toLowerCase()}</button>}
+          </div>
         ) : (
           <ul>
             {groups[queue].map((card) => (

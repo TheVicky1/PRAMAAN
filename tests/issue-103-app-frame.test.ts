@@ -17,7 +17,6 @@ describe("the way back", () => {
   it.each([
     ["/app", "/"],
     ["/app/organiser", "/app"],
-    ["/app/organiser/events/new", "/app/organiser"],
     ["/app/organiser/events/1", "/app/organiser"],
     ["/app/participant", "/app"],
     ["/app/participant/post/1", "/app/participant"],
@@ -31,6 +30,10 @@ describe("the way back", () => {
     const { href, label } = backFrom(from);
     expect(href).toBe(to);
     expect(page(from)).toMatch(new RegExp(`href="${to}"[^>]*>.*Back to </span>${label}<`));
+  });
+
+  it("is left to the page itself where it has steps", () => {
+    expect(page("/app/organiser/events/new")).not.toContain("Back to ");
   });
 
   it("is left out where a page has its own steps, and on private links", () => {
