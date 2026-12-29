@@ -29,6 +29,99 @@ function Weave({ color }: { color: string }) {
   );
 }
 
+/** Pill slot punch at the top of modern conference passes. */
+function PunchSlot({ color = "rgba(255,255,255,0.85)" }: { color?: string }) {
+  return (
+    <div aria-hidden="true" className="mx-auto mb-3 h-2 w-12 rounded-full" style={{ background: color }} />
+  );
+}
+
+/** Halftone radial dot burst for the Stub ticket pass. */
+function HalftoneBurst({ color }: { color: string }) {
+  const dots: { cx: number; cy: number; r: number }[] = [];
+  for (let row = 0; row < 7; row++) {
+    for (let col = 0; col < 7; col++) {
+      const dx = col - 4.5;
+      const dy = row - 2.5;
+      const dist = Math.hypot(dx, dy);
+      if (dist < 4.3) dots.push({ cx: 10 + col * 14, cy: 10 + row * 14, r: Math.max(1.4, 4.4 - dist * 0.72) });
+    }
+  }
+  return (
+    <svg aria-hidden="true" viewBox="0 0 110 110" className="pointer-events-none absolute right-2 top-3 size-28 opacity-90">
+      {dots.map((d, i) => <circle key={i} cx={d.cx} cy={d.cy} r={d.r} fill={color} />)}
+    </svg>
+  );
+}
+
+/** Geometric kolam / diamond lattice motif for the Kaarigari craft badge. */
+function KolamMotif({ color }: { color: string }) {
+  return (
+    <svg aria-hidden="true" viewBox="0 0 120 120" className="mx-auto my-2 size-28">
+      <g fill="none" stroke={color} strokeWidth="1.2" opacity="0.9">
+        {[0, 1, 2, 3].map((i) => (
+          <line key={`a${i}`} x1={60 - i * 14} y1={10 + i * 14} x2={110 - i * 14} y2={60 + i * 14} />
+        ))}
+        {[0, 1, 2, 3].map((i) => (
+          <line key={`b${i}`} x1={60 + i * 14} y1={10 + i * 14} x2={10 + i * 14} y2={60 + i * 14} />
+        ))}
+        <polygon points="60,8 112,60 60,112 8,60" strokeWidth="1.4" />
+        <polygon points="60,24 96,60 60,96 24,60" />
+        <polygon points="60,40 80,60 60,80 40,60" />
+      </g>
+      {[26, 43, 60, 77, 94].map((x, idx) => (
+        <circle key={idx} cx={x} cy={60} r="1.8" fill={color} />
+      ))}
+      {[26, 43, 77, 94].map((y, idx) => (
+        <circle key={idx} cx={60} cy={y} r="1.8" fill={color} />
+      ))}
+    </svg>
+  );
+}
+
+/** Bauhaus quarter-circle mosaic for the Generative art badge. */
+function BauhausMosaic({ primary, accent }: { primary: string; accent: string }) {
+  return (
+    <svg aria-hidden="true" viewBox="0 0 320 132" preserveAspectRatio="xMidYMid slice" className="block h-32 w-full">
+      <rect width="320" height="132" fill="#e8edff" />
+      <path d="M0 0 H80 A80 80 0 0 1 0 80 Z" fill={primary} />
+      <path d="M80 0 H160 V80 A80 80 0 0 1 80 0 Z" fill={accent} />
+      <circle cx="200" cy="40" r="40" fill={primary} />
+      <path d="M240 0 H320 V80 H240 Z" fill={accent} />
+      <path d="M240 0 A80 80 0 0 1 320 80 H240 Z" fill={primary} />
+      <path d="M0 132 A66 66 0 0 1 66 66 V132 Z" fill={accent} />
+      <circle cx="120" cy="100" r="32" fill={primary} />
+      <path d="M160 132 H240 A80 80 0 0 0 160 52 Z" fill={accent} />
+      <circle cx="280" cy="106" r="24" fill="#93c5fd" />
+    </svg>
+  );
+}
+
+/** Zig-zag double neon stripe for the VIP concert Pass badge. */
+function WaveStrip({ color }: { color: string }) {
+  const zigzag = Array.from({ length: 16 }, (_, i) => `${i * 20},14 ${i * 20 + 10},3`).join(" ") + " 320,14";
+  return (
+    <svg aria-hidden="true" viewBox="0 0 320 18" preserveAspectRatio="none" className="block h-4 w-full">
+      <polyline points={zigzag} fill="none" stroke={color} strokeWidth="2.5" strokeLinejoin="round" />
+    </svg>
+  );
+}
+
+/** Scalloped seal stamp for Diagonal and Sticker badges. */
+function SealBadge({ bg, fg, text }: { bg: string; fg: string; text: string }) {
+  const clean = text.trim() || "PASS";
+  const fontSize = clean.length > 10 ? "text-[6.5px] tracking-tight" : clean.length > 7 ? "text-[7.5px] tracking-normal" : "text-[9px] tracking-wide";
+  return (
+    <div
+      aria-hidden="true"
+      className="grid size-16 shrink-0 place-items-center overflow-hidden rounded-full border-2 border-dashed px-1.5 text-center font-extrabold uppercase leading-tight shadow-sm"
+      style={{ background: bg, color: fg, borderColor: fg }}
+    >
+      <span className={`max-w-full break-words ${fontSize}`}>{clean.slice(0, 18)}</span>
+    </div>
+  );
+}
+
 /** One line per part, for the narrow top of an arch. The surname goes last. */
 const nameLines = (name: string) => {
   const words = name.split(" ").filter(Boolean);
