@@ -63,3 +63,47 @@ describe("ThemeSchema badge layout, partner logos, and shareConfig validation", 
     expect(svgPartner.success).toBe(false);
   });
 });
+
+describe("BadgePreview & BadgeLanyard (TEST_002 Fix #1)", () => {
+  it("applies layout.name.text in preview mode when holder is absent", () => {
+    const html = renderToStaticMarkup(
+      createElement(BadgePreview, {
+        event: {
+          name: "Anvil Hackathon",
+          issuerName: "rydo",
+          logoUrl: null,
+          themeConfig: {
+            ...BASE_THEME,
+            layout: { name: { x: 0, y: 0, text: "Preview Override Name" } },
+          },
+        },
+      })
+    );
+    expect(html).toContain("Preview Override Name");
+  });
+
+  it("never lets layout.name.text overwrite a real participant's English name", () => {
+    const html = renderToStaticMarkup(
+      createElement(BadgePreview, {
+        event: {
+          name: "Anvil Hackathon",
+          issuerName: "rydo",
+          logoUrl: null,
+          themeConfig: {
+            ...BASE_THEME,
+            layout: { name: { x: 10, y: -5, text: "Organiser Test Name" } },
+          },
+        },
+        holder: {
+          languageCode: "hi-IN",
+          fullNameEn: "Vicky Milankumar Patel",
+          fullNameNative: "विकी मिलनकुमार पटेल",
+          fields: { college: "Scaler School of Technology", role: "Participant" },
+        },
+      })
+    );
+    expect(html).toContain("Vicky Milankumar Patel");
+    expect(html).not.toContain("Organiser Test Name");
+  });
+
+  it("renders theme-matched inline SVG lanyard with primary and accent colors", () => {
