@@ -15,7 +15,7 @@ export async function soundProblem(src: string): Promise<string> {
   return "The name didn't play. Check your connection and volume, then try again.";
 }
 
-export function HearName({ src, language }: { src: string; language: LanguageCode }) {
+export function HearName({ src, language, label = "Hear this name" }: { src: string; language: LanguageCode; label?: string }) {
   const audio = useRef<HTMLAudioElement>(null);
   const [phase, setPhase] = useState<"idle" | "loading" | "playing">("idle");
   const [problem, setProblem] = useState<string | null>(null);
@@ -46,7 +46,7 @@ export function HearName({ src, language }: { src: string; language: LanguageCod
         </svg>
         <span>
           <span lang={htmlLang(language)} className="block font-native leading-normal">{phrase("hearIt", language).native}</span>
-          <span className="block text-lg leading-tight">{phase === "loading" ? "Getting the sound" : playing ? "Stop" : "Hear this name"}</span>
+          <span className="block text-lg leading-tight">{phase === "loading" ? "Getting the sound" : playing ? "Stop" : label}</span>
         </span>
       </button>
       {/* preload="none": a scan alone must not make a new sound. */}

@@ -99,6 +99,14 @@ export const getReadBack = (token: string, signal: AbortSignal) =>
 export const sendVoice = (where: Where, audio: File, signal: AbortSignal) =>
   call<VoiceIntakeResponse>("/api/voice-intake", form({ ...where, audio, ...LATER }), signal);
 
+/** Starts a badge from the name on a post they made here. */
+export const sendName = (where: Where, name: { fullNameEn: string; fullNameNative: string }, signal: AbortSignal) =>
+  call<VoiceIntakeResponse>(
+    "/api/name-intake",
+    { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...where, ...name }) },
+    signal
+  );
+
 export const sendCorrection = (where: Where, audio: File, draftToken: string, edits: ConfirmCardRequest["edits"], signal: AbortSignal) =>
   call<VoiceCorrectResponse>("/api/voice-correct", form({ ...where, audio, draftToken, edits: JSON.stringify(edits ?? {}), ...LATER }), signal);
 

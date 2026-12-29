@@ -14,9 +14,11 @@ import { Bilingual, LINK, StepTitle, WIDE } from "./ui";
 
 const TITLES = { check: "checkBadge", speak: "sayWhatToChange", type: "typeCorrection" } as const;
 
-export function CheckStep({ event, draft, playing, loadingSound, soundFailed, onHear, onTap, onChange, onConfirm, onCorrection, onType, onLetter, onRestart }: {
+export function CheckStep({ event, draft, fromPost = false, playing, loadingSound, soundFailed, onHear, onTap, onChange, onConfirm, onCorrection, onType, onLetter, onRestart }: {
   event: PublicEvent;
   draft: Draft;
+  /** The name came with a post they made, so they never said it for this badge. */
+  fromPost?: boolean;
   playing: boolean;
   loadingSound: boolean;
   soundFailed: boolean;
@@ -69,6 +71,7 @@ export function CheckStep({ event, draft, playing, loadingSound, soundFailed, on
 
         {mode === "check" && (
           <>
+            {fromPost && <p className="text-xl leading-snug">We took your name from your post, so you don’t have to say it again.</p>}
             {draft.readBackText && (
               <div className="border-l-[6px] border-signal pl-4">
                 <p lang={lang} className="font-native text-xl leading-relaxed wrap-anywhere">{draft.readBackText}</p>

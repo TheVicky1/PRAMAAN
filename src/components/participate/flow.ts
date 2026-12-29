@@ -107,6 +107,17 @@ const key = (eventId: string) => `pramaan-badge:${eventId}`;
 
 /** Private browsing can refuse storage. The page still works, it just forgets when closed. */
 export const savedBadge = {
+  /** Every badge made on this phone, one for each event. */
+  all: (): { eventId: string; cardId: string }[] => {
+    try {
+      return Array.from({ length: localStorage.length }, (_, index) => localStorage.key(index) ?? "")
+        .filter((one) => one.startsWith(key("")))
+        .map((one) => ({ eventId: one.slice(key("").length), cardId: localStorage.getItem(one) ?? "" }))
+        .filter(({ cardId }) => cardId !== "");
+    } catch {
+      return [];
+    }
+  },
   read: (eventId: string) => {
     try {
       return localStorage.getItem(key(eventId));
