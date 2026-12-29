@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState, type KeyboardEvent } from "re
 import { htmlLang } from "@/lib/languages";
 import { LANGUAGE_BY_CODE, type CardRecord } from "@/types/pramaan";
 import { listCards, setCardStatus, toApiError, OrganiserApiError, type CardAction } from "./organiser-api";
+import { detailsInOrder, fieldLabel } from "./badge-designs";
 import { ACTIONS, QUEUES, describeMatch, firstQueue, groupCards, mergeCards, type MatchTone, type QueueId } from "./review-model";
 import { FOCUS, Problem } from "./ui";
 
@@ -16,23 +17,25 @@ const TONES: Record<MatchTone, string> = {
   none: "bg-mist text-ink-soft",
 };
 
-export function CardRow({ card, queue, busy, onAct }: {
+export function CardRow({ card, queue, busy, onAct, order = [] }: {
   card: CardRecord;
+  /** The event's details, in the order the badge shows them. */
+  order?: readonly string[];
   queue: QueueId;
   busy: boolean;
   onAct: (card: CardRecord, action: CardAction) => void;
 }) {
   const match = describeMatch(card.prismConfidence);
-  const fields = Object.entries(card.fields).filter(([, value]) => value);
+  const fields = detailsInOrder(card.fields, order);
   return (
     <li aria-busy={busy} className="grid gap-x-8 gap-y-4 border-b-2 border-line px-5 py-5 last:border-b-0 sm:px-7 md:grid-cols-[1fr_auto] md:items-start">
       <div className="min-w-0">
         <h3 className="flex flex-wrap items-baseline gap-x-3 leading-snug wrap-anywhere">
           <span className="text-xl font-semibold">{card.fullNameEn}</span>
-          <span lang={htmlLang(card.languageCode)} className="font-native text-xl">{card.fullNameNative}</span>
+          {card.fullNameNative !== card.fullNameEn && <span lang={htmlLang(card.languageCode)} className="font-native text-xl">{card.fullNameNative}</span>}
         </h3>
         <p className="mt-1 text-ink-soft wrap-anywhere">
-          {[LANGUAGE_BY_CODE[card.languageCode]?.englishName ?? card.languageCode, ...fields.map(([key, value]) => `${key}: ${value}`)].join(", ")}
+          {[LANGUAGE_BY_CODE[card.languageCode]?.englishName ?? card.languageCode, ...fields.map(([key, value]) => `${fieldLabel(key)}: ${value}`)].join(", ")}
         </p>
         <p className="mt-2.5 flex flex-wrap gap-2">
           <span className={`rounded-md px-2.5 py-0.5 font-medium ${TONES[match.tone]}`}>{match.label}</span>
@@ -64,7 +67,7 @@ export function CardRow({ card, queue, busy, onAct }: {
   );
 }
 
-export function ReviewQueue({ eventId }: { eventId: string }) {
+export function ReviewQueue({ eventId, fields = [] }: { eventId: string; fields?: readonly string[] }) {
   const [cards, setCards] = useState<CardRecord[] | null>(null);
   const [chosen, setChosen] = useState<QueueId | null>(null);
   const [busy, setBusy] = useState<ReadonlySet<string>>(new Set());
@@ -175,7 +178,7 @@ export function ReviewQueue({ eventId }: { eventId: string }) {
         ) : (
           <ul>
             {groups[queue].map((card) => (
-              <CardRow key={card.id} card={card} queue={queue} busy={busy.has(card.id)} onAct={act} />
+              <CardRow key={card.id} card={card} queue={queue} order={fields} busy={busy.has(card.id)} onAct={act} />
             ))}
           </ul>
         )}

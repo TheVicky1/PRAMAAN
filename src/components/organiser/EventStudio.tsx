@@ -104,7 +104,7 @@ export function EventStudio({ issuerName }: { issuerName: string }) {
       <PageTitle>New event</PageTitle>
       <div className="mt-8 grid items-start gap-10 lg:grid-cols-[6fr_5fr] lg:gap-14">
         {/* No button submits the form, so Enter in a field can't create an event by accident. */}
-        <form ref={formRef} onSubmit={(event) => event.preventDefault()} className="min-w-0 space-y-8">
+        <form ref={formRef} onInput={() => setError(null)} onSubmit={(event) => event.preventDefault()} className="min-w-0 space-y-8">
           <TextField id="event-name" label="Event name" required minLength={2} maxLength={120} value={name} onChange={(event) => setName(event.target.value)} />
           <TextField id="host-name" label="College or organisation (optional)" hint="Printed under the event name on every badge." maxLength={80} value={hostName} onChange={(event) => setHostName(event.target.value)} />
 
