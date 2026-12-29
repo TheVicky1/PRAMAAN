@@ -4,8 +4,6 @@
 
 <img src="./public/brand/pramaan-logo.png" alt="PRAMAAN Logo" width="340" />
 
-# PRAMAAN
-
 **ID cards and badges you create by talking — that get Indian names right.**  
 *Speak in your own language. Get a dual-script card, QR verification, and spoken name playback.*
 
