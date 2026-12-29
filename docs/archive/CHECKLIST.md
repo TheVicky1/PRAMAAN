@@ -47,13 +47,13 @@
 - [x] **Content Studio:** 10s consented voice cloning on `/verify/[cardId]` (`src/lib/sarvam/voices.ts`, `/api/voice-clone`) (Abhinav, `#14`)
 - [x] **Token Factory:** Second-opinion model disagreement flagging in `/api/doc-intake` (`src/lib/sarvam/token-factory.ts`) (Abhinav, `#13`)
 - [x] **Dictate:** Organiser spoken bulk roster import (`/api/dictate-roster`, `src/lib/sarvam/dictate.ts`) (Abhinav, `#14`)
-- [x] **Voice Agents:** Event help-desk web widget (`HelpDesk.tsx`) + `/api/voice-agent/status` & `/session/[...path]` (Mahak, `#19` — live call still to verify with `VOICE_AGENT_*`)
+- [x] **Voice Agents:** Event help-desk web widget (`HelpDesk.tsx`) + `/api/voice-agent/status` & `/session/[...path]` (Mahak, `#19`; one live call verified on the deployed site on 29 Dec, see `docs/Mahak/issue-19.md`)
 - [x] **Cowork:** `/api/mcp` MCP connector for organiser chat approvals (Vicky, Issue #11, PR #33 & #35)
 - [x] Talking Post: voice API and on-device video maker, tested in desktop Chrome, real phone still to check (Abhinav, `#74`)
 - [x] Moving Post: Picture or Video choice in the post studio, tested in desktop Chrome, real phone still to check (Abhinav, `#82`)
 
 ## Phase 6: 10-Language QA, Polish & Submission (Dec 28–29)
-- [ ] Test & check off all 10 languages end-to-end (`hi-IN`, `ta-IN`, `te-IN`, `kn-IN`, `ml-IN`, `bn-IN`, `mr-IN`, `gu-IN`, `pa-IN`, `od-IN`/`or-IN`) (Mahak, `#19`)
+- [ ] Test & check off all 10 languages end-to-end (`hi-IN`, `ta-IN`, `te-IN`, `kn-IN`, `ml-IN`, `bn-IN`, `mr-IN`, `gu-IN`, `pa-IN`, `od-IN`/`or-IN`) (Mahak, `#19`). Run on 29 Dec: 8 of 10 pass. Telugu and Malayalam are open, see `docs/Mahak/issue-19.md`
 - [ ] Verify every Sarvam product claimed in submission is visibly called in public code
 - [ ] Verify zero secrets in repo, zero source document retention, gov-ID blocklist active, and no-login intake size/rate-limit guards active
 - [ ] Fill in the team's 2-line real personal story (Section 1) for `/` and demo video intro
