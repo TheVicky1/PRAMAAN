@@ -2,8 +2,10 @@ import { Download } from "lucide-react";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { AppShell } from "@/components/app/AppShell";
+import { FullMessage } from "@/components/app/FullMessage";
 import { NextStep } from "@/components/app/NextStep";
-import { FIRST_BADGE } from "@/components/app/platform-links";
+import { FIRST_BADGE, SCOREBOARD } from "@/components/app/platform-links";
+import { PRIMARY, SECONDARY } from "@/components/organiser/ui";
 import { STEP_ORDER, percent } from "@/lib/agnipariksha/stats";
 import { htmlLang } from "@/lib/languages";
 import {
@@ -22,16 +24,17 @@ const STEP: Record<AgniparikshaStep, { name: string; what: string }> = {
 };
 
 const NO_DATA = "Not enough data yet";
-const INK_BUTTON =
-  "inline-flex min-h-12 items-center gap-2 rounded-lg border-2 border-[#1b1642] px-5 font-semibold focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-[#2f44e0]";
+const DOWNLOAD = "inline-flex! items-center gap-2";
 
-const Frame = ({ children }: { children: ReactNode }) => <AppShell width="max-w-4xl">{children}</AppShell>;
+const Frame = ({ children }: { children: ReactNode }) => <AppShell>{children}</AppShell>;
 
 export function ScoreboardUnavailable() {
   return (
     <Frame>
-      <h1 className="font-display text-3xl">The scores cannot be loaded right now</h1>
-      <p className="mt-3 text-lg">Reload the page in a minute.</p>
+      <FullMessage title="The scores cannot be loaded right now" text="Reload the page in a minute.">
+        {/* A plain link, so the page is really loaded again. */}
+        <a href={SCOREBOARD} className={PRIMARY}>Try again</a>
+      </FullMessage>
     </Frame>
   );
 }
@@ -61,7 +64,7 @@ function Meter({ label, part, whole, color }: { label: string; part: number; who
 
 function StepRow({ row }: { row: AgniparikshaStepStats }) {
   return (
-    <li className="grid gap-x-10 gap-y-3 border-t-2 border-[#1b1642]/15 py-6 md:grid-cols-[2fr_3fr]">
+    <li className="grid gap-x-10 gap-y-3 border-t-2 border-[#1b1642]/15 py-5 md:grid-cols-[2fr_3fr]">
       <div>
         <h3 className="text-2xl font-bold">{STEP[row.step].name}</h3>
         <p className="mt-1 text-[#55506f]">{STEP[row.step].what}</p>
@@ -81,7 +84,7 @@ function GapNumber({ stats }: { stats: AgniparikshaStatsResponse }) {
   const rejected = say ? say.ownerJudged - say.ownerPassed : 0;
   const gap = stats.gapNumberPercent;
   return (
-    <section aria-labelledby="gap" className="mt-14 rounded-xl bg-[#1b1642] p-6 text-[#fff8e9] sm:p-10">
+    <section aria-labelledby="gap" className="hand-drawn mt-8 bg-[#1b1642] p-6 text-[#fff8e9] sm:p-8">
       <h2 id="gap" className="text-2xl font-bold">
         The Gap Number
       </h2>
@@ -198,7 +201,7 @@ function Examples({ examples }: { examples: AgniparikshaStatsResponse["consented
 
 function Method() {
   return (
-    <section aria-labelledby="method" className="mt-14 max-w-2xl">
+    <section aria-labelledby="method" className="max-w-2xl">
       <h2 id="method" className="font-display text-3xl">
         How we test
       </h2>
@@ -217,67 +220,73 @@ export function Scoreboard({ stats }: { stats: AgniparikshaStatsResponse }) {
   const hasData = stats.totalItems > 0;
   return (
     <Frame>
-      <h1 className="max-w-3xl font-display text-4xl leading-tight text-balance sm:text-5xl">
-        Does Sarvam AI get our names right?
-      </h1>
-      <p className="mt-4 max-w-2xl text-lg">
-        {hasData
-          ? `We tested ${stats.totalItems} real ${stats.totalItems === 1 ? "name" : "names"} of people and places in four ways. For the spoken test, the person who gave the name was the judge.`
-          : "We are testing real names of people and places in four ways. No results are in yet."}
-      </p>
-      <div className="mt-6 flex flex-wrap items-center gap-x-5 gap-y-2">
-        <Link href="/agnipariksha/submit" className={`${INK_BUTTON} bg-[#1b1642] text-lg text-[#fff8e9]`}>
-          Add your name
-        </Link>
-        <p className="text-[#55506f]">Takes about 8 minutes, in any of 10 languages. For ages 18 and up.</p>
+      <div className="grid gap-x-14 gap-y-9 lg:grid-cols-[5fr_6fr]">
+        <div>
+          <h1 className="max-w-3xl font-display text-[clamp(2.25rem,5vw,3.75rem)] leading-tight text-balance">
+            Does Sarvam AI get our names right?
+          </h1>
+          <p className="mt-4 max-w-2xl text-xl leading-snug">
+            {hasData
+              ? `We tested ${stats.totalItems} real ${stats.totalItems === 1 ? "name" : "names"} of people and places in four ways. For the spoken test, the person who gave the name was the judge.`
+              : "We are testing real names of people and places in four ways. No results are in yet."}
+          </p>
+          <div className="mt-6 flex flex-wrap items-center gap-x-5 gap-y-2">
+            <Link href="/agnipariksha/submit" className={PRIMARY}>
+              Add your name
+            </Link>
+            <p className="text-[#55506f]">Takes about 8 minutes, in any of 10 languages. For ages 18 and up.</p>
+          </div>
+          {hasData ? <GapNumber stats={stats} /> : null}
+        </div>
+        <section aria-labelledby="tests" className="flex flex-col">
+          <h2 id="tests" className="mb-4 font-display text-3xl">
+            The four tests
+          </h2>
+          <ul className={hasData ? "" : "grid grow gap-4 sm:grid-cols-2"}>
+            {hasData
+              ? stats.byStep.map((row) => <StepRow key={row.step} row={row} />)
+              : STEP_ORDER.map((step) => (
+                  <li key={step} className="hand-drawn bg-white p-5">
+                    <h3 className="text-2xl font-bold">{STEP[step].name}</h3>
+                    <p className="mt-1 text-lg leading-snug">{STEP[step].what}</p>
+                  </li>
+                ))}
+          </ul>
+        </section>
       </div>
-      <section aria-labelledby="tests" className="mt-12">
-        <h2 id="tests" className="mb-5 font-display text-3xl">
-          The four tests
-        </h2>
-        <ul>
-          {hasData
-            ? stats.byStep.map((row) => <StepRow key={row.step} row={row} />)
-            : STEP_ORDER.map((step) => (
-                <li key={step} className="grid gap-x-10 gap-y-1 border-t-2 border-[#1b1642]/15 py-4 sm:grid-cols-[8rem_1fr] sm:items-baseline">
-                  <h3 className="text-2xl font-bold">{STEP[step].name}</h3>
-                  <p className="text-lg">{STEP[step].what}</p>
-                </li>
-              ))}
-        </ul>
-      </section>
       {hasData ? (
         <>
-          <GapNumber stats={stats} />
           <LanguageTable stats={stats} />
           <Examples examples={stats.consentedExamples} />
         </>
       ) : null}
-      <Method />
-      {hasData ? (
-        <section aria-labelledby="export" className="mt-14">
-          <h2 id="export" className="font-display text-3xl">
-            Export Sarvam Feedback Report
-          </h2>
-          <p className="mt-2 max-w-2xl text-[#55506f]">
-            What we tried, what happened, what we expected and a suggested fix, for each test.
-          </p>
-          <div className="mt-5 flex flex-wrap gap-3">
-            <a href="/api/agnipariksha/report?format=md" download className={`${INK_BUTTON} bg-[#1b1642] text-[#fff8e9]`}>
-              <Download aria-hidden="true" size={20} /> Download Markdown
-            </a>
-            <a href="/api/agnipariksha/report?format=json" download className={INK_BUTTON}>
-              <Download aria-hidden="true" size={20} /> Download JSON
-            </a>
-          </div>
-        </section>
-      ) : null}
-      <div className="mt-14">
-        <NextStep
-          title="Get a badge with your name right"
-          text="Say your name in your own language. You check it before it goes on the badge."
-          go={{ href: FIRST_BADGE, label: "Get a badge" }}
-        />
+      <div className="mt-12 grid items-start gap-x-14 gap-y-10 lg:grid-cols-[6fr_5fr]">
+        <Method />
+        <div className="space-y-10">
+          {hasData ? (
+            <section aria-labelledby="export">
+              <h2 id="export" className="font-display text-3xl">
+                Export Sarvam Feedback Report
+              </h2>
+              <p className="mt-2 max-w-2xl text-[#55506f]">
+                What we tried, what happened, what we expected and a suggested fix, for each test.
+              </p>
+              <div className="mt-5 flex flex-wrap gap-3">
+                <a href="/api/agnipariksha/report?format=md" download className={`${PRIMARY} ${DOWNLOAD}`}>
+                  <Download aria-hidden="true" size={20} /> Download Markdown
+                </a>
+                <a href="/api/agnipariksha/report?format=json" download className={`${SECONDARY} ${DOWNLOAD}`}>
+                  <Download aria-hidden="true" size={20} /> Download JSON
+                </a>
+              </div>
+            </section>
+          ) : null}
+          <NextStep
+            title="Get a badge with your name right"
+            text="Say your name in your own language. You check it before it goes on the badge."
+            go={{ href: FIRST_BADGE, label: "Get a badge" }}
+          />
+        </div>
       </div>
     </Frame>
   );

@@ -24,20 +24,17 @@ export default async function VerifyPage({ params }: { params: Promise<{ cardId:
   // Only a good badge invites others. Nothing about this person goes along.
   const eventId = card.status === "valid" ? await eventOfCard(card.cardId).catch(() => null) : null;
   return (
-    <>
-      <VerifyResult card={card} checkedAt={new Date()} />
-      <div className="mx-auto mt-10 max-w-xl">
-        <HelpDesk cardId={card.cardId} />
-      </div>
-      {eventId && (
-        <div className="mx-auto mt-10 max-w-xl">
-          <NextStep
-            title="Get yours"
-            text={`Going to ${card.eventName} too? Say your name in your own language and get a badge with it in two scripts.`}
-            go={{ href: `/participate/${eventId}`, label: "Get your badge" }}
-          />
-        </div>
+    <VerifyResult
+      card={card}
+      checkedAt={new Date()}
+      help={<HelpDesk cardId={card.cardId} />}
+      next={eventId && (
+        <NextStep
+          title="Get yours"
+          text={`Going to ${card.eventName} too? Say your name in your own language and get a badge with it in two scripts.`}
+          go={{ href: `/participate/${eventId}`, label: "Get your badge" }}
+        />
       )}
-    </>
+    />
   );
 }
