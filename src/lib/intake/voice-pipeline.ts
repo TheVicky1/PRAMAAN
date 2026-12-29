@@ -65,7 +65,7 @@ const MAX_FIELD_VALUE_CHARS = 200;
 /** Mayura translate takes 1,000 characters. Each piece stays well under it. */
 const TRANSLATE_PIECE_MAX_CHARS = 900;
 const MAX_CAPTION_BODY_CHARS = 240;
-const MAX_FOLLOW_UP_CHARS = 300;
+export const MAX_FOLLOW_UP_CHARS = 300;
 /** How alike two romanised names must be to count as the same name. */
 const NAME_MATCH_MIN = 0.6;
 const NAME_WORD_MATCH_MIN = 0.7;
@@ -101,7 +101,7 @@ export function cutGraphemes(text: string, maxChars: number): string {
   return out;
 }
 
-function hasLatinLetter(text: string): boolean {
+export function hasLatinLetter(text: string): boolean {
   return /\p{Script=Latin}/u.test(text);
 }
 
@@ -508,7 +508,7 @@ export async function loadEvent(eventId: string, deps: VoiceDeps): Promise<Event
 }
 
 /** Translation for helper sentences. Falls back to English if Mayura fails. */
-async function toNative(text: string, languageCode: LanguageCode, deps: VoiceDeps): Promise<string> {
+export async function toNative(text: string, languageCode: LanguageCode, deps: VoiceDeps): Promise<string> {
   if (!text) return "";
   try {
     const out = await deps.translateText({
@@ -629,7 +629,7 @@ export async function buildReadBack(
   return { text, ...(await voiceNowOrLater(ttsText, lang, deps, audioLater)) };
 }
 
-async function buildCaptions(
+export async function buildCaptions(
   draft: Pick<CardDraft, "languageCode">,
   event: EventInfo,
   deps: VoiceDeps
@@ -856,7 +856,7 @@ async function nativeNameFromTranscript(
 }
 
 /** A native-script name in English letters, or "" when that cannot be done. */
-async function toLatinName(name: string, languageCode: LanguageCode, deps: VoiceDeps): Promise<string> {
+export async function toLatinName(name: string, languageCode: LanguageCode, deps: VoiceDeps): Promise<string> {
   try {
     const out = clean(
       await deps.transliterateName({ input: name, sourceLanguageCode: languageCode, targetLanguageCode: "en-IN" })
@@ -879,7 +879,7 @@ async function nativeName(
   );
 }
 
-async function transliterate(name: string, languageCode: LanguageCode, deps: VoiceDeps): Promise<string> {
+export async function transliterate(name: string, languageCode: LanguageCode, deps: VoiceDeps): Promise<string> {
   const out = await deps.transliterateName({
     input: name,
     sourceLanguageCode: "en-IN",

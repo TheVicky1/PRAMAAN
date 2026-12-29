@@ -1,12 +1,15 @@
 // What a post is made of. Used by the page and by the server.
 
-import { X_LIMIT, lengthOnX } from "@/components/card/captions";
+import { X_LIMIT, lengthOnX, type Captions } from "@/components/card/captions";
 import type { LanguageCode } from "@/types/pramaan";
 
 export const ANGLES = ["story", "proud", "funny", "thanks"] as const;
 export type Angle = (typeof ANGLES)[number];
 
-export const ANGLE_NAME: Record<Angle, string> = { story: "The story", proud: "Proud", funny: "Funny", thanks: "Thank you" };
+/** The four written from a story, and the one for before the event, which needs no story. */
+export type PostKind = Angle | "going";
+
+export const ANGLE_NAME: Record<PostKind, string> = { story: "The story", proud: "Proud", funny: "Funny", thanks: "Thank you", going: "I’m going" };
 
 export const PLATFORMS = ["linkedin", "whatsapp", "x", "instagram"] as const;
 export type Platform = (typeof PLATFORMS)[number];
@@ -69,5 +72,31 @@ export function readyPost(angle: Angle, event: string, said: string[]): PostText
     whatsapp: shorten(short, TEXT_LIMIT.whatsapp),
     x: shorten(short, TEXT_LIMIT.x),
     instagram: shorten(long, TEXT_LIMIT.instagram),
+  };
+}
+
+/** "See you there", the way people say it. It has no "he" or "she" in any of these. */
+const SEE_YOU: Record<LanguageCode, (event: string) => string> = {
+  "hi-IN": (event) => `${event} में मिलते हैं!`,
+  "ta-IN": (event) => `${event} நிகழ்வில் சந்திப்போம்!`,
+  "te-IN": (event) => `${event} లో కలుద్దాం!`,
+  "kn-IN": (event) => `${event} ಕಾರ್ಯಕ್ರಮದಲ್ಲಿ ಸಿಗೋಣ!`,
+  "ml-IN": (event) => `${event} പരിപാടിയിൽ കാണാം!`,
+  "bn-IN": (event) => `${event}-এ দেখা হবে!`,
+  "mr-IN": (event) => `${event} मध्ये भेटूया!`,
+  "gu-IN": (event) => `${event} માં મળીએ!`,
+  "pa-IN": (event) => `${event} ਵਿੱਚ ਮਿਲਦੇ ਹਾਂ!`,
+  "od-IN": (event) => `${event} ରେ ଦେଖା ହେବ!`,
+};
+
+export const goingWords = (event: string) => `I’m going to ${event}.`;
+
+/** The post for before the event. Ready at once, because there is nothing to tell yet. `written` is what Sarvam wrote when the badge was made. */
+export function goingPost(event: string, language: LanguageCode, voice: "english" | "native", written: Captions | null = null): PostText {
+  const headline = voice === "english" ? `See you at ${event}!` : SEE_YOU[language](event);
+  const caption = written?.[voice].trim() || (voice === "english" ? `${goingWords(event)} See you there!` : headline);
+  return {
+    headline: shorten(headline, TEXT_LIMIT.headline), detail: "",
+    linkedin: caption, whatsapp: caption, x: shorten(caption, TEXT_LIMIT.x), instagram: caption,
   };
 }

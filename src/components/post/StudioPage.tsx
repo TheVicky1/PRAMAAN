@@ -21,7 +21,7 @@ function Message({ title, children }: { title: string; children: React.ReactNode
 }
 
 /** Opens the studio. With a badge, it first checks that the badge is theirs and approved. */
-export function StudioPage({ event, badgeId, origin }: { event: PublicEvent | null; badgeId: string | null; origin: string }) {
+export function StudioPage({ event, badgeId, say, put = false, origin }: { event: PublicEvent | null; badgeId: string | null; say?: "going" | "been" | null; put?: boolean; origin: string }) {
   const [found, setFound] = useState<MyBadge | "missing" | "failed" | null>(null);
   useEffect(() => {
     if (!badgeId) return;
@@ -32,7 +32,7 @@ export function StudioPage({ event, badgeId, origin }: { event: PublicEvent | nu
     return () => left.abort();
   }, [badgeId]);
 
-  if (!badgeId) return <Studio event={event} badge={null} origin={origin} />;
+  if (!badgeId) return <Studio event={event} badge={null} say={say} origin={origin} />;
   if (!found) return <main aria-busy="true" className="min-h-svh bg-signal"><p role="status" className="sr-only">Opening your badge</p></main>;
   if (found === "failed") {
     return (
@@ -50,5 +50,5 @@ export function StudioPage({ event, badgeId, origin }: { event: PublicEvent | nu
     );
   }
   const { languageCode, fullNameEn, fullNameNative } = found;
-  return <Studio event={found.event} badge={{ languageCode, fullNameEn, fullNameNative, fields: {} }} badgeId={badgeId} origin={origin} />;
+  return <Studio event={found.event} badge={{ languageCode, fullNameEn, fullNameNative, fields: {} }} badgeId={badgeId} say={say} put={put} origin={origin} />;
 }
