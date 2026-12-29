@@ -17,7 +17,7 @@ export function DesignPicker({ look, onChange }: { look: BadgeLook; onChange: (l
   return (
     <fieldset>
       <legend className="text-lg font-semibold">Design</legend>
-      <div className="mt-2 grid grid-cols-[repeat(auto-fill,minmax(7.75rem,1fr))] gap-x-3 gap-y-4">
+      <div className="mt-2 grid grid-cols-[repeat(auto-fill,minmax(7.75rem,1fr))] gap-x-3 gap-y-4 lg:grid-cols-4">
         {BADGE_DESIGNS.map(({ id, name, sample, ...design }) => (
           <label key={id} className="group cursor-pointer">
             <input type="radio" name="design" value={id} checked={sameLook(design, look)} onChange={() => onChange(design)} className="peer sr-only" />
