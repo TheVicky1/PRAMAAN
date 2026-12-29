@@ -53,3 +53,56 @@ Every new design is implemented using pure Tailwind CSS and inline `<svg>` primi
 
 ---
 
+## 4. Deep Technical Details & Polish Fixes
+
+### 4.1 Live Miniature ID Card Thumbnails (`src/components/organiser/EventList.tsx`)
+Instead of maintaining a separate thumbnail renderer that could drift from the actual badge, `EventList.tsx` renders the real `<BadgeLanyard />` + `<BadgePreview />` components inside a clipped, non-interactive thumbnail container:
+```tsx
+<span
+  aria-hidden="true"
+  className="pointer-events-none relative row-span-2 h-[104px] w-[74px] shrink-0 select-none overflow-hidden sm:row-span-1"
+>
+  <span className="block w-[320px] origin-top-left scale-[0.23]">
+    <BadgeLanyard
+      primaryColor={event.themeConfig.primaryColor}
+      accentColor={event.themeConfig.accentColor}
+    />
+    <BadgePreview
+      event={{ name: event.name, logoUrl: event.logoUrl, themeConfig: event.themeConfig }}
+      issuerName={organiserName}
+    />
+  </span>
+</span>
+```
+- **Why this works cleanly:**
+  - `aria-hidden="true"`, `pointer-events-none`, and `select-none` ensure screen readers and mouse/touch clicks pass cleanly to the parent `<Link href="/app/organiser/events/[eventId]">` with zero nested interactive elements.
+  - Every customisation the organiser saved (lanyard colors, partner logos, custom dragged positions, chosen signature style) appears immediately in their dashboard event list.
+
+### 4.2 Uniform Portrait Sizing Across All 10 Designs (`BadgePreview.tsx` & `DesignPicker.tsx`)
+- **Problem:** Designs with compact headers (`editorial`, `roleblock`, `diagonal`) rendered significantly shorter than `kaarigari`, creating jagged rows in the Design picker grid.
+- **Fix:**
+  - Added `isSignature` detection on the outer `frame()` wrapper applying `flex min-h-[32rem] flex-col` to all 10 new designs (preserving exact vertical proportions matching **Kaarigari**).
+  - Converted each design's main body container to `flex flex-1 flex-col` and pushed bottom banners/footers down with `mt-auto`, so every card's bottom bar aligns flush at the exact same baseline.
+  - Standardized `DesignPicker.tsx` thumbnail slots to `h-44` with `scale-[.285]` and `top-3` centering so all 10 thumbnails have identical pixel width and height.
+
+### 4.3 Curved Inner Corners in Edit Mode (`BadgePreview.tsx`)
+- **Problem:** When `editable` is active in `/app/organiser/events/new`, the outer card frame uses `overflow-visible` so the floating `Edit / ×` toolbar never gets clipped. Without explicit inner corner radii, top headers (`kaarigari`, `generative`, `diagonal`), left spines (`editorial`), and bottom banners (`roleblock`, `terminal`, `stub`, `pass`) rendered sharp 90° corners overlapping the `rounded-2xl` (`16px`) outer `3px` border.
+- **Fix:** Applied exact inner radii (`16px - 3px = 13px`) via `rounded-t-[13px]`, `rounded-b-[13px]`, `rounded-l-[13px]`, and `rounded-r-[13px]` on every edge-touching inner panel across all 10 styles.
+
+### 4.4 Draggable, Editable & Deletable `role-tag` Slot (`BadgePreview.tsx`)
+- **Problem:** Organisers could edit event title, name, fields, issuer, and logos, but could not edit or move the signature `MENTOR` / `PARTICIPANT` tag rendered on the 10 new designs.
+- **Fix:**
+  - Computed `const roleText = layout["role-tag"]?.text ?? roleLabel;` and created a shared `roleTag(children, className)` helper wrapping every design's role badge in `<EditableSlot id="role-tag" label="Role tag" item={layout["role-tag"]} editable={editable} editableText={roleText}>`.
+  - On **Generative**, separated the `overflow-hidden rounded-t-[13px]` mosaic container from the `absolute bottom-2.5 right-3 z-20` `roleTag` wrapper so hovering over `MENTOR` displays the full `Edit / ×` toolbar without clipping.
+  - Persists seamlessly inside `themeConfig.layout["role-tag"]` with zero schema changes required (`ThemeSchema` already allows up to 20 arbitrary `BadgeElementLayout` keys).
+
+### 4.5 Auto-Fitting Circular `SealBadge` Typography (`BadgePreview.tsx`)
+- **Problem:** Editing the **Diagonal** design's `role-tag` to a longer word like `"PARTICIPANT"` (11 uppercase characters) caused the text to spill outside the circular cobalt seal.
+- **Fix:** Updated `SealBadge` to `size-16 overflow-hidden px-1.5` with dynamic length-aware sizing:
+  - `> 10` characters (`PARTICIPANT`, `COORDINATOR`): `text-[6.5px] tracking-tight`
+  - `8–10` characters (`VOLUNTEER`, `ORGANISER`): `text-[7.5px] tracking-normal`
+  - `≤ 7` characters (`MENTOR`, `SPEAKER`, `VIP`): `text-[9px] tracking-wide`
+  - Paired with `max-w-full break-words` so any custom label stays strictly inside the dashed circular stamp.
+
+---
+
