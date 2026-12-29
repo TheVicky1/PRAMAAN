@@ -1,5 +1,6 @@
 import type { Ref } from "react";
 import { QrCode } from "@/components/app/QrCode";
+import { BadgeLanyard } from "@/components/organiser/BadgeLanyard";
 import { BadgePreview, type BadgeHolder } from "@/components/organiser/BadgePreview";
 import type { PublicEvent } from "@/lib/events/public-event";
 import type { CardStatus } from "@/types/pramaan";
@@ -13,7 +14,7 @@ export function IdCard({ event, card, link, ref }: {
   /** The part that is downloaded. */
   ref?: Ref<HTMLDivElement>;
 }) {
-  const { badgeStyle } = event.themeConfig;
+  const { primaryColor, accentColor, badgeStyle } = event.themeConfig;
   const centred = badgeStyle === "classic" || badgeStyle === "arch";
   const code = card.status === "valid" && (
     <div className={`mt-4 flex items-center gap-4 ${centred ? "flex-col text-center" : ""}`}>
@@ -23,6 +24,7 @@ export function IdCard({ event, card, link, ref }: {
   );
   return (
     <div ref={ref} className="mx-auto w-full max-w-[22rem]">
+      <BadgeLanyard primaryColor={primaryColor} accentColor={accentColor} />
       <BadgePreview event={event} issuerName={event.issuerName} holder={card} footer={code} />
     </div>
   );

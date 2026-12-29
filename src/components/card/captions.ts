@@ -33,6 +33,6 @@ export const lengthOnX = (caption: string) => [...caption.trim()].length;
 export const shareLinks = (caption: string, link: string) => ({
   whatsapp: `https://wa.me/?text=${encodeURIComponent(`${caption.trim()}\n${link}`)}`,
   x: `https://x.com/intent/post?text=${encodeURIComponent(caption.trim())}&url=${encodeURIComponent(link)}`,
-  // LinkedIn takes a link and nothing else.
-  linkedin: `https://www.linkedin.com/sharing/share-offsite/?url=${encodeURIComponent(link)}`,
+  // LinkedIn's feed composer prefills the post text box directly via shareActive=true&text=...
+  linkedin: `https://www.linkedin.com/feed/?shareActive=true&text=${encodeURIComponent(`${caption.trim()}\n\n${link}`)}`,
 });
