@@ -67,6 +67,8 @@ In headless desktop Chrome, with a real post written by Sarvam:
 
 The times include taking the four pictures. `ffmpeg` read every file without errors. A long Tamil name was not cut. With no video encoder, the page said so and Save picture still worked. With reduced motion, the preview waited for Play.
 
+The video that says the name now sits under the same Video choice, below the buttons, so both videos are in one place. Checked in headless Chrome: its button is there under Video, gone under Picture, and both videos were made on the same page.
+
 ## Not done
 
 - Not tested on a real iPhone or Android phone, and no real upload to LinkedIn, WhatsApp Status, Instagram or X. The issue asks for both, so this needs a check on a phone before it is called done.

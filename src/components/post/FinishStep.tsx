@@ -203,10 +203,13 @@ export function FinishStep({ made, canUndo, facts, angle, voice, about, platform
             <button type="button" onClick={() => chosen && saveFile(chosen)} disabled={!chosen} className={SECONDARY}>Save {thing}</button>
             <button type="button" onClick={() => void copyOnly()} className={SECONDARY}>Copy caption</button>
           </div>
-          <TalkingPost
-            holder={facts.holder} pictureKey={pictureKey} ready={Boolean(file)} nameParts={[facts.event.name || "my", shape.name]} shareText={postText(platform, caption, link)}
-            takeCanvas={async () => (await takePicture(copyOfPicture.current!, shape.width)).canvas}
-          />
+          {/* Both videos sit under the one Video choice, so there is a single place to look. */}
+          {kind === "video" && (
+            <TalkingPost
+              holder={facts.holder} pictureKey={pictureKey} ready={Boolean(file)} nameParts={[facts.event.name || "my", shape.name]} shareText={postText(platform, caption, link)}
+              takeCanvas={async () => (await takePicture(copyOfPicture.current!, shape.width)).canvas}
+            />
+          )}
           <p role="status" className={message ? "text-lg leading-snug" : "sr-only"}>{message}</p>
           {failed && <Notice>The picture could not be made. Change something and it will try again.</Notice>}
         </section>
