@@ -106,6 +106,47 @@ describe("BadgePreview & BadgeLanyard (TEST_002 Fix #1)", () => {
     expect(html).not.toContain("Organiser Test Name");
   });
 
+  it("prefers a real participant's role over a preview role-tag override (TEST_003 Fix #2)", () => {
+    const html = renderToStaticMarkup(
+      createElement(BadgePreview, {
+        issuerName: "rydo",
+        event: {
+          name: "Anvil Hackathon",
+          logoUrl: null,
+          themeConfig: {
+            ...BASE_THEME,
+            badgeStyle: "diagonal",
+            layout: { "role-tag": { x: 0, y: 0, text: "VIP TEST" } },
+          },
+        },
+        holder: {
+          languageCode: "hi-IN",
+          fullNameEn: "Vicky Milankumar Patel",
+          fullNameNative: "विकी मिलनकुमार पटेल",
+          fields: { college: "Scaler School of Technology", role: "Participant" },
+        },
+      })
+    );
+    expect(html).toContain("Participant");
+    expect(html).not.toContain("VIP TEST");
+  });
+
+  it("renders footer QR block outside dimmed opacity-80 issuer wrapper on dark passes (TEST_003 Fix #3)", () => {
+    const html = renderToStaticMarkup(
+      createElement(BadgePreview, {
+        issuerName: "rydo",
+        event: {
+          name: "Anvil Hackathon",
+          logoUrl: null,
+          themeConfig: { ...BASE_THEME, badgeStyle: "pass" },
+        },
+        footer: createElement("div", { "data-qr-footer": "yes" }, "Scan to check this card"),
+      })
+    );
+    expect(html).toContain('data-qr-footer="yes"');
+    expect(html).not.toMatch(/opacity-80[^>]*>[^<]*data-qr-footer/);
+  });
+
   it("renders theme-matched inline SVG lanyard with primary and accent colors", () => {
     const html = renderToStaticMarkup(
       createElement(BadgeLanyard, {
