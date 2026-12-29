@@ -2,7 +2,7 @@
 
 import { usePathname } from "next/navigation";
 import type { ReactNode } from "react";
-import { backFrom } from "./back";
+import { backFrom, drawsOwnBack } from "./back";
 import { BackBar } from "./BackBar";
 import { PAGE } from "./page-width";
 import { SiteHeader } from "./SiteHeader";
@@ -27,7 +27,7 @@ export function AppShell({ children, menu = true, strip, back = true, width = ""
         Skip to content
       </a>
       <SiteHeader menu={menu} strip={strip} />
-      {menu && back && <div className={`pt-2 sm:pt-3 ${PAGE}`}><BackBar back={backFrom(pathname)} /></div>}
+      {menu && back && !drawsOwnBack(pathname) && <div className={`pt-2 sm:pt-3 ${PAGE}`}><BackBar back={backFrom(pathname)} /></div>}
       {/* On a phone the menu lies over the bottom of the page. */}
       <main id="app-content" className={`flex grow flex-col pt-3 print:p-5 sm:pt-4 pb-6 max-md:group-has-data-tabs/screen:pb-24 md:pb-10 ${PAGE}`}>
         {width ? <div className={`mx-auto w-full ${width}`}>{children}</div> : <div className="page-body flex grow flex-col">{children}</div>}
