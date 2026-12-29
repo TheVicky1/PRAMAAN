@@ -6,7 +6,10 @@ import { giveToBadge, handoffFor, type Handoff } from "@/components/post/visit-s
 import type { PublicEvent } from "@/lib/events/public-event";
 import { claims } from "@/components/participant/claims";
 import type { LanguageCode } from "@/types/pramaan";
-import { CheckStep } from "./CheckStep";
+import { BackBar } from "@/components/app/BackBar";
+import { StepBar } from "@/components/app/StepBar";
+import { useBackSteps } from "@/components/app/use-back-steps";
+import { CheckStep, type CheckMode } from "./CheckStep";
 import { afterCorrection, afterTyping, detailFields, fromDocument, fromVoice, savedBadge, savedCaptions, shownCard, type Draft } from "./flow";
 import { forgetBadge } from "./forget";
 import { LanguageStep } from "./LanguageStep";
@@ -17,6 +20,8 @@ import { SpeakStep } from "./SpeakStep";
 import { LINK, Notice, StepTitle } from "./ui";
 import { usePlayer } from "./use-player";
 import { useRequest } from "./use-request";
+
+const STEP_NAME = { language: "Language", speak: "Speak", check: "Check" } as const;
 
 export function ParticipantFlow({ event, origin }: {
   event: PublicEvent;
@@ -30,6 +35,9 @@ export function ParticipantFlow({ event, origin }: {
   const player = usePlayer();
   const { busy, problem, retry, run, reset } = useRequest();
   const [ready, setReady] = useState(false);
+  /** An earlier step they went back to. The badge they have so far is kept. */
+  const [earlier, setEarlier] = useState<"language" | "speak" | null>(null);
+  const [mode, setMode] = useState<CheckMode>("check");
   /** The post this name came from. It joins the badge once the badge is sent. */
   const [cameFrom, setCameFrom] = useState<Handoff | null>(null);
   /** False when they said it here after all, for example because the name could not be sent. */
@@ -91,12 +99,16 @@ export function ParticipantFlow({ event, origin }: {
   };
   const show = (next: Draft) => {
     setDraft(next);
+    setEarlier(null);
+    setMode("check");
     hear(next);
   };
   const restart = () => {
     hush();
     reset();
     setDraft(null);
+    setEarlier(null);
+    setMode("check");
     setCameFrom(null);
     setNameFromPost(false);
   };
@@ -105,7 +117,41 @@ export function ParticipantFlow({ event, origin }: {
     pickedLanguage.write(next);
     reset();
     setLanguage(next);
+    setEarlier(draft ? "speak" : null);
   };
+
+  const step = !language || earlier === "language" ? "language" : !draft || earlier === "speak" ? "speak" : "check";
+  const steps = fixedLanguage ? (["speak", "check"] as const) : (["language", "speak", "check"] as const);
+  const at = (steps as readonly string[]).indexOf(step);
+  const stepBack = () => {
+    hush();
+    reset();
+    // Stopping what is being sent already is a step back.
+    if (busy) return;
+    if (step === "check" && mode !== "check") setMode("check");
+    else if (step === "check") setEarlier("speak");
+    else if (step === "speak" && !fixedLanguage) setEarlier("language");
+  };
+  // Once the badge is sent there is nothing to go back to: it must not be sent twice.
+  useBackSteps(sent ? 0 : at + (step === "check" && mode !== "check" ? 1 : 0) + (busy ? 1 : 0), stepBack, ready);
+  /** Forward again to the badge they already have, in the language it was made in. */
+  const toBadge = draft && (() => {
+    setLanguage(fixedLanguage ?? draft.card.languageCode);
+    setEarlier(null);
+  });
+  const eventPage = { href: `/event/${event.id}`, label: event.name };
+  const bar = (
+    <StepBar
+      steps={[...steps.map((one) => STEP_NAME[one]), "Sent"]}
+      at={at}
+      back={
+        busy ? { label: "Cancel", onBack: stepBack }
+        : step === "check" && mode !== "check" ? { label: "Your badge", onBack: stepBack }
+        : at > 0 ? { label: STEP_NAME[steps[at - 1]!], onBack: stepBack }
+        : eventPage
+      }
+    />
+  );
 
   if (sent) {
     const another = () => {
@@ -114,19 +160,20 @@ export function ParticipantFlow({ event, origin }: {
       setSent(null);
       setLanguage(fixedLanguage ?? knownLanguage());
     };
-    return <SentStep key={sent.cardId} event={event} origin={origin} {...sent} onAnother={another} />;
+    return <><BackBar back={eventPage} /><SentStep key={sent.cardId} event={event} origin={origin} {...sent} onAnother={another} /></>;
   }
 
-  if (!language) {
-    return <LanguageStep eventName={event.name} hostName={event.themeConfig.hostName} ready={ready} onChoose={pickLanguage} />;
+  if (!language || (step === "language" && !busy)) {
+    return <>{bar}<LanguageStep eventName={event.name} hostName={event.themeConfig.hostName} ready={ready} chosen={language} onChoose={pickLanguage} /></>;
   }
 
   const where = { eventId: event.id, languageCode: language };
-  const sendLetter = (file: File) => {
+  /** `onto` is the badge the letter is compared with. Null when the letter makes the badge. */
+  const sendLetter = (file: File, onto: Draft | null) => {
     hush();
     run(
-      async (signal) => sendDocument(where, await prepareLetter(file), draft && shownCard(draft), signal),
-      (reply) => { setNameFromPost(false); show(fromDocument(reply, draft !== null)); }
+      async (signal) => sendDocument(where, await prepareLetter(file), onto && shownCard(onto), signal),
+      (reply) => { setNameFromPost(false); show(fromDocument(reply, onto !== null)); }
     );
   };
   const confirm = (current: Draft) => {
@@ -147,18 +194,23 @@ export function ParticipantFlow({ event, origin }: {
 
   if (busy) {
     return (
-      <div role="status">
+      <>
+      {bar}
+      <div role="status" className="fill flex flex-col items-center justify-center text-center">
         <StepTitle id="working" language={language} />
         <p className="mt-4 text-xl leading-snug">This can take a few seconds. Keep this page open.</p>
-        <div aria-hidden="true" className="mt-8 h-7 animate-pulse bg-[url(/art/border.svg)] bg-[length:33.6px_28px] bg-repeat-x motion-reduce:animate-none" />
+        <div aria-hidden="true" className="mt-8 h-7 w-full max-w-2xl animate-pulse bg-[url(/art/border.svg)] bg-[length:33.6px_28px] bg-repeat-x motion-reduce:animate-none" />
         <button type="button" onClick={reset} className={`mt-6 ${LINK}`}>Cancel</button>
       </div>
+      </>
     );
   }
 
   return (
-    <div className="space-y-6">
+    <>
+      {bar}
       {problem && (
+        <div className="mb-4">
         <Notice
           action={
             problem.mustRestart ? { label: "Start again", onClick: restart }
@@ -168,10 +220,13 @@ export function ParticipantFlow({ event, origin }: {
         >
           {problem.message}
         </Notice>
+        </div>
       )}
-      {draft ? (
+      {draft && step === "check" ? (
         <CheckStep
           key={draft.token}
+          mode={mode}
+          onMode={setMode}
           event={event}
           draft={draft}
           fromPost={nameFromPost}
@@ -189,11 +244,10 @@ export function ParticipantFlow({ event, origin }: {
           onConfirm={() => confirm(draft)}
           onCorrection={(audio) => run((signal) => sendCorrection(where, audio, draft.token, draft.edits, signal), (reply) => show(afterCorrection(draft, reply)))}
           onType={(edits) => { hush(); setDraft(afterTyping(draft, edits)); }}
-          onLetter={sendLetter}
+          onLetter={(file) => sendLetter(file, draft)}
           onRestart={restart}
         />
       ) : (
-        <div className="mx-auto max-w-lg">
           <SpeakStep
             eventName={event.name}
             hostName={event.themeConfig.hostName}
@@ -201,11 +255,11 @@ export function ParticipantFlow({ event, origin }: {
             details={detailFields(event.themeConfig.fields)}
             onTap={player.unlock}
             onRecorded={(audio) => run((signal) => sendVoice(where, audio, signal), (reply) => { setNameFromPost(false); show(fromVoice(reply)); })}
-            onLetter={sendLetter}
+            onLetter={(file) => sendLetter(file, null)}
+            onKeep={toBadge}
             onLanguage={fixedLanguage ? undefined : pickLanguage}
           />
-        </div>
       )}
-    </div>
+    </>
   );
 }
