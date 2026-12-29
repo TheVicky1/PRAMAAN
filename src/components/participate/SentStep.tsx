@@ -14,15 +14,14 @@ import { claims } from "@/components/participant/claims";
 import { MY_BADGES, postEditor } from "@/components/participant/links";
 import { cardLink, eventLink } from "@/lib/events/links";
 import type { PublicEvent } from "@/lib/events/public-event";
-import type { CardStatus, PublicVerifyResponse } from "@/types/pramaan";
-import { savedCaptions } from "./flow";
+import type { PublicVerifyResponse } from "@/types/pramaan";
+import { askAgainIn, isLive, isWaiting, savedCaptions } from "./flow";
 import { getCard, toProblem, type ParticipateError } from "./participate-api";
 import { LINK, Notice, StepTitle } from "./ui";
 
-const POLL_MS = 10_000;
-const isWaiting = (status: CardStatus) => status === "pending" || status === "flagged";
+const RETRY_MS = 10_000;
 
-/** Asks for the badge until the organiser has decided. Rests while the page is hidden. */
+/** Asks for the badge for as long as its status can change. Rests while the page is hidden. */
 function useBadge(cardId: string) {
   const [card, setCard] = useState<PublicVerifyResponse | null>(null);
   const [problem, setProblem] = useState<ParticipateError | null>(null);
@@ -31,11 +30,12 @@ function useBadge(cardId: string) {
   useEffect(() => {
     const left = new AbortController();
     let timer: ReturnType<typeof setTimeout> | undefined;
-    let decided = false;
+    // Null once nothing can change any more.
+    let wait: number | null = RETRY_MS;
     let asking = false;
 
     const ask = async () => {
-      if (asking || decided || document.hidden) return;
+      if (asking || wait === null || document.hidden) return;
       clearTimeout(timer);
       asking = true;
       try {
@@ -43,16 +43,16 @@ function useBadge(cardId: string) {
         if (left.signal.aborted) return;
         setCard(latest);
         setProblem(null);
-        decided = !isWaiting(latest.status);
+        wait = askAgainIn(latest.status);
       } catch (error) {
         if (left.signal.aborted) return;
         const failed = toProblem(error);
         setProblem(failed);
-        decided = failed.status === 404 || failed.status === 400;
+        wait = failed.status === 404 || failed.status === 400 ? null : RETRY_MS;
       } finally {
         asking = false;
       }
-      if (!decided) timer = setTimeout(ask, POLL_MS);
+      if (wait !== null) timer = setTimeout(ask, wait);
     };
 
     void ask();
@@ -91,10 +91,12 @@ export function SentStep({ event, origin, cardId, sentEarlier, justSent, onAnoth
     else if (card) me.update(cardId, card.status);
   }, [gone, cardId, card]);
   const [claim, setClaim] = useState(() => claims.read(cardId));
+  // A badge that was turned down or removed has nothing left to save.
+  const canSave = !gone && card !== null && isLive(card.status);
   const another = (
     <div>
       <button type="button" onClick={onAnother} className={SECONDARY}>Make another badge</button>
-      <p className="mt-2 text-ink-soft">This phone will then show the new badge instead.{claim && claim !== "saved" && " Save this one first if you want to keep it."}</p>
+      <p className="mt-2 text-ink-soft">This phone will then show the new badge instead.{canSave && claim && claim !== "saved" && " Save this one first if you want to keep it."}</p>
     </div>
   );
 
@@ -141,7 +143,7 @@ export function SentStep({ event, origin, cardId, sentEarlier, justSent, onAnoth
             go={{ href: `/post?event=${event.id}`, label: "Make your post now" }}
           />
         )}
-        {(waiting || card.status === "valid") && <SaveBadge cardId={cardId} claim={claim} justSent={justSent} onClaim={setClaim} />}
+        {isLive(card.status) && <SaveBadge cardId={cardId} claim={claim} justSent={justSent} onClaim={setClaim} />}
         {sentEarlier && (
           <Notice>You had already sent this badge, so your last change was not added. If something is wrong, make another badge.</Notice>
         )}
