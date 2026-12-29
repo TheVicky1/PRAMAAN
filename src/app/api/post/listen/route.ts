@@ -3,7 +3,7 @@ import { signReadBack } from "@/lib/intake/draft-token";
 import { hasAllowedType, isTooLarge, MAX_UPLOAD_BYTES } from "@/lib/intake/guards";
 import { AUDIO_MIME_TYPES, LanguageCodeSchema, apiError, voiceErrorResponse } from "@/lib/intake/voice-http";
 import { tooMany } from "@/lib/post/http";
-import { isEnglish } from "@/lib/post/names";
+import { isEnglish, isIn, nearestInStory } from "@/lib/post/names";
 import { ANSWER_LIMIT } from "@/lib/post/posts";
 import { bothScripts, understand } from "@/lib/post/writer";
 import { transcribeSpeech } from "@/lib/sarvam";
@@ -52,7 +52,10 @@ export async function POST(request: Request): Promise<NextResponse> {
     const heard = await understand(said, language.data).catch(() => ({ name: "", nameNative: "", event: "", question: "", names: [] }));
     // Their name as they said it is better than one converted back from English, which comes out a little different every time.
     const own = heard.nameNative && isEnglish(heard.name) ? { english: heard.name, native: heard.nameNative } : bothScripts(heard.nameNative || heard.name, language.data);
-    const [name, event] = await Promise.all([own, bothScripts(heard.event, language.data)]);
+    const [converted, event] = await Promise.all([own, bothScripts(heard.event, language.data)]);
+    // A name copied from the story is right, also one they wrote in English letters. Only a converted one is a letter or two off, and the story has the right letters.
+    const copied = heard.nameNative !== "" || isIn(said.toLowerCase(), heard.name.toLowerCase());
+    const name = { ...converted, native: (copied ? null : nearestInStory(said, converted.native)) ?? converted.native };
     // Signed, so /api/read-back will say the question out loud.
     const questionToken = heard.question ? signReadBack({ text: heard.question, languageCode: language.data }) : null;
     return NextResponse.json({ said, question: heard.question, questionToken, name: name.english, nameNative: name.native, event: event.english, names: heard.names });
