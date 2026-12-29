@@ -53,7 +53,7 @@ describe("what the phone remembers", () => {
   it("keeps the last badge, follows its status and forgets it", () => {
     me.write(ME);
     me.update(CARD, "valid");
-    expect(me.read()).toEqual({ ...ME, status: "valid" });
+    expect(me.read()).toEqual({ ...ME, status: "valid", news: true });
     me.write(null);
     expect(me.read()).toBeNull();
   });

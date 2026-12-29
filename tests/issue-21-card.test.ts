@@ -5,7 +5,8 @@ import { QrCode } from "@/components/app/QrCode";
 import { X_LIMIT, lengthOnX, readyCaptions, shareLinks } from "@/components/card/captions";
 import { fileName, pdfPage } from "@/components/card/export";
 import { IdCard } from "@/components/card/IdCard";
-import { SocialShareKit } from "@/components/card/SocialShareKit";
+import { layersOf, newDesign } from "@/components/post/design";
+import { goingPost } from "@/lib/post/posts";
 import { afterCorrection, afterTyping, fromDocument, fromVoice, savedCaptions } from "@/components/participate/flow";
 import { cardLink, eventLink } from "@/lib/events/links";
 import type { PublicEvent } from "@/lib/events/public-event";
@@ -58,11 +59,14 @@ describe("the files", () => {
 describe("the sharing kit", () => {
   const page = eventLink(event.id, "https://pramaan.example");
   const holder = { languageCode: "ta-IN", fullNameEn: "Kartik Rao", fullNameNative: "கார்த்திக் ராவ்", fields: { "blood group": "B+" } } as const;
-  const kit = renderToStaticMarkup(h(SocialShareKit, { event, holder, link: page, captions: null }));
+  // Sharing happens in the post studio, whose picture is made of these parts.
+  const { headline, detail } = goingPost(event.name, "ta-IN", "english");
+  const parts = layersOf(newDesign("badge"), { event, holder, headline, detail, site: "pramaan.example/post" });
+  const kit = JSON.stringify(parts.map(({ text }) => text));
 
   it("never shows the card's page, its code or its details", () => {
-    expect(kit).toContain("Kartik Rao");
-    for (const secret of ["/verify/", CARD_ID, "<path d=\"M4 4h", "Scan to", "B+", "Blood group"]) expect(kit).not.toContain(secret);
+    expect(kit).toContain("Vaigai Hack Night");
+    for (const secret of ["/verify/", CARD_ID, "Scan to", "B+", "Blood group"]) expect(kit).not.toContain(secret);
     for (const url of Object.values(shareLinks("Hello", page))) {
       expect(decodeURIComponent(url)).toContain(`https://pramaan.example/event/${event.id}`);
       expect(decodeURIComponent(url)).not.toContain("/verify/");
