@@ -162,8 +162,47 @@ describe("makeMovingVideo", () => {
   it("gives null when the drawing breaks, and when the browser never finishes", async () => {
     expect(await makeMovingVideo(size, 3.2, () => { throw new Error("no poster"); })).toBeNull();
     bunny.stuck = true;
-    expect(await makeMovingVideo(size, 3.2, () => {}, 300)).toBeNull();
+    expect(await makeMovingVideo(size, 3.2, () => {}, { giveUpAfterMs: 300 })).toBeNull();
     expect(bunny.cancelled).toBeGreaterThanOrEqual(1);
+  });
+
+  describe("with music", () => {
+    const music = () => Promise.resolve({ duration: 3.2 } as AudioBuffer);
+
+    it("puts the music in", async () => {
+      expect((await makeMovingVideo(size, 3.2, () => {}, { music: music() }))?.type).toBe("video/mp4");
+      expect(bunny.sounds).toBe(1);
+    });
+
+    it("still makes an MP4 without music when there is no AAC, instead of a WebM", async () => {
+      bunny.audio.clear();
+      bunny.noDownload = true;
+      expect((await makeMovingVideo(size, 3.2, () => {}, { music: music() }))?.type).toBe("video/mp4");
+      expect(bunny.sounds).toBe(0);
+    });
+
+    it("is silent when the music could not be made", async () => {
+      expect((await makeMovingVideo(size, 3.2, () => {}, { music: Promise.reject(new Error("no sound")) }))?.type).toBe("video/mp4");
+      expect(bunny.sounds).toBe(0);
+    });
+  });
+
+  it("stops at once when the person has moved on", async () => {
+    bunny.stuck = true;
+    const left = new AbortController();
+    const made = makeMovingVideo(size, 3.2, () => {}, { unwanted: left.signal });
+    await vi.waitFor(() => expect(bunny.started).toBe(true));
+    left.abort();
+    expect(await made).toBeNull();
+    expect(bunny.cancelled).toBe(1);
+    expect(await makeMovingVideo(size, 3.2, () => {}, { unwanted: left.signal })).toBeNull();
+  });
+
+  it("tells how far it is", async () => {
+    const parts: number[] = [];
+    await makeMovingVideo(size, 1, () => {}, { onProgress: (part) => parts.push(part) });
+    expect(parts).toHaveLength(30);
+    expect(parts.at(-1)).toBe(1);
   });
 });
 
