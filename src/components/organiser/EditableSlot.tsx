@@ -19,6 +19,7 @@ export function EditableSlot({
   item,
   editable,
   editableText,
+  removable = true,
   className = "",
   children,
 }: {
@@ -28,6 +29,8 @@ export function EditableSlot({
   editable?: BadgeEditorActions;
   /** Current text value shown in the inline input when editing. */
   editableText?: string;
+  /** False for the parts every badge must show. They get no delete button. */
+  removable?: boolean;
   className?: string;
   children: ReactNode;
 }) {
@@ -139,17 +142,19 @@ export function EditableSlot({
             Edit
           </button>
         )}
-        <button
-          type="button"
-          aria-label={`Delete ${label}`}
-          onClick={(event) => {
-            event.stopPropagation();
-            editable.onDelete(id);
-          }}
-          className="rounded px-1 py-0.5 text-rani hover:bg-geru hover:text-white"
-        >
-          ×
-        </button>
+        {removable && (
+          <button
+            type="button"
+            aria-label={`Delete ${label}`}
+            onClick={(event) => {
+              event.stopPropagation();
+              editable.onDelete(id);
+            }}
+            className="rounded px-1 py-0.5 text-rani hover:bg-geru hover:text-white"
+          >
+            ×
+          </button>
+        )}
       </div>
 
       {editing ? (
