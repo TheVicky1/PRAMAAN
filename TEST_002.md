@@ -63,3 +63,17 @@
 
 ---
 
+## 3. Forensic Codebase Review — Loopholes & Bugs Discovered
+
+### P1 — Critical / High Severity
+
+#### 1. `layout.name.text` Overwrites Every Real Participant's English Name on Issued Badges
+- **Location:** `src/components/organiser/BadgePreview.tsx` (line ~88: `const displayEn = layout.name?.text ?? nameEn;`)
+- **How It Happens:** In `/app/organiser/events/new`, the organiser can double-click the sample person's name (*"Aishwarya Mishra"*) on the Badge Preview and type a test name (e.g., *"Vicky"*). That saves `themeConfig.layout.name.text = "Vicky"` into PostgreSQL. Later, when **any real participant** creates their badge (`holder` is passed to `BadgePreview`), `layout.name?.text ?? nameEn` prefers `layout.name.text` over `holder.fullNameEn`, printing the organiser's test string on every participant's official `IdCard` and `SharePicture`!
+- **Recommended Fix:** Only apply `layout.name?.text` in preview mode (when `!holder`), or disallow inline text editing on the `name` slot (`editableText={undefined}`) so organisers can still drag/reposition the name block without ever corrupting real participant names:
+  ```ts
+  const displayEn = holder ? nameEn : (layout.name?.text ?? nameEn);
+  ```
+
+---
+
