@@ -20,3 +20,26 @@
 
 ---
 
+## 2. Live DB-Connected Smoke Test Results (`http://localhost:3006`)
+
+### 2.1 Page Route Matrix (16 Routes — 0 × `500` Errors)
+
+| Route | HTTP Status | Observed `<h1>` | Result |
+| :--- | :--- | :--- | :--- |
+| `/` | `200` | `Say your name. Wear it right.` | **PASS** |
+| `/app` | `200` | `Where to start` | **PASS** |
+| `/app/organiser` | `200` | `Sign in` | **PASS** |
+| `/app/organiser/events/new` | `200` | `Sign in` (redirected when unauth) | **PASS** |
+| `/app/participant` | `200` | `My badges` *(fixed in P3 #7 — verified live)* | **PASS** |
+| `/participate/demo` | `200` | `The demo event isn’t open yet` | **PASS** |
+| `/participate/00000000-0000-4000-8000-000000000000` | `404` | Themed 404 | **PASS** |
+| `/post` | `200` | `What happened at your event?` | **PASS** |
+| `/yatra` | `200` | `What happens to your name on the way?` | **PASS** |
+| `/agnipariksha` | `200` | `Does Sarvam AI get our names right?` | **PASS** |
+| `/agnipariksha/submit` | `200` | `Does AI get your name right?` | **PASS** |
+| `/agnipariksha/judge` | `200` | `This link does not work` | **PASS** |
+| `/agnipariksha/letter` | `200` | `This link does not work` | **PASS** |
+| `/event/00000000-0000-4000-8000-000000000000` | `404` | Themed 404 | **PASS** |
+| `/verify/00000000-0000-4000-8000-000000000000` | `404` | Themed 404 | **PASS** |
+| `/nonexistent-404` | `404` | Themed 404 | **PASS** |
+
