@@ -10,7 +10,7 @@ import { HelpDesk } from "@/components/helpdesk/HelpDesk";
 import { PRIMARY, SECONDARY } from "@/components/organiser/ui";
 import { SaveBadge } from "@/components/participant/SaveBadge";
 import { claims } from "@/components/participant/claims";
-import { MY_BADGES, postEditor, postWithBadge } from "@/components/participant/links";
+import { MY_BADGES, postStep } from "@/components/participant/links";
 import { forgetPosts, hasPost } from "@/components/post/visit-store";
 import { cardLink } from "@/lib/events/links";
 import type { PublicEvent } from "@/lib/events/public-event";
@@ -149,6 +149,7 @@ export function SentStep({ event, origin, cardId, sentEarlier, justSent, onAnoth
 
   const waiting = isWaiting(card.status);
   const arrived = card.status === "valid" && hadToWait;
+  const next = postStep(cardId, event.id);
   const page = (
     <div className="grid gap-x-12 gap-y-8 md:grid-cols-2 md:grid-rows-[auto_1fr]">
       <div className="space-y-6">
@@ -193,9 +194,7 @@ export function SentStep({ event, origin, cardId, sentEarlier, justSent, onAnoth
         {card.status === "valid" && card.audioUrl && <HearName src={card.audioUrl} language={card.languageCode} label="Hear my name" />}
         {card.status === "valid" && (
           <nav aria-label="Your badge" className="flex flex-wrap items-center gap-x-6 gap-y-3">
-            {written
-              ? <Link href={postWithBadge(cardId)} className={PRIMARY}>Put it on your post</Link>
-              : <Link href={postEditor(cardId)} className={PRIMARY}>Make your post</Link>}
+            <Link href={next.href} className={PRIMARY}>{next.label}</Link>
             {claim !== "saved" && <Link href={MY_BADGES} className={LINK}>My badges</Link>}
           </nav>
         )}

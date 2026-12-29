@@ -1,10 +1,10 @@
 import { pickedLanguage } from "@/components/app/language";
 import { me } from "@/components/app/me";
 import { claims } from "@/components/participant/claims";
-import { forgetPosts } from "@/components/post/visit-store";
+import { clearAll, forgetEveryPost, forgetPosts } from "@/components/post/visit-store";
 import { savedBadge, savedCaptions } from "./flow";
 
-/** Takes a badge and its posts off this phone. The badge itself stays with the organiser. */
+/** Takes one badge and its posts off this phone. The badge itself stays with the organiser. */
 export function forgetBadge(eventId: string, cardId: string): void {
   savedBadge.write(eventId, null);
   savedCaptions.write(cardId, null);
@@ -14,8 +14,14 @@ export function forgetBadge(eventId: string, cardId: string): void {
   forgetPosts(cardId);
 }
 
-/** For someone who is leaving this phone: the badge it made last goes too, or the next person would be shown it. */
-export function forgetLastBadge(): void {
-  const last = me.read();
-  if (last) forgetBadge(last.eventId, last.cardId);
+/**
+ * For "Not you?" and signing out. Everything goes, also the badges and posts of older
+ * events, or the next person on this phone could read them. The organisers keep the badges.
+ */
+export function forgetPhone(): void {
+  for (const { cardId } of savedBadge.all()) claims.write(cardId, null);
+  for (const prefix of ["pramaan-badge:", "pramaan-caption:", "pramaan-claim:"]) clearAll(prefix);
+  pickedLanguage.write(null);
+  me.write(null);
+  forgetEveryPost();
 }
