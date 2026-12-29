@@ -2,12 +2,13 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { getAuthenticatedOrganiser } from "@/lib/auth/session";
 import { dbQuery } from "@/lib/db/pool";
+import { NO_CONTROL, serverError } from "@/lib/safety/bad-input";
 import { isValidUuid } from "@/lib/safety/gov-id-guard";
 import type { CardRecord, CardStatus, LanguageCode } from "@/types/pramaan";
 
 const CardActionSchema = z.object({
   action: z.enum(["approve", "revoke", "flag"]),
-  reason: z.string().trim().max(300).optional(),
+  reason: z.string().trim().max(300).regex(NO_CONTROL).optional(),
 });
 
 interface CardRow {
@@ -27,10 +28,18 @@ interface CardRow {
   created_at: string;
 }
 
-export async function PATCH(
-  request: Request,
-  context: { params: Promise<{ cardId: string }> }
-): Promise<NextResponse> {
+type Context = { params: Promise<{ cardId: string }> };
+
+/** A database failure is answered as JSON, without the database's own words. */
+export async function PATCH(request: Request, context: Context): Promise<NextResponse> {
+  try {
+    return await changeCard(request, context);
+  } catch (err) {
+    return serverError("cards", err);
+  }
+}
+
+async function changeCard(request: Request, context: Context): Promise<NextResponse> {
   const session = await getAuthenticatedOrganiser();
   if (!session) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
