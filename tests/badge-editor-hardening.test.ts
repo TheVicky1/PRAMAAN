@@ -68,6 +68,7 @@ describe("BadgePreview & BadgeLanyard (TEST_002 Fix #1)", () => {
   it("applies layout.name.text in preview mode when holder is absent", () => {
     const html = renderToStaticMarkup(
       createElement(BadgePreview, {
+        issuerName: "rydo",
         event: {
           name: "Anvil Hackathon",
           logoUrl: null,
@@ -84,6 +85,7 @@ describe("BadgePreview & BadgeLanyard (TEST_002 Fix #1)", () => {
   it("never lets layout.name.text overwrite a real participant's English name", () => {
     const html = renderToStaticMarkup(
       createElement(BadgePreview, {
+        issuerName: "rydo",
         event: {
           name: "Anvil Hackathon",
           logoUrl: null,
