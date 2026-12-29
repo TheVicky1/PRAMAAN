@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { forgetPhone } from "@/components/participate/forget";
 import { me } from "@/components/app/me";
+import { BadgePageOutline } from "@/components/app/Outlines";
 import { AuthForm } from "@/components/app/AuthForm";
 import { PRIMARY, PageTitle } from "@/components/organiser/ui";
 import { savedBadge } from "@/components/participate/flow";
@@ -210,9 +211,9 @@ export function ParticipantHome({ origin, badge }: {
 
   if (view.at === "loading") {
     return (
-      <div>
+      <div className="fill flex flex-col gap-6">
         <PageTitle>My badges</PageTitle>
-        <p role="status" className="mt-4 text-xl">Opening your badges</p>
+        <BadgePageOutline badgeFirst seen={false} says="Opening your badges" />
       </div>
     );
   }

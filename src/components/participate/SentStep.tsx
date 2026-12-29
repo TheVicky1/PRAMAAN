@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
+import { BadgePageOutline } from "@/components/app/Outlines";
 import { ActionBar } from "@/components/app/ActionBar";
 import { me } from "@/components/app/me";
 import { CardDownloads } from "@/components/card/CardDownloads";
@@ -145,7 +146,7 @@ export function SentStep({ event, origin, cardId, sentEarlier, justSent, onAnoth
   if (!card) {
     return problem
       ? <Notice action={{ label: "Try again", onClick: retry }}>{problem.message}</Notice>
-      : <p role="status" className="text-xl">Opening your badge</p>;
+      : <BadgePageOutline says="Opening your badge" colours={event.themeConfig} />;
   }
 
   const waiting = isWaiting(card.status);

@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { AppShell } from "@/components/app/AppShell";
 import { FullMessage } from "@/components/app/FullMessage";
+import { BadgePageOutline } from "@/components/app/Outlines";
 import { PRIMARY, SECONDARY } from "@/components/organiser/ui";
 import { MY_BADGES } from "@/components/participant/links";
 import { toProblem } from "@/components/participate/participate-api";
@@ -35,7 +36,7 @@ export function StudioPage({ event, badgeId, say, put = false, origin }: { event
   }, [badgeId]);
 
   if (!badgeId) return <Studio event={event} badge={null} say={say} origin={origin} />;
-  if (!found) return <AppShell><p role="status" className="text-xl">Opening your badge…</p></AppShell>;
+  if (!found) return <AppShell><BadgePageOutline says="Opening your badge" /></AppShell>;
   if (found === "failed") {
     return (
       <Message title="We couldn’t open your badge" text="Check your connection, then try again.">
