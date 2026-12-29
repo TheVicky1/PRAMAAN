@@ -20,7 +20,7 @@ export function RouteMap({ reached, home }: { reached: number; home: boolean }) 
   const passed = POINTS.slice(0, home ? POINTS.length : reached + 1);
   const train = passed[passed.length - 1];
   return (
-    <svg viewBox="0 0 296 300" className="h-auto w-full" role="img" aria-label="Railway route: Delhi, Kolkata, Chennai, Bengaluru, Hyderabad, Mumbai, Amritsar and back to Delhi">
+    <svg viewBox="0 0 296 300" className="h-auto max-h-full w-full" role="img" aria-label="Railway route: Delhi, Kolkata, Chennai, Bengaluru, Hyderabad, Mumbai, Amritsar and back to Delhi">
       <polyline points={line(POINTS)} fill="none" stroke="var(--color-ink)" strokeOpacity="0.28" strokeWidth="3" strokeDasharray="3 6" />
       <polyline points={line(passed)} fill="none" stroke="var(--color-ink)" strokeWidth="6" strokeLinejoin="round" strokeLinecap="round" />
       <polyline points={line(passed)} fill="none" stroke="var(--color-paper)" strokeWidth="2" strokeDasharray="5 5" strokeLinejoin="round" />
