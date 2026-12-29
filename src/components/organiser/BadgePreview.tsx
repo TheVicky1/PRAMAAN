@@ -4,6 +4,7 @@ import { htmlLang } from "@/lib/languages";
 import type { EventConfig, LanguageCode } from "@/types/pramaan";
 import { readableText } from "./badge-colors";
 import { fieldLabel, isNameField } from "./badge-designs";
+import { safeLayout } from "@/lib/events/layout-safety";
 import { EditableSlot, type BadgeEditorActions } from "./EditableSlot";
 
 const SAMPLE_VALUES: [RegExp, string][] = [
@@ -149,7 +150,10 @@ export function BadgePreview({ event, issuerName, sampleLanguage = "ta-IN", hold
   /** Enables Figma/Canva-style drag, inline edit, and delete strictly in the Badge Preview studio. */
   editable?: BadgeEditorActions;
 }) {
-  const { primaryColor, accentColor, badgeStyle, fields, hostName, layout = {}, partnerLogos = [] } = event.themeConfig;
+  const { primaryColor, accentColor, badgeStyle, fields, hostName, partnerLogos = [] } = event.themeConfig;
+  const layout = safeLayout(event.themeConfig.layout ?? {});
+  // Outside the editor the name and the issuer stay where the design puts them, so neither can be pushed off the card.
+  const placed = (id: "name" | "issuer") => (!editable && layout[id] ? { ...layout[id], x: 0, y: 0 } : layout[id]);
   const language = holder?.languageCode ?? event.themeConfig.language ?? sampleLanguage;
   const onPrimary = readableText(primaryColor);
   const onAccent = readableText(accentColor);
@@ -199,7 +203,7 @@ export function BadgePreview({ event, issuerName, sampleLanguage = "ta-IN", hold
   // Never allow a preview text override to replace a real participant's English name.
   const displayEn = holder ? nameEn : (layout.name?.text ?? nameEn);
   const name = (
-    <EditableSlot id="name" label="Holder name" item={layout.name} editable={editable} editableText={displayEn} className="wrap-anywhere">
+    <EditableSlot id="name" label="Holder name" item={placed("name")} editable={editable} removable={false} editableText={displayEn} className="wrap-anywhere">
       <p lang={htmlLang(language)} className="font-native text-[clamp(1rem,14cqw-1rem,2rem)] font-bold leading-[1.35]">
         {/* An arch is narrow at the top, so the surname gets its own line. */}
         {badgeStyle === "arch" ? nameLines(nameNative).map((part, index) => <span key={index} className="block">{part}</span>) : nameNative}
@@ -244,13 +248,12 @@ export function BadgePreview({ event, issuerName, sampleLanguage = "ta-IN", hold
       })}
     </div>
   );
-  const issuerText = layout.issuer?.text ?? `Issued by ${issuerName}`;
   const issuerLine = (
     <>
       {customElements}
       {partnerElements}
-      <EditableSlot id="issuer" label="Issuer" item={layout.issuer} editable={editable} editableText={issuerText} className="mt-6 wrap-anywhere">
-        <p>{issuerText}</p>
+      <EditableSlot id="issuer" label="Issuer" item={placed("issuer")} editable={editable} removable={false} className="mt-6 wrap-anywhere">
+        <p>Issued by {issuerName}</p>
       </EditableSlot>
     </>
   );
@@ -430,12 +433,16 @@ export function BadgePreview({ event, issuerName, sampleLanguage = "ta-IN", hold
             {details}
             <div className="mt-auto">{issuer}</div>
           </div>
-          <div
-            className="mt-3 rounded-b-[13px] px-5 py-3 text-center font-display text-2xl font-black italic uppercase tracking-wider"
-            style={{ background: accentColor, color: onAccent }}
-          >
-            {roleTag(<span>{roleText}</span>)}
-          </div>
+          {roleText ? (
+            <div
+              className="mt-3 rounded-b-[13px] px-5 py-3 text-center font-display text-2xl font-black italic uppercase tracking-wider"
+              style={{ background: accentColor, color: onAccent }}
+            >
+              {roleTag(<span>{roleText}</span>)}
+            </div>
+          ) : (
+            <div className="mt-3 h-3 rounded-b-[13px]" style={{ background: accentColor }} />
+          )}
         </>
       ));
 
@@ -492,7 +499,7 @@ export function BadgePreview({ event, issuerName, sampleLanguage = "ta-IN", hold
             style={{ background: accentColor, color: onAccent }}
           >
             {roleTag(<span>{roleText}</span>)}
-            <span>{yearLabel}</span>
+            <span className="ml-auto">{yearLabel}</span>
           </div>
         </>
       ));
@@ -512,19 +519,23 @@ export function BadgePreview({ event, issuerName, sampleLanguage = "ta-IN", hold
           <div className="mt-5 -rotate-1 rounded-xl border-2 border-ink bg-white p-4 text-ink shadow-[4px_4px_0_#1b1642]">
             {name}
           </div>
-          <div className="mt-5 flex flex-wrap items-center justify-between gap-2">
-            <div className="rounded-lg border-2 border-ink bg-white px-3 py-1.5 text-ink shadow-[3px_3px_0_#1b1642]">
-              {details}
+          {(details || roleText) && (
+            <div className="mt-5 flex flex-wrap items-center justify-between gap-2">
+              {details && (
+                <div className="rounded-lg border-2 border-ink bg-white px-3 py-1.5 text-ink shadow-[3px_3px_0_#1b1642]">
+                  {details}
+                </div>
+              )}
+              {roleTag(
+                <span
+                  className="-rotate-2 inline-block rounded-md border-2 border-ink px-3 py-1 font-mono text-xs font-black uppercase tracking-wider shadow-[3px_3px_0_#1b1642]"
+                  style={{ background: accentColor, color: onAccent }}
+                >
+                  {roleText}
+                </span>
+              )}
             </div>
-            {roleTag(
-              <span
-                className="-rotate-2 inline-block rounded-md border-2 border-ink px-3 py-1 font-mono text-xs font-black uppercase tracking-wider shadow-[3px_3px_0_#1b1642]"
-                style={{ background: accentColor, color: onAccent }}
-              >
-                {roleText}
-              </span>
-            )}
-          </div>
+          )}
           <div className="mt-auto pt-3 text-xs font-semibold">{issuerLine}</div>
           {footer}
         </>
