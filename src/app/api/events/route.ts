@@ -3,6 +3,7 @@ import { z } from "zod";
 import { getAuthenticatedOrganiser } from "@/lib/auth/session";
 import { dbQuery } from "@/lib/db/pool";
 import { LogoSchema } from "@/lib/events/logo";
+import { layoutTexts } from "@/lib/events/layout-safety";
 import { ThemeSchema, generateTheme } from "@/lib/events/theme";
 import { NO_CONTROL, NO_CONTROL_BUT_LINES, serverError } from "@/lib/safety/bad-input";
 import {
@@ -91,7 +92,13 @@ export async function POST(request: Request): Promise<NextResponse> {
 
     const themeConfig =
       parsed.data.themeConfig ?? (await generateTheme(parsed.data.prompt)).themeConfig;
-    assertNotGovIdLookalike(parsed.data.name, parsed.data.prompt, themeConfig.hostName ?? "", ...themeConfig.fields);
+    assertNotGovIdLookalike(
+      parsed.data.name,
+      parsed.data.prompt,
+      themeConfig.hostName ?? "",
+      ...themeConfig.fields,
+      ...layoutTexts(themeConfig.layout)
+    );
 
     const result = await dbQuery<EventRow>(
       `INSERT INTO events (organiser_id, name, prompt, theme_config, logo_url, hashtag, social_handles)
