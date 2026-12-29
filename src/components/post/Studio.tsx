@@ -1,40 +1,51 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import Link from "next/link";
+import { knownLanguage, pickedLanguage } from "@/components/app/language";
 import { me, useMe } from "@/components/app/me";
 import { NextStep } from "@/components/app/NextStep";
 import { SiteHeader } from "@/components/app/SiteHeader";
 import { FIRST_BADGE } from "@/components/app/platform-links";
 import { SECONDARY } from "@/components/organiser/ui";
 import type { BadgeHolder } from "@/components/organiser/BadgePreview";
+import { savedCaptions } from "@/components/participate/flow";
 import { getReadBack, toProblem } from "@/components/participate/participate-api";
+import { postEditor } from "@/components/participant/links";
+import { LINK } from "@/components/participate/ui";
 import { usePlayer } from "@/components/participate/use-player";
 import { eventLink } from "@/lib/events/links";
 import type { PublicEvent } from "@/lib/events/public-event";
 import { fixName, ownSpelling, spellings, type SpokenName } from "@/lib/post/names";
-import { ANGLES, ANSWER_LIMIT, readyPost, type Angle, type Platform, type Voice } from "@/lib/post/posts";
-import { SUPPORTED_LANGUAGES, type LanguageCode } from "@/types/pramaan";
+import { ANGLES, ANSWER_LIMIT, goingPost, goingWords, readyPost, type Angle, type Platform, type PostKind, type Voice } from "@/lib/post/posts";
+import type { LanguageCode } from "@/types/pramaan";
 import { hear, hearFirst, write, writeName } from "./api";
 import { ChooseStep } from "./ChooseStep";
-import { step as addStep, undo, type PictureFacts } from "./design";
+import { step as addStep, switchTemplate, undo, type PictureFacts } from "./design";
 import { FinishStep } from "./FinishStep";
-import { draftKey, firstDraft, forgetVisit, ownEvent, saveVisit, savedVisit, type Drafts, type Made, type Saved } from "./made";
+import { draftKey, firstDraft, forStorage, ownEvent, type Drafts, type Made, type Saved } from "./made";
 import { QuestionStep } from "./QuestionStep";
 import { TalkStep } from "./TalkStep";
+import { forgetVisit, onForgotten, readVisit, writeVisit, type Visit } from "./visit-store";
+import { WhenStep } from "./WhenStep";
 
 const COLOUR = { talk: "bg-signal text-ink", question: "bg-rani text-ink", choose: "bg-night text-white", finish: "bg-paper text-ink" } as const;
 
 /** The whole visit: talk, one question, four posts, and then the one that goes out. */
-export function Studio({ event: known, badge, badgeId = null, origin }: {
+export function Studio({ event: known, badge, badgeId = null, say = null, put = false, origin }: {
   /** An event on PRAMAAN, or null when the person tells us about another one. */
   event: PublicEvent | null;
   /** Only for an approved badge. It has no card id or details on purpose. */
   badge: BadgeHolder | null;
   /** Only keeps the work of two badges apart in this tab. It is never drawn or sent. */
   badgeId?: string | null;
+  /** Set by a link that already says whether they have been to the event. */
+  say?: "going" | "been" | null;
+  /** They came to put their new badge on the post they made while waiting. */
+  put?: boolean;
   origin: string;
 }) {
-  const visit = `${known?.id ?? "own"}${badge ? `:badge:${badgeId ?? ""}` : ""}`;
+  const [when, setWhen] = useState<"ask" | "been">(known && say !== "been" ? "ask" : "been");
   const [step, setStep] = useState<Saved["step"]>("talk");
   const [language, setLanguage] = useState<LanguageCode>(badge?.languageCode ?? "hi-IN");
   const [said, setSaid] = useState<string[]>([]);
@@ -44,18 +55,23 @@ export function Studio({ event: known, badge, badgeId = null, origin }: {
   const [nameNative, setNameNative] = useState(badge?.fullNameNative ?? "");
   const [eventName, setEventName] = useState(known?.name ?? "");
   const [voice, setVoice] = useState<Voice>("english");
-  const [angle, setAngle] = useState<Angle>("story");
+  const [angle, setAngle] = useState<PostKind>("story");
   const [platform, setPlatform] = useState<Platform>("linkedin");
   const [drafts, setDrafts] = useState<Drafts>({});
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const [restored, setRestored] = useState(false);
+  const [showPost, setShowPost] = useState(false);
   const leaving = useRef(new AbortController());
   const player = usePlayer();
+  /** Saves what has changed in the last moment, if anything has. */
+  const unsaved = useRef<(() => void) | null>(null);
   /** Someone whose badge is still waiting needs no second one. */
   const remembered = useMe();
   /** Fetching the question's sound. */
   const asking = useRef<AbortController | null>(null);
+  /** Whose post this is. Only known once the phone can be read. */
+  const visit = useRef<Visit>({ cardId: badgeId, eventId: known?.id ?? null });
   const quiet = () => {
     asking.current?.abort();
     player.stop();
@@ -68,21 +84,29 @@ export function Studio({ event: known, badge, badgeId = null, origin }: {
   }, []);
 
   useEffect(() => {
-    const saved = savedVisit(visit);
+    visit.current = { ...visit.current, cardId: badgeId ?? me.read()?.cardId ?? null };
+    if (badgeId) me.seen(badgeId);
+    const saved = readVisit(visit.current);
     if (saved && saved.step !== "talk") {
       setLanguage(saved.language); setSaid(saved.said); setQuestion(saved.question); setNames(saved.names ?? []);
-      setVoice(saved.voice); setAngle(saved.angle); setPlatform(saved.platform); setDrafts(saved.drafts);
+      setVoice(saved.voice); setAngle(saved.angle); setPlatform(saved.platform);
       if (!badge) { setName(saved.name); setNameNative(saved.nameNative); }
       if (!known) setEventName(saved.eventName);
-      const finished = saved.drafts[draftKey(saved.voice, saved.angle)];
+      const key = draftKey(saved.voice, saved.angle);
+      const finished = saved.drafts[key];
+      // Undo takes the badge off again.
+      const history = put && badge && finished?.state === "done" && addStep(finished.history, { ...finished.history.now, design: switchTemplate(finished.history.now.design, "badge") });
+      setDrafts(history ? { ...saved.drafts, [key]: { ...finished, history } } : saved.drafts);
+      if (history) setShowPost(true);
+      // Without this, a reload would put it back after an undo.
+      if (put) window.history.replaceState(null, "", `/post?badge=${badgeId}`);
       setStep(saved.step === "finish" && !finished ? "choose" : saved.step);
     } else if (!badge) {
       // Starts in the language of their badge, or in the phone's own when it is one of ours.
-      const own = navigator.languages.map((tag) => tag.slice(0, 2)).map((tag) => (tag === "or" ? "od-IN" : `${tag}-IN`));
-      const match = own.map((code) => SUPPORTED_LANGUAGES.find((one) => one.code === code)).find(Boolean);
-      const badgeLanguage = me.read()?.languageCode;
-      const start = badgeLanguage ?? match?.code;
+      const start = knownLanguage();
       if (start) setLanguage(start);
+      const mine = me.read();
+      if (mine) { setName(mine.fullNameEn); setNameNative(mine.fullNameNative); }
     }
     setRestored(true);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- once, when the page opens
@@ -90,9 +114,24 @@ export function Studio({ event: known, badge, badgeId = null, origin }: {
 
   useEffect(() => {
     if (!restored || step === "talk") return;
-    const timer = setTimeout(() => saveVisit(visit, { step, language, said, question, names, name, nameNative, eventName, voice, angle, platform, drafts }), 400);
+    const save = () => {
+      unsaved.current = null;
+      writeVisit(visit.current, forStorage({ step, language, said, question, names, name, nameNative, eventName, voice, angle, platform, drafts }));
+    };
+    unsaved.current = save;
+    const timer = setTimeout(save, 400);
     return () => clearTimeout(timer);
-  }, [restored, visit, step, language, said, question, names, name, nameNative, eventName, voice, angle, platform, drafts]);
+  }, [restored, step, language, said, question, names, name, nameNative, eventName, voice, angle, platform, drafts]);
+
+  // They tapped to see their badge on the post, so the post comes into view and not the settings above it.
+  useEffect(() => {
+    if (!showPost) return;
+    const timer = setTimeout(() => document.getElementById("post-view")?.scrollIntoView({ block: "start" }), 250);
+    return () => clearTimeout(timer);
+  }, [showPost]);
+
+  // Leaving straight after a change must not lose it.
+  useEffect(() => () => unsaved.current?.(), []);
 
   const go = (next: Saved["step"]) => {
     setProblem(null);
@@ -123,7 +162,7 @@ export function Studio({ event: known, badge, badgeId = null, origin }: {
 
   // A reload stops the posts that were being written, so those start again.
   useEffect(() => {
-    if (!restored || (step !== "choose" && step !== "finish")) return;
+    if (!restored || angle === "going" || (step !== "choose" && step !== "finish")) return;
     const missing = ANGLES.filter((one) => !drafts[draftKey(voice, one)]);
     if (missing.length > 0) writeAll(voice, said, event.name.trim(), missing);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- once, after the saved visit is back
@@ -190,6 +229,7 @@ export function Studio({ event: known, badge, badgeId = null, origin }: {
 
   const pickVoice = (next: Voice) => {
     setVoice(next);
+    if (angle === "going" && step === "finish") return;
     const missing = ANGLES.filter((one) => !drafts[draftKey(next, one)]);
     if (missing.length > 0) writeAll(next, said, event.name.trim(), missing);
   };
@@ -198,11 +238,49 @@ export function Studio({ event: known, badge, badgeId = null, origin }: {
     leaving.current.abort();
     leaving.current = new AbortController();
     quiet();
-    forgetVisit(visit);
-    setSaid([]); setQuestion(""); setNames([]); setDrafts({}); setVoice("english"); setPlatform("linkedin"); setBusy(false);
-    if (!badge) { setName(""); setNameNative(""); }
+    unsaved.current = null;
+    forgetVisit(visit.current);
+    setSaid([]); setQuestion(""); setNames([]); setDrafts({}); setVoice("english"); setPlatform("linkedin"); setAngle("story"); setBusy(false);
+    if (!badge) { setName(me.read()?.fullNameEn ?? ""); setNameNative(me.read()?.fullNameNative ?? ""); }
     if (!known) setEventName("");
+    setWhen(known ? "ask" : "been");
     go("talk");
+  };
+
+  // "Not you?" while a post is open: the next person must not see it.
+  const forgotten = useRef<(cardId: string) => void>(() => undefined);
+  useEffect(() => {
+    forgotten.current = (cardId) => {
+      if (cardId !== visit.current.cardId) return;
+      restart();
+      visit.current = { ...visit.current, cardId: null };
+      if (badge) window.location.replace("/post");
+    };
+  });
+  useEffect(() => onForgotten((cardId) => forgotten.current(cardId)), []);
+
+  const pickLanguage = (next: LanguageCode) => {
+    pickedLanguage.write(next);
+    setLanguage(next);
+  };
+
+  /** Nothing to tell yet, so the post is ready in one tap. */
+  const going = async () => {
+    const { signal } = leaving.current;
+    setBusy(true);
+    let own = { english: name.trim(), native: nameNative };
+    if (!badge && !nameNative) own = await writeName(own.english, language, signal).catch(() => ({ english: name.trim(), native: name.trim() }));
+    if (signal.aborted) return;
+    setBusy(false);
+    if (!badge) { setName(own.english); setNameNative(own.native); }
+    const about = event.name.trim();
+    setSaid([goingWords(about)]); setQuestion(""); setNames([]); setAngle("going"); setVoice("english");
+    setDrafts(Object.fromEntries((["english", "native"] as const).map((one) => {
+      const draft = firstDraft(goingPost(about, language, one, badgeId ? savedCaptions.read(badgeId) : null), "going", false);
+      if (draft.state === "done" && badge) draft.history.now.design = switchTemplate(draft.history.now.design, "badge");
+      return [draftKey(one, "going"), draft];
+    })));
+    go("finish");
   };
 
   const key = draftKey(voice, angle);
@@ -217,8 +295,17 @@ export function Studio({ event: known, badge, badgeId = null, origin }: {
         </p>
       )}
       <main className="mx-auto w-full max-w-[84rem] px-5 pb-16 pt-8 sm:px-10">
-        {step === "talk" && (
-          <TalkStep eventName={known?.name ?? null} language={language} onLanguage={badge ? null : setLanguage} site={site} busy={busy} problem={problem} onProblem={setProblem} onTap={player.unlock} onAnswer={(given) => void first(given)} />
+        {step === "talk" && when === "ask" && known && (
+          <WhenStep
+            eventName={known.name} askName={!badge && !remembered} name={name} busy={busy || !restored} problem={problem}
+            onName={(text) => { setName(text); setNameNative(""); }} onGoing={() => void going()} onBeen={() => { setWhen("been"); go("talk"); }}
+          />
+        )}
+        {step === "talk" && when === "been" && !known && remembered && (
+          <p className="mb-8 text-xl">Is it about {remembered.eventName}? <Link href={remembered.status === "valid" ? postEditor(remembered.cardId) : `/post?event=${remembered.eventId}`} className={LINK}>Use your badge</Link></p>
+        )}
+        {step === "talk" && when === "been" && (
+          <TalkStep eventName={known?.name ?? null} language={language} onLanguage={badge ? null : pickLanguage} site={site} busy={busy} problem={problem} onProblem={setProblem} onTap={player.unlock} onAnswer={(given) => void first(given)} />
         )}
         {step === "question" && (
           <QuestionStep
@@ -243,7 +330,7 @@ export function Studio({ event: known, badge, badgeId = null, origin }: {
               const now = old[key];
               return now?.state === "done" ? { ...old, [key]: { ...now, history: undo(now.history) } } : old;
             })}
-            onBack={() => go("choose")}
+            onBack={angle === "going" ? null : () => go("choose")} onVoice={angle === "going" ? setVoice : null}
           />
         )}
         {step === "finish" && (
@@ -251,7 +338,7 @@ export function Studio({ event: known, badge, badgeId = null, origin }: {
             {badge || remembered ? (
               <button type="button" onClick={restart} className={SECONDARY}>Make another post</button>
             ) : (
-              <NextStep title="Get a badge too" text="Say your name in your own language. It gets written in English and in your script." go={{ href: known ? `/participate/${known.id}` : FIRST_BADGE, label: "Get your badge" }} />
+              <NextStep title="Get a badge too" text={name.trim() ? `We already have your name, ${name.trim()}. Check it, and your badge is on its way.` : "Say your name in your own language. It gets written in English and in your script."} go={{ href: known ? `/participate/${known.id}` : FIRST_BADGE, label: "Get your badge" }} />
             )}
           </div>
         )}

@@ -54,7 +54,7 @@ export default async function PublicEventPage({ params }: Props) {
         <Link href={`/participate/${event.id}`} className={`mt-6 ${PRIMARY}`}>Get your badge</Link>
         <p className="mt-3 max-w-[40ch] text-lg leading-snug text-ink-soft">The organiser checks every badge before it can be used.</p>
         <p className="mt-8 max-w-[40ch] text-xl leading-snug">Already been there? Talk for 20 seconds and get a finished post about it.</p>
-        <Link href={`/post?event=${event.id}`} className={`mt-4 ${SECONDARY}`}>Make your post</Link>
+        <Link href={`/post?event=${event.id}&say=been`} className={`mt-4 ${SECONDARY}`}>Make your post</Link>
       </div>
       <figure>
         <BadgePreview event={event} issuerName={event.issuerName} />

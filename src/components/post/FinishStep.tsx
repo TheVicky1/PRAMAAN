@@ -6,10 +6,11 @@ import { FOCUS, PRIMARY, SECONDARY } from "@/components/organiser/ui";
 import { toProblem } from "@/components/participate/participate-api";
 import { LINK, Notice } from "@/components/participate/ui";
 import { htmlLang } from "@/lib/languages";
-import { ANGLE_NAME, PLATFORMS, type Angle, type Platform, type Voice } from "@/lib/post/posts";
+import { LANGUAGE_BY_CODE } from "@/types/pramaan";
+import { ANGLE_NAME, PLATFORMS, type Platform, type PostKind, type Voice } from "@/lib/post/posts";
 import { change, hear, type About } from "./api";
 import { Chips, DesignTools } from "./DesignTools";
-import { addLayer, changeLayer, layersOf, newDesign, removeLayer, FIRST_LOOK, type Design, type Layer, type LayerChange, type PictureFacts } from "./design";
+import { addLayer, changeLayer, layersOf, newDesign, removeLayer, switchTemplate, FIRST_LOOK, type Design, type Layer, type LayerChange, type PictureFacts } from "./design";
 import { Heading } from "./Heading";
 import { applyChange, captionFor, tagsOf, type Made } from "./made";
 import { Mic } from "./Mic";
@@ -24,11 +25,11 @@ import { TalkingPost } from "./TalkingPost";
 
 const IDEAS = ["Make it shorter", "Make it funnier", "Make it blue", "Another design"];
 
-export function FinishStep({ made, canUndo, facts, angle, voice, about, platform, onPlatform, link, hasBadge, onMade, onUndo, onBack }: {
+export function FinishStep({ made, canUndo, facts, angle, voice, about, platform, onPlatform, link, hasBadge, onMade, onUndo, onBack, onVoice }: {
   made: Made;
   canUndo: boolean;
   facts: PictureFacts;
-  angle: Angle;
+  angle: PostKind;
   voice: Voice;
   about: About;
   platform: Platform;
@@ -39,7 +40,10 @@ export function FinishStep({ made, canUndo, facts, angle, voice, about, platform
   /** Changes with the same group are undone together. */
   onMade: (change: (made: Made) => Made, group?: string | null) => void;
   onUndo: () => void;
-  onBack: () => void;
+  /** Null when there were no four to choose from. */
+  onBack: (() => void) | null;
+  /** Set when the language can be changed right here. */
+  onVoice?: ((voice: Voice) => void) | null;
 }) {
   const { text, design } = made;
   const [editing, setEditing] = useState(false);
@@ -179,7 +183,7 @@ export function FinishStep({ made, canUndo, facts, angle, voice, about, platform
 
   return (
     <div className="grid grid-cols-1 gap-x-14 gap-y-10 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)]">
-      <div className="order-2 lg:order-1">
+      <div id="post-view" className="order-2 scroll-mt-4 lg:order-1">
         <div className="space-y-4 lg:sticky lg:top-6">
           {!editing && <Chips legend="Make it a" name="post-kind" options={[{ id: "picture", label: "Picture" }, { id: "video", label: "Video" }]} value={moving ? "video" : "picture"} onChange={(id) => { setKind(id); setVideo(undefined); setMessage(""); }} />}
           {kind === "video" && video === null && <Notice>This browser can’t make the video. Your picture still works.</Notice>}
@@ -191,8 +195,9 @@ export function FinishStep({ made, canUndo, facts, angle, voice, about, platform
 
       <div className="order-1 contents lg:order-2 lg:block lg:space-y-9">
         <div className="order-1 space-y-5">
-          <button type="button" onClick={onBack} className={LINK}>See all four again</button>
+          {onBack && <button type="button" onClick={onBack} className={LINK}>See all four again</button>}
           <Heading>{ANGLE_NAME[angle]}</Heading>
+          {onVoice && <Chips legend="Written in" name="post-voice" options={[{ id: "english", label: "English" }, { id: "native", label: LANGUAGE_BY_CODE[about.languageCode].nativeName }]} value={voice === "native" ? "native" : "english"} onChange={onVoice} />}
           <Chips legend="Post it on" name="post-platform" options={PLATFORMS.map((id) => ({ id, label: PLATFORM[id].name }))} value={platform} onChange={(id) => { onPlatform(id); setMessage(""); }} />
         </div>
 
@@ -223,6 +228,7 @@ export function FinishStep({ made, canUndo, facts, angle, voice, about, platform
           </form>
           <div className="flex flex-wrap gap-2.5">
             {IDEAS.map((idea) => <button key={idea} type="button" disabled={Boolean(busy)} onClick={() => void ask(idea)} className={`rounded-lg border-2 border-ink bg-white px-3 py-1 text-lg font-medium hover:bg-cream disabled:opacity-60 ${FOCUS}`}>{idea}</button>)}
+            {hasBadge && design.template !== "badge" && <button type="button" onClick={() => setDesign(switchTemplate(design, "badge"))} className={`rounded-lg border-2 border-ink bg-rani px-3 py-1 text-lg font-semibold hover:bg-cream ${FOCUS}`}>Put my badge on it</button>}
             <button type="button" onClick={() => chooser.current?.click()} className={`rounded-lg border-2 border-ink px-3 py-1 text-lg font-medium ${wantsPhoto ? "bg-ink text-white" : "bg-white hover:bg-cream"} ${FOCUS}`}>{design.photo ? "Change my photo" : "Add my photo"}</button>
             <input ref={chooser} type="file" accept="image/*" aria-label="Your photo" className="hidden" onChange={(picked) => { void addPhoto(picked.target.files?.[0]); picked.target.value = ""; }} />
           </div>

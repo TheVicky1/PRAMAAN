@@ -23,10 +23,10 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 /** Open to anyone. `event` comes from an event page, and `badge` from an approved badge. */
-export default async function PostStudioPage({ searchParams }: { searchParams: Promise<{ event?: string | string[]; badge?: string | string[] }> }) {
-  const { event, badge } = await searchParams;
+export default async function PostStudioPage({ searchParams }: { searchParams: Promise<{ event?: string | string[]; badge?: string | string[]; say?: string | string[]; put?: string | string[] }> }) {
+  const { event, badge, say, put } = await searchParams;
   const known = typeof event === "string" ? await loadPublicEvent(event).catch(() => null) : null;
   const badgeId = typeof badge === "string" && isValidUuid(badge) ? badge : null;
   // A new badge or event starts a new visit, even without a page load.
-  return <StudioPage key={badgeId ?? known?.id ?? "own"} event={known} badgeId={badgeId} origin={await siteOrigin()} />;
+  return <StudioPage key={badgeId ?? known?.id ?? "own"} event={known} badgeId={badgeId} say={say === "going" || say === "been" ? say : null} put={put === "1"} origin={await siteOrigin()} />;
 }
