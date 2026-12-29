@@ -54,10 +54,13 @@ describe("Issue #15 marketing sections", () => {
     expect(renderToStaticMarkup(createElement(FaqFooter))).toContain('id="faq"');
   });
 
-  it("starts with a badge and has the same menu as every other page", () => {
+  it("opens with all three layers and has the same menu as every other page", () => {
     const hero = renderToStaticMarkup(createElement(Hero));
     for (const { href, label } of NAV_LINKS) expect(hero).toMatch(new RegExp(`href="${href}"[^>]*>${label}<`));
-    expect(hero).toMatch(/href="\/participate\/demo"[^>]*>Say your name</);
+    for (const title of ["Post it", "Wear it", "Prove it"]) expect(hero).toContain(`>${title}</h2>`);
+    expect(hero).toMatch(/href="\/post"[^>]*>Make a post</);
+    expect(hero).toMatch(/href="\/participate\/demo"[^>]*>Get a badge</);
+    expect(hero).toMatch(/href="\/agnipariksha\/submit"[^>]*>Test your name</);
     expect(hero).toContain('href="/app/organiser"');
   });
 

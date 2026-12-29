@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 
-const title = "PRAMAAN: event badges made by talking";
+const title = "PRAMAAN: posts and event badges made by talking";
 const description = "Say your name in your own Indian language and get an event badge in two scripts, with a QR code anyone can check.";
 const site = process.env.NEXT_PUBLIC_APP_URL?.trim();
 

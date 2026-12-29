@@ -76,7 +76,7 @@ export function SarvamSection() {
     >
       <div>
         <h2 id="sarvam-heading" className="max-w-[16ch] font-display text-[clamp(2.6rem,min(5.6vw,11svh),6.5rem)] leading-[1.03] text-balance">
-          Eleven Sarvam tools behind one badge
+          Eleven Sarvam tools do the work
         </h2>
         <fieldset className="mt-[3.2svh]">
           <legend className="mb-3 text-[clamp(1.1rem,2.6svh,1.6rem)] leading-normal">
