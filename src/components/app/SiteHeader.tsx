@@ -5,7 +5,7 @@ import { usePathname } from "next/navigation";
 import { MY_BADGES } from "@/components/participant/links";
 import { MeStrip } from "./MeStrip";
 import { useMe } from "./me";
-import { NAV_LINKS, ORGANISER_HOME } from "./platform-links";
+import { navLinks, ORGANISER_HOME } from "./platform-links";
 
 const RING = "focus-visible:outline-3 focus-visible:outline-ink";
 
@@ -31,8 +31,8 @@ export function SiteHeader({ menu: wanted = true, strip = true }: {
           {menu && (
             <>
               <nav aria-label="Main" className="order-last -mx-1 flex w-full gap-x-4 sm:gap-x-7 md:order-none md:mx-0 md:w-auto">
-                {NAV_LINKS.map(({ href, label, on }) => (
-                  <Link key={href} href={href} aria-current={isOn(on) ? "page" : undefined} className={`whitespace-nowrap border-b-5 border-transparent px-1 pb-2 pt-1 font-medium hover:border-geru focus-visible:-outline-offset-3 aria-[current=page]:border-ink aria-[current=page]:font-semibold md:pb-3 md:pt-4 ${RING}`}>
+                {navLinks(eventId).map(({ href, label, on }) => (
+                  <Link key={label} href={href} aria-current={isOn(on) ? "page" : undefined} className={`whitespace-nowrap border-b-5 border-transparent px-1 pb-2 pt-1 font-medium hover:border-geru focus-visible:-outline-offset-3 aria-[current=page]:border-ink aria-[current=page]:font-semibold md:pb-3 md:pt-4 ${RING}`}>
                     {label}
                   </Link>
                 ))}

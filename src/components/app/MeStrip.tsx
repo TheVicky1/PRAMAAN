@@ -1,8 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
-import { useEffect, useState } from "react";
+import { usePathname, useSearchParams } from "next/navigation";
+import { useEffect, useState, type ReactNode } from "react";
 import { postEditor } from "@/components/participant/links";
 import { forgetBadge } from "@/components/participate/forget";
 import { getCard, toProblem } from "@/components/participate/participate-api";
@@ -19,6 +19,11 @@ const SAYS: Record<CardStatus, string> = {
   revoked: "Not valid",
   expired: "Expired",
 };
+
+/** Hides the link to the post page on that page itself. Its address is `/post?badge=` with this badge. */
+function UnlessOpen({ cardId, children }: { cardId: string; children: ReactNode }) {
+  return useSearchParams().get("badge") === cardId ? null : children;
+}
 
 /** Who this phone knows, and the one thing to do next. Nothing for a new visitor. */
 export function MeStrip() {
@@ -54,6 +59,8 @@ export function MeStrip() {
   const next = me.status === "valid"
     ? { href: postEditor(me.cardId), label: "Make your post" }
     : { href: `/participate/${me.eventId}`, label: "See your badge" };
+  const strong = `py-1 text-lg font-semibold underline decoration-geru decoration-3 underline-offset-4 ${RING}`;
+  const link = <Link href={next.href} className={strong}>{next.label}</Link>;
   const plain = `py-1 text-ink-soft underline underline-offset-4 hover:text-ink ${RING}`;
   if (asked === me.cardId) {
     return (
@@ -61,7 +68,7 @@ export function MeStrip() {
         <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-x-5 gap-y-1 px-5 py-2.5 sm:px-8">
           <p role="alert" className="min-w-0 text-lg leading-snug wrap-anywhere">Remove {me.fullNameEn}&rsquo;s badge from this phone?</p>
           <p className="flex shrink-0 items-center gap-5 sm:ml-auto">
-            <button type="button" onClick={() => forgetBadge(me.eventId, me.cardId)} className={`py-1 text-lg font-semibold underline decoration-geru decoration-3 underline-offset-4 ${RING}`}>Remove it</button>
+            <button type="button" onClick={() => forgetBadge(me.eventId, me.cardId)} className={strong}>Remove it</button>
             <button type="button" autoFocus onClick={() => setAsked(null)} className={plain}>Keep it</button>
           </p>
         </div>
@@ -77,7 +84,8 @@ export function MeStrip() {
           <span className="text-base text-ink-soft before:content-['_·_']">{SAYS[me.status]}<span className="max-sm:hidden">, {me.eventName}</span></span>
         </p>
         <p className="flex shrink-0 items-center gap-5 sm:ml-auto">
-          <Link href={next.href} className={`py-1 text-lg font-semibold underline decoration-geru decoration-3 underline-offset-4 ${RING}`}>{next.label}</Link>
+          {/* The address is only read on the post page, where it says whose badge is open. */}
+          {me.status === "valid" && pathname === "/post" ? <UnlessOpen cardId={me.cardId}>{link}</UnlessOpen> : link}
           <button type="button" onClick={() => setAsked(me.cardId)} className={plain}>Not you?</button>
         </p>
       </div>

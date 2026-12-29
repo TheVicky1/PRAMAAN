@@ -97,7 +97,7 @@ export function ParticipantFlow({ event, origin }: {
     hush();
     run(
       async (signal) => sendDocument(where, await prepareLetter(file), draft && shownCard(draft), signal),
-      (reply) => show(fromDocument(reply))
+      (reply) => show(fromDocument(reply, draft !== null))
     );
   };
   const confirm = (current: Draft) => {

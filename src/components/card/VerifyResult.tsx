@@ -16,9 +16,10 @@ const when = new Intl.DateTimeFormat("en-IN", { dateStyle: "long", timeStyle: "s
 
 /** What a scan shows. Runs on the server, so anything left out here never reaches the phone. */
 export function VerifyResult({ card, checkedAt }: { card: PublicVerifyResponse; checkedAt: Date }) {
-  const { label, meaning, look } = STATUS[card.status];
   const valid = card.status === "valid";
-  const issued = valid || card.status === "revoked" || card.status === "expired";
+  // A card the organiser turned down before approving it was never issued, so it stays as private as a waiting one.
+  const issued = valid || ((card.status === "revoked" || card.status === "expired") && card.issuedAt !== null);
+  const { label, meaning, look } = issued ? STATUS[card.status] : NOT_ISSUED;
   const details = valid ? Object.entries(card.fields).filter(([field, value]) => value && !isNameField(field)) : [];
   const facts = [
     ...details.map(([field, value]) => [fieldLabel(field), value]),
