@@ -9,7 +9,7 @@ const FAQS = [
   {
     question: "Do I need an account to get a badge?",
     answer:
-      "No. Open the link your organiser shares, choose your language and start talking. Only organisers sign in.",
+      "No. Open the link your organiser shares, choose your language and start talking. An account is only for keeping your badges on more than one phone.",
   },
   {
     question: "What if it gets my name wrong?",

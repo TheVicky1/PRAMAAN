@@ -5,6 +5,7 @@ import { AppShell } from "@/components/app/AppShell";
 import { NextStep } from "@/components/app/NextStep";
 import { FIRST_BADGE } from "@/components/app/platform-links";
 import { STEP_ORDER, percent } from "@/lib/agnipariksha/stats";
+import { htmlLang } from "@/lib/languages";
 import {
   LANGUAGE_BY_CODE,
   SUPPORTED_LANGUAGES,
@@ -121,7 +122,7 @@ function LanguageTable({ stats }: { stats: AgniparikshaStatsResponse }) {
               <tr key={language.code} className="border-b border-[#1b1642]/15">
                 <th scope="row" className="py-3 pr-2 font-semibold sm:pr-4">
                   {language.englishName}{" "}
-                  <span lang={language.code.slice(0, 2)} className="block font-normal text-[#55506f] sm:inline">
+                  <span lang={htmlLang(language.code)} className="block font-normal text-[#55506f] sm:inline">
                     {language.nativeName}
                   </span>
                 </th>
@@ -158,7 +159,7 @@ function Examples({ examples }: { examples: AgniparikshaStatsResponse["consented
       ) : (
         <ul className="mt-5">
           {examples.map((example, index) => {
-            const lang = example.languageCode.slice(0, 2);
+            const lang = htmlLang(example.languageCode);
             return (
               <li
                 key={index}

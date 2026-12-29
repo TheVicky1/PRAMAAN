@@ -1,3 +1,4 @@
+import { isEntirelyInScript } from "@/lib/intake/doc-fields";
 import { synthesizeSpeech, transliterateName } from "@/lib/sarvam";
 import type { LanguageCode } from "@/types/pramaan";
 import { tidySpelling } from "./names";
@@ -34,6 +35,8 @@ async function convert(
   // transliterateName hands back its input when Sarvam sends no text. Showing
   // that would claim the name survived a stop it never reached.
   if (!output || output === input) throw new Error("no_transliteration");
+  // Sarvam sometimes leaves a few English letters on the end. A board must show one script only.
+  if (to !== "en-IN" && !isEntirelyInScript(output, to)) throw new Error("no_transliteration");
   return output;
 }
 
