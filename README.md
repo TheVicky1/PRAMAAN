@@ -91,7 +91,7 @@ flowchart LR
 
 - **Change it by talking.** Say "make it shorter" or "make it blue". There is also a full editor and an undo.
 - **Made for each platform.** Every post has its own caption for LinkedIn, WhatsApp, X and Instagram, and a picture in the right size.
-- **Picture or video.** A 3-second video is made from your post, on your own device.
+- **Picture or video.** A 12-second video with music is made from your post, with your name, your words and the event's colours and logo. It is made on your own device, so nothing is uploaded.
 - **See it before you post it.** The preview shows the whole post and where each platform cuts the text.
 - **Not been yet?** You can make an "I'm going" post before the event.
 - **Works when AI doesn't.** If Sarvam is busy, you still get posts made from your own words.

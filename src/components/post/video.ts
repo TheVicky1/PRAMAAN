@@ -1,6 +1,6 @@
 // Makes a video post on the person's own device. A talking post keeps the
 // picture on the screen while the voice says their name. A moving post is
-// drawn frame by frame and has no sound. Nothing is uploaded.
+// drawn frame by frame, with music when the browser can add it. Nothing is uploaded.
 
 import type { AudioEncodingConfig, OutputFormat, VideoEncodingConfig } from "mediabunny";
 
@@ -17,6 +17,8 @@ const SAMPLE_RATE = 48_000;
 const LONGEST_SIDES = [1920, 1280] as const;
 /** Some browsers say they can make a video and then never finish. */
 const GIVE_UP_AFTER_MS = 45_000;
+/** A moving post has ten times as many different frames, and a slow phone needs longer. */
+const MOVING_GIVE_UP_AFTER_MS = 150_000;
 /** An encoder that does nothing for this long is stuck, and the next way gets its turn. */
 const STUCK_AFTER_MS = 8_000;
 
@@ -43,8 +45,12 @@ interface Film {
   framesPerSecond: number;
   bitrate: number;
   sound: AudioBuffer | null;
+  /** True when the video is still good without its sound. */
+  soundIsExtra?: boolean;
   name: string;
   draw: DrawFrame;
+  /** Hears how much is done, from 0 to 1. */
+  onProgress?: (part: number) => void;
 }
 
 /**
@@ -96,14 +102,16 @@ async function* recipes(bunny: Bunny, film: Film): AsyncGenerator<Recipe> {
     for (const fullCodecString of ["avc1.42e028", undefined]) {
       if (!(await canShow("avc", size, fullCodecString))) continue;
       aac ??= (await can(canEncodeAudio("aac", sound))) || (await can(addAac().then(() => canEncodeAudio("aac", sound))));
-      if (!aac) break;
-      yield { size, format: new Mp4OutputFormat({ fastStart: "in-memory" }), type: "video/mp4", extension: "mp4", video: { codec: "avc", quality, keyFrameInterval: 1, fullCodecString }, audio: film.sound && { codec: "aac", quality: sound.quality } };
+      if (!aac && !film.soundIsExtra) break;
+      yield { size, format: new Mp4OutputFormat({ fastStart: "in-memory" }), type: "video/mp4", extension: "mp4", video: { codec: "avc", quality, keyFrameInterval: 1, fullCodecString }, audio: film.sound && aac ? { codec: "aac", quality: sound.quality } : null };
     }
   }
   const size = videoSize(film.width, film.height);
   for (const codec of ["vp9", "vp8"] as const) {
-    if ((await canShow(codec, size)) && (!film.sound || (await can(canEncodeAudio("opus", sound))))) {
-      yield { size, format: new WebMOutputFormat(), type: "video/webm", extension: "webm", video: { codec, quality, keyFrameInterval: 1 }, audio: film.sound && { codec: "opus", quality: sound.quality } };
+    if (!(await canShow(codec, size))) continue;
+    const opus = Boolean(film.sound) && (await can(canEncodeAudio("opus", sound)));
+    if (opus || !film.sound || film.soundIsExtra) {
+      yield { size, format: new WebMOutputFormat(), type: "video/webm", extension: "webm", video: { codec, quality, keyFrameInterval: 1 }, audio: opus ? { codec: "opus", quality: sound.quality } : null };
     }
   }
 }
@@ -147,6 +155,7 @@ async function encode(bunny: Bunny, recipe: Recipe, film: Film, stopped: AbortSi
         film.draw(pen, frame / film.framesPerSecond, recipe.size);
         await frames.add(frame / film.framesPerSecond, 1 / film.framesPerSecond);
         moving();
+        film.onProgress?.((frame + 1) / film.frames);
       }
       frames.close();
     };
@@ -185,19 +194,23 @@ async function make(film: Film, stopped: AbortSignal, stuckAfterMs: number): Pro
   return null;
 }
 
-/** Runs the work, and stops it with a null when it takes too long or breaks. */
-async function orGiveUp(work: (stopped: AbortSignal) => Promise<File | null>, giveUpAfterMs: number): Promise<File | null> {
+/** Runs the work, and stops it with a null when it takes too long, breaks, or is not wanted any more. */
+async function orGiveUp(work: (stopped: AbortSignal) => Promise<File | null>, giveUpAfterMs: number, unwanted?: AbortSignal): Promise<File | null> {
+  if (unwanted?.aborted) return null;
   const stop = new AbortController();
-  let timer: ReturnType<typeof setTimeout> | undefined;
+  let end = () => {};
+  const timer = setTimeout(() => end(), giveUpAfterMs);
   try {
     const late = new Promise<null>((resolve) => {
-      timer = setTimeout(() => { stop.abort(); resolve(null); }, giveUpAfterMs);
+      end = () => { stop.abort(); resolve(null); };
     });
+    unwanted?.addEventListener("abort", end, { once: true });
     return await Promise.race([work(stop.signal), late]);
   } catch {
     return null;
   } finally {
     clearTimeout(timer);
+    unwanted?.removeEventListener("abort", end);
   }
 }
 
@@ -229,10 +242,22 @@ export async function makeVideo(picture: HTMLCanvasElement, audioBase64: string,
 }
 
 /**
- * A short silent video drawn frame by frame, at 30 frames a second. Null when the browser can't make one.
+ * A video drawn frame by frame, at 30 frames a second. Null when the browser can't make one.
+ * Music is an extra: without it, or when it can't be put in, the video is silent.
  */
-export async function makeMovingVideo(size: { width: number; height: number }, seconds: number, draw: DrawFrame, giveUpAfterMs = GIVE_UP_AFTER_MS, stuckAfterMs = STUCK_AFTER_MS): Promise<File | null> {
+export async function makeMovingVideo(size: { width: number; height: number }, seconds: number, draw: DrawFrame, { music, unwanted, onProgress, giveUpAfterMs = MOVING_GIVE_UP_AFTER_MS, stuckAfterMs = STUCK_AFTER_MS }: {
+  music?: Promise<AudioBuffer | null>;
+  /** Stops the work when the person has moved on. */
+  unwanted?: AbortSignal;
+  onProgress?: (part: number) => void;
+  giveUpAfterMs?: number;
+  stuckAfterMs?: number;
+} = {}): Promise<File | null> {
   if (typeof VideoEncoder === "undefined") return null;
-  const frames = Math.round(seconds * MOVING_FRAMES_PER_SECOND);
-  return orGiveUp((stopped) => make({ ...size, frames, framesPerSecond: MOVING_FRAMES_PER_SECOND, bitrate: 10_000_000, sound: null, name: "moving-post", draw }, stopped, stuckAfterMs), giveUpAfterMs);
+  const film: Film = { ...size, frames: Math.round(seconds * MOVING_FRAMES_PER_SECOND), framesPerSecond: MOVING_FRAMES_PER_SECOND, bitrate: 6_000_000, sound: null, name: "moving-post", draw, onProgress };
+  return orGiveUp(async (stopped) => {
+    const sound = (await music?.catch(() => null)) ?? null;
+    const withMusic = sound && (await make({ ...film, sound, soundIsExtra: true }, stopped, stuckAfterMs));
+    return withMusic || make(film, stopped, stuckAfterMs);
+  }, giveUpAfterMs, unwanted);
 }

@@ -51,6 +51,7 @@
 - [x] **Cowork:** `/api/mcp` MCP connector for organiser chat approvals (Vicky, Issue #11, PR #33 & #35)
 - [x] Talking Post: voice API and on-device video maker, tested in desktop Chrome, real phone still to check (Abhinav, `#74`)
 - [x] Moving Post: Picture or Video choice in the post studio, tested in desktop Chrome, real phone still to check (Abhinav, `#82`)
+- [x] Story video: 12 seconds with music, made from the person's own post on their device, tested in desktop Chrome, real phone still to check (Abhinav)
 
 ## Phase 6: 10-Language QA, Polish & Submission (Dec 28–29)
 - [ ] Test & check off all 10 languages end-to-end (`hi-IN`, `ta-IN`, `te-IN`, `kn-IN`, `ml-IN`, `bn-IN`, `mr-IN`, `gu-IN`, `pa-IN`, `od-IN`/`or-IN`) (Mahak, `#19`). Run on 29 Dec: 8 of 10 pass. Telugu and Malayalam are open, see `docs/Mahak/issue-19.md`
