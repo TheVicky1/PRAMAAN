@@ -3,19 +3,19 @@
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { me } from "@/components/app/me";
-import { NextStep } from "@/components/app/NextStep";
 import { CardDownloads } from "@/components/card/CardDownloads";
 import { IdCard } from "@/components/card/IdCard";
-import { SocialShareKit } from "@/components/card/SocialShareKit";
+import { HearName } from "@/components/card/HearName";
 import { HelpDesk } from "@/components/helpdesk/HelpDesk";
 import { PRIMARY, SECONDARY } from "@/components/organiser/ui";
 import { SaveBadge } from "@/components/participant/SaveBadge";
 import { claims } from "@/components/participant/claims";
-import { MY_BADGES, postEditor } from "@/components/participant/links";
-import { cardLink, eventLink } from "@/lib/events/links";
+import { MY_BADGES, postEditor, postWithBadge } from "@/components/participant/links";
+import { forgetPosts, hasPost } from "@/components/post/visit-store";
+import { cardLink } from "@/lib/events/links";
 import type { PublicEvent } from "@/lib/events/public-event";
 import type { PublicVerifyResponse } from "@/types/pramaan";
-import { askAgainIn, isLive, isWaiting, savedCaptions } from "./flow";
+import { askAgainIn, isLive, isWaiting } from "./flow";
 import { getCard, toProblem, type ParticipateError } from "./participate-api";
 import { LINK, Notice, StepTitle } from "./ui";
 
@@ -67,6 +67,26 @@ function useBadge(cardId: string) {
   return { card, problem, retry: () => setAttempt((count) => count + 1) };
 }
 
+/** Nobody can say how long the organiser takes, so it shows what is done and what is left. */
+function Progress({ approved }: { approved: boolean }) {
+  const steps = [
+    { name: "Sent", state: "done" },
+    { name: approved ? "Checked" : "Being checked", state: approved ? "done" : "now" },
+    { name: "Approved", state: approved ? "done" : "left" },
+  ];
+  return (
+    <ol aria-label="Where your badge is" className="flex max-w-md">
+      {steps.map(({ name, state }, index) => (
+        <li key={name} aria-current={state === "now" ? "step" : undefined} className="relative flex-1 text-center">
+          {index > 0 && <span aria-hidden="true" className={`absolute right-1/2 top-[1.05rem] h-1 w-full ${state === "left" ? "bg-line" : "bg-ink"}`} />}
+          <span aria-hidden="true" className={`relative z-10 mx-auto grid size-9 place-items-center rounded-full border-[3px] text-lg font-bold ${state === "done" ? "border-ink bg-ink text-white" : state === "now" ? "border-ink bg-signal ring-4 ring-signal/40" : "border-line bg-white"}`}>{state === "done" ? "✓" : ""}</span>
+          <span className={`mt-1.5 block text-lg leading-tight ${state === "left" ? "text-ink-soft" : "font-semibold"}`}>{name}{state === "done" && <span className="sr-only">, done</span>}</span>
+        </li>
+      ))}
+    </ol>
+  );
+}
+
 export function SentStep({ event, origin, cardId, sentEarlier, justSent, onAnother }: {
   event: PublicEvent;
   origin: string;
@@ -87,9 +107,22 @@ export function SentStep({ event, origin, cardId, sentEarlier, justSent, onAnoth
     // eslint-disable-next-line react-hooks/exhaustive-deps -- once, when the badge opens
   }, [card === null]);
   useEffect(() => {
-    if (gone) me.update(cardId, null);
-    else if (card) me.update(cardId, card.status);
+    if (gone) {
+      me.update(cardId, null);
+      forgetPosts(cardId, true);
+    } else if (card) {
+      me.update(cardId, card.status);
+      if (card.status === "valid") me.seen(cardId);
+    }
   }, [gone, cardId, card]);
+  /** The last thing this phone knew was that it was still waiting, so the approval is news. */
+  const [hadToWait, setHadToWait] = useState(() => {
+    const known = me.read();
+    return known?.cardId === cardId && (isWaiting(known.status) || known.news === true);
+  });
+  useEffect(() => { if (card && isWaiting(card.status)) setHadToWait(true); }, [card]);
+  const [written, setWritten] = useState(() => hasPost(cardId, event.id));
+  useEffect(() => setWritten(hasPost(cardId, event.id)), [cardId, event.id, card?.status]);
   const [claim, setClaim] = useState(() => claims.read(cardId));
   // A badge that was turned down or removed has nothing left to save.
   const canSave = !gone && card !== null && isLive(card.status);
@@ -115,8 +148,9 @@ export function SentStep({ event, origin, cardId, sentEarlier, justSent, onAnoth
   }
 
   const waiting = isWaiting(card.status);
+  const arrived = card.status === "valid" && hadToWait;
   const page = (
-    <div className="grid gap-8 md:grid-cols-2 md:gap-12">
+    <div className="grid gap-x-12 gap-y-8 md:grid-cols-2 md:grid-rows-[auto_1fr]">
       <div className="space-y-6">
         <div role="status">
           {waiting && <StepTitle key="waiting" id="waiting" language={card.languageCode} />}
@@ -130,18 +164,17 @@ export function SentStep({ event, origin, cardId, sentEarlier, justSent, onAnoth
             {!waiting && card.status !== "valid" && `Ask ${event.issuerName} what to do next.`}
           </p>
         </div>
-        {card.status === "valid" && (
-          <nav aria-label="Your badge" className="flex flex-wrap items-center gap-x-6 gap-y-3">
-            <Link href={postEditor(cardId)} className={PRIMARY}>Make your post</Link>
-            {claim !== "saved" && <Link href={MY_BADGES} className={LINK}>My badges</Link>}
-          </nav>
-        )}
+        {(waiting || arrived) && <Progress approved={!waiting} />}
+      </div>
+      <div className="space-y-6 max-md:order-last">
         {waiting && (
-          <NextStep
-            title="Been to the event already?"
-            text="Talk for 20 seconds about what happened and get a finished post. You don’t need to wait for the approval."
-            go={{ href: `/post?event=${event.id}`, label: "Make your post now" }}
-          />
+          <section className="hand-drawn bg-white p-5 text-ink sm:p-7">
+            <h2 className="font-display text-3xl leading-tight">{written ? "Your post is saved" : "Make your post while you wait"}</h2>
+            <p className="mt-2 max-w-[52ch] text-lg leading-snug">
+              {written ? "You can share it now, or add your badge to it once it’s approved." : "It stays on this phone, and you can add your badge to it once it’s approved."}
+            </p>
+            <Link href={`/post?event=${event.id}`} className={`mt-5 ${PRIMARY}`}>{written ? "Open your post" : "Make your post"}</Link>
+          </section>
         )}
         {isLive(card.status) && <SaveBadge cardId={cardId} claim={claim} justSent={justSent} onClaim={setClaim} />}
         {sentEarlier && (
@@ -152,24 +185,28 @@ export function SentStep({ event, origin, cardId, sentEarlier, justSent, onAnoth
         <HelpDesk key={card.status} cardId={card.cardId} />
         {card.status !== "valid" && another}
       </div>
-      <div className="space-y-5">
-        <IdCard ref={drawing} event={event} card={card} link={cardLink(card.cardId, origin)} />
+      {/* On a phone an approved badge comes right under the news. A waiting one has nothing to do yet, so it is last. */}
+      <div className={`space-y-6 md:col-start-2 md:row-span-2 md:row-start-1 ${waiting ? "max-md:order-last" : ""}`}>
+        <div className={arrived ? "animate-badge-in motion-reduce:animate-none" : ""}>
+          <IdCard ref={drawing} event={event} card={card} link={cardLink(card.cardId, origin)} />
+        </div>
+        {card.status === "valid" && card.audioUrl && <HearName src={card.audioUrl} language={card.languageCode} label="Hear my name" />}
+        {card.status === "valid" && (
+          <nav aria-label="Your badge" className="flex flex-wrap items-center gap-x-6 gap-y-3">
+            {written
+              ? <Link href={postWithBadge(cardId)} className={PRIMARY}>Put it on your post</Link>
+              : <Link href={postEditor(cardId)} className={PRIMARY}>Make your post</Link>}
+            {claim !== "saved" && <Link href={MY_BADGES} className={LINK}>My badges</Link>}
+          </nav>
+        )}
         {card.status === "valid" && <CardDownloads card={drawing} names={[event.name, card.fullNameEn]} />}
       </div>
     </div>
   );
   if (card.status !== "valid") return page;
-  // Only the name and language go on: the kit never sees the card id.
-  const { languageCode, fullNameEn, fullNameNative } = card;
   return (
     <>
       {page}
-      <SocialShareKit
-        event={event}
-        holder={{ languageCode, fullNameEn, fullNameNative, fields: {} }}
-        link={eventLink(event.id, origin)}
-        captions={savedCaptions.read(cardId)}
-      />
       <div className="mt-14 border-t-2 border-ink pt-9">{another}</div>
     </>
   );

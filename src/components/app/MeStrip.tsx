@@ -3,8 +3,10 @@
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import { useEffect, useState, type ReactNode } from "react";
-import { postEditor } from "@/components/participant/links";
+import { PRIMARY } from "@/components/organiser/ui";
+import { postEditor, postWithBadge } from "@/components/participant/links";
 import { forgetBadge } from "@/components/participate/forget";
+import { forgetPosts, hasPost } from "@/components/post/visit-store";
 import { getCard, toProblem } from "@/components/participate/participate-api";
 import { htmlLang } from "@/lib/languages";
 import type { CardStatus } from "@/types/pramaan";
@@ -32,6 +34,11 @@ export function MeStrip() {
   const cardId = me?.cardId;
   /** The badge they were asked about. Taking it off the phone can't be undone. */
   const [asked, setAsked] = useState<string | null>(null);
+  /** They wrote a post while they were waiting. Read after the page has loaded, like everything on the phone. */
+  const [written, setWritten] = useState(false);
+  const eventId = me?.eventId;
+  const status = me?.status;
+  useEffect(() => { setWritten(Boolean(cardId && eventId && hasPost(cardId, eventId))); }, [cardId, eventId, status, pathname]);
   const waiting = me?.status === "pending" || me?.status === "flagged";
 
   // The organiser may decide at any time, so the news reaches people on every page.
@@ -42,7 +49,11 @@ export function MeStrip() {
       if (document.hidden) return;
       getCard(cardId, left.signal).then(
         ({ status }) => { if (!left.signal.aborted) memory.update(cardId, status); },
-        (error) => { if (!left.signal.aborted && toProblem(error).status === 404) memory.update(cardId, null); }
+        (error) => {
+          if (left.signal.aborted || toProblem(error).status !== 404) return;
+          memory.update(cardId, null);
+          forgetPosts(cardId, true);
+        }
       );
     };
     ask();
@@ -57,7 +68,7 @@ export function MeStrip() {
   // These pages already show the badge itself.
   if (pathname === `/participate/${me.eventId}` || pathname === postEditor(me.cardId)) return null;
   const next = me.status === "valid"
-    ? { href: postEditor(me.cardId), label: "Make your post" }
+    ? written ? { href: postWithBadge(me.cardId), label: "Put it on your post" } : { href: postEditor(me.cardId), label: "Make your post" }
     : { href: `/participate/${me.eventId}`, label: "See your badge" };
   const strong = `py-1 text-lg font-semibold underline decoration-geru decoration-3 underline-offset-4 ${RING}`;
   const link = <Link href={next.href} className={strong}>{next.label}</Link>;
@@ -70,6 +81,24 @@ export function MeStrip() {
           <p className="flex shrink-0 items-center gap-5 sm:ml-auto">
             <button type="button" onClick={() => forgetBadge(me.eventId, me.cardId)} className={strong}>Remove it</button>
             <button type="button" autoFocus onClick={() => setAsked(null)} className={plain}>Keep it</button>
+          </p>
+        </div>
+      </section>
+    );
+  }
+  if (me.news) {
+    return (
+      <section aria-label="You" className="border-b-2 border-ink bg-rani text-ink">
+        <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-x-10 gap-y-4 px-5 py-6 sm:px-8">
+          <div role="status" className="min-w-0 animate-badge-in motion-reduce:animate-none">
+            <p className="font-display text-3xl leading-tight">Your badge is approved</p>
+            <p className="mt-1 text-xl leading-snug wrap-anywhere">
+              <span lang={htmlLang(me.languageCode)} className="font-native font-semibold">{me.fullNameNative}</span>, {me.eventName}
+            </p>
+          </div>
+          <p className="flex flex-wrap items-center gap-x-6 gap-y-3 sm:ml-auto">
+            <Link href={`/participate/${me.eventId}`} className={PRIMARY}>See your badge</Link>
+            {written && <Link href={next.href} onClick={() => memory.seen(me.cardId)} className={strong}>{next.label}</Link>}
           </p>
         </div>
       </section>
