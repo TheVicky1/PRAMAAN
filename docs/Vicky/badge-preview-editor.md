@@ -69,3 +69,15 @@ This document records **what** was built, **how** every piece works internally, 
 - **Strict Read-Only Isolation:** When `editable` is omitted (in `DesignPicker` thumbnails, `IdCard`, `SharePicture`, and `PublicEventPage`), `EditableSlot` renders a plain SSR-safe `<div>` applying only `transform: translate(x, y)` and `hidden`—zero hover borders, zero grab cursors, zero floating toolbars.
 - **Overflow & Corner Preservation:** In editor mode, the card frame switches to `overflow-visible` so the `-top-7` floating toolbar is never clipped at the top edge; `rounded-t-[13px]` and `rounded-b-[13px]` on inner color strips keep card corners crisp across `minimal`, `woven`, and `modern` styles.
 
+### 3.2 Hanging Lanyard (`BadgeLanyard.tsx`)
+- Built as a lightweight inline SVG (`viewBox="0 0 120 74"`, `aria-hidden="true"`) with zero external image assets so it works offline and renders cleanly inside HTML-to-Canvas PNG/PDF exports (`takePicture`).
+- Dynamically inherits `primaryColor` for the two angled fabric straps, `accentColor` for the woven center stripes, and PRAMAAN's ink stroke (`#1b1642`) with a metallic crimp, swivel ring, and badge clip overlapping the top card edge (`-mb-2.5 z-10`).
+- Mounted in three places: `EventStudio.tsx` (Badge Preview), `IdCard.tsx` (official QR badge), and `SharePicture.tsx` (shareable social image).
+
+### 3.3 Multi-Partner & Sponsor Logos (`LogoPicker.tsx`)
+- Preserves the distinction between:
+  - **Logo (optional):** Primary event/host logo (`events.logo_url`, `48×48px` in the badge header).
+  - **Partner & sponsor logos (optional):** Up to **6** extra logos (`themeConfig.partnerLogos`, `36×36px` in a row above the issuer line).
+- Reuses `shrink()` (resizing PNG/JPEG/WebP on an offscreen `<canvas>` down to `MAX_LOGO_DATA_URL_LENGTH`, rejecting SVGs to prevent embedded scripts) and supports multi-file selection (`<input multiple>`), individual removal, and full drag-and-drop placement on the Badge Preview.
+- Both **Upload image** and **+ Add partner logo** share identical `SECONDARY` button styling for visual consistency.
+
