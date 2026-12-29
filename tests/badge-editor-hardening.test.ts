@@ -147,6 +147,84 @@ describe("BadgePreview & BadgeLanyard (TEST_002 Fix #1)", () => {
     expect(html).not.toMatch(/opacity-80[^>]*>[^<]*data-qr-footer/);
   });
 
+  it("never stamps a sample role onto a real badge when the event has no role field", () => {
+    for (const badgeStyle of ["naam", "diagonal", "stub", "pass"] as const) {
+      const html = renderToStaticMarkup(
+        createElement(BadgePreview, {
+          issuerName: "rydo",
+          event: {
+            name: "Anvil Hackathon",
+            logoUrl: null,
+            themeConfig: {
+              ...BASE_THEME,
+              badgeStyle,
+              fields: ["college"],
+              layout: { "role-tag": { x: 0, y: 0, text: "VIP TEST" } },
+            },
+          },
+          holder: {
+            languageCode: "hi-IN",
+            fullNameEn: "Vicky Milankumar Patel",
+            fullNameNative: "विकी मिलनकुमार पटेल",
+            fields: { college: "Scaler School of Technology" },
+          },
+        })
+      );
+      expect(html).not.toContain("Speaker");
+      expect(html).not.toContain("VIP TEST");
+      expect(html).not.toContain("Participant");
+    }
+  });
+
+  it("hides the role tag when hideDetails is true", () => {
+    const html = renderToStaticMarkup(
+      createElement(BadgePreview, {
+        issuerName: "rydo",
+        hideDetails: true,
+        event: {
+          name: "Anvil Hackathon",
+          logoUrl: null,
+          themeConfig: { ...BASE_THEME, badgeStyle: "naam" },
+        },
+        holder: {
+          languageCode: "hi-IN",
+          fullNameEn: "Vicky Milankumar Patel",
+          fullNameNative: "विकी मिलनकुमार पटेल",
+          fields: { college: "Scaler School of Technology", role: "Mentor" },
+        },
+      })
+    );
+    expect(html).not.toContain("Mentor");
+  });
+
+  it.each(["naam", "stub", "editorial", "kaarigari", "roleblock", "generative", "terminal", "sticker", "diagonal", "pass"] as const)(
+    "renders the %s signature badge with dual-script name, issuer, and QR footer",
+    (badgeStyle) => {
+      const html = renderToStaticMarkup(
+        createElement(BadgePreview, {
+          issuerName: "Sangam Club",
+          event: {
+            name: "Sangam Tech Fest",
+            logoUrl: null,
+            themeConfig: { ...BASE_THEME, badgeStyle },
+          },
+          holder: {
+            languageCode: "hi-IN",
+            fullNameEn: "Vicky Milankumar Patel",
+            fullNameNative: "विकी मिलनकुमार पटेल",
+            fields: { college: "Scaler School of Technology", role: "Participant" },
+          },
+          footer: createElement("div", { "data-qr": "ok" }, "Scan to check this card"),
+        })
+      );
+      expect(html).toContain(`data-style="${badgeStyle}"`);
+      expect(html).toContain("Vicky Milankumar Patel");
+      expect(html).toContain("विकी मिलनकुमार पटेल");
+      expect(html).toContain("Issued by Sangam Club");
+      expect(html).toContain('data-qr="ok"');
+    }
+  );
+
   it("renders theme-matched inline SVG lanyard with primary and accent colors", () => {
     const html = renderToStaticMarkup(
       createElement(BadgeLanyard, {

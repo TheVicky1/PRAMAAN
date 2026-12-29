@@ -168,16 +168,19 @@ export function BadgePreview({ event, issuerName, sampleLanguage = "ta-IN", hold
   };
 
   const roleField = fields.find((field) => /role|type|category/i.test(field));
-  const roleLabel = (roleField ? valueOf(roleField) : undefined) || person.role || "Participant";
-  // Prefer a real participant's spoken/document role over a preview-time role-tag override.
-  const holderRole = holder && roleField ? holder.fields[roleField]?.trim() : "";
-  const roleText = holderRole || layout["role-tag"]?.text || roleLabel;
+  // On real badges use only the holder's own role (never sample person.role or preview layout text); hide entirely when hideDetails is set.
+  const roleText = hideDetails
+    ? ""
+    : holder
+      ? (roleField ? holder.fields[roleField]?.trim() ?? "" : "")
+      : (layout["role-tag"]?.text ?? ((roleField ? valueOf(roleField) : undefined) || person.role || "Participant"));
   const yearLabel = "2026";
-  const roleTag = (children: ReactNode, className = "") => (
-    <EditableSlot id="role-tag" label="Role tag" item={layout["role-tag"]} editable={editable} editableText={roleText} className={className}>
-      {children}
-    </EditableSlot>
-  );
+  const roleTag = (children: ReactNode, className = "") =>
+    roleText ? (
+      <EditableSlot id="role-tag" label="Role tag" item={layout["role-tag"]} editable={editable} editableText={roleText} className={className}>
+        {children}
+      </EditableSlot>
+    ) : null;
 
   const logo = event.logoUrl && (
     <EditableSlot id="logo" label="Logo" item={layout.logo} editable={editable} className="shrink-0">
