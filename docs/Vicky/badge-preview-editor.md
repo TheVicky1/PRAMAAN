@@ -204,3 +204,26 @@ Browser with Participant session (`pramaan_participant`)
 
 ---
 
+## 8. Verification & Regression Proof
+
+### Automated Checks
+```text
+npm run lint       -> eslint .        (0 errors, 0 warnings)
+npm run typecheck  -> tsc --noEmit    (0 errors)
+npm test           -> vitest run      (58 passed test files, 1,019/1,019 passed tests)
+```
+
+### Key Suites Verified
+- `tests/issue-16-organiser.test.ts` (35/35 passed) & `tests/issue-16-events-api.test.ts` (20/20 passed) — Event Studio & ThemeSchema validation
+- `tests/issue-21-card.test.ts` (27/27 passed) — `IdCard`, `SharePicture`, `SocialShareKit`, `shareLinks()`
+- `tests/issue-17-participate.test.ts` (18/18 passed) — Participant flow & `SentStep`
+- `tests/issue-73-participant.test.ts` (25/25 passed) & `tests/issue-10-auth-events-cards.test.ts` (11/11 passed) — Mutual session isolation & auth cookies
+- `tests/connected-flow.test.ts` (12/12 passed) & `tests/qa-participant.test.ts` (14/14 passed) — `SiteHeader` & cross-page flows
+- `tests/smoke-hardening.test.ts` (3/3 passed) — `TEST_001` hardening regressions
+
+### Live Environment Proof (`http://localhost:3006`)
+- Local PostgreSQL 17 connected (`GET /api/health` → `200 {"service":"pramaan","status":"ok","database":"connected"}`).
+- End-to-end verified on real test event **Anvil Hackathon**: Organiser signup/login → Badge Preview drag/edit/delete + hanging lanyard + partner logos → Create Event Share Modal (LinkedIn/X toggles + Post Message) → Participant voice intake & approval → 3-band approved badge page → LinkedIn composer prefilled with caption + auto-downloaded badge PNG.
+
+---
+
