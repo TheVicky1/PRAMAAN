@@ -8,7 +8,24 @@ import { LogoSchema } from "./logo";
 const MAX_FIELDS = 6;
 const MAX_FIELD_LENGTH = 40;
 const HEX_COLOR = /^#[0-9a-f]{6}$/i;
-const BADGE_STYLES = ["minimal", "modern", "classic", "woven", "arch", "bold"] as const;
+const BADGE_STYLES = [
+  "minimal",
+  "modern",
+  "classic",
+  "woven",
+  "arch",
+  "bold",
+  "naam",
+  "stub",
+  "editorial",
+  "kaarigari",
+  "roleblock",
+  "generative",
+  "terminal",
+  "sticker",
+  "diagonal",
+  "pass",
+] as const;
 const LANGUAGE_CODES = SUPPORTED_LANGUAGES.map(({ code }) => code) as [LanguageCode, ...LanguageCode[]];
 
 const BadgeElementLayoutSchema = z.object({

@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import type { EventConfig } from "@/types/pramaan";
+import { BadgeLanyard } from "./BadgeLanyard";
 import { BadgePreview } from "./BadgePreview";
 import { listCards, listEvents, signOut, toApiError, type OrganiserApiError } from "./organiser-api";
 import { FOCUS, PRIMARY, PageTitle, Problem } from "./ui";
@@ -89,7 +90,8 @@ export function EventList({ organiserName }: { organiserName: string }) {
                 <Link href={`/app/organiser/events/${event.id}`} className={`${CARD} group overflow-hidden bg-white max-sm:flex-row`}>
                   {/* Its own badge, shrunk, so an event is known by sight. */}
                   <span aria-hidden="true" className="grid shrink-0 place-content-center overflow-hidden border-ink bg-mist max-sm:w-28 max-sm:border-r-[2.5px] sm:min-h-0 sm:grow sm:basis-0 sm:border-b-[2.5px]">
-                    <span className="block w-[22rem] max-sm:[zoom:.24] sm:[zoom:.58]">
+                    <span className="block w-[22rem] max-sm:[zoom:.22] sm:[zoom:.48]">
+                      <BadgeLanyard primaryColor={event.themeConfig.primaryColor} accentColor={event.themeConfig.accentColor} />
                       <BadgePreview event={event} issuerName={organiserName} />
                     </span>
                   </span>
