@@ -18,7 +18,7 @@ const ICONS = {
 /** The menu on a phone, where the thumb already is. */
 export function TabBar({ tabs }: { tabs: Tab[] }) {
   return (
-    <nav aria-label="Menu" className="fixed inset-x-0 bottom-0 z-30 border-t-[2.5px] border-ink bg-white pb-[env(safe-area-inset-bottom)] font-brand text-ink md:hidden print:hidden">
+    <nav aria-label="Menu" data-tabs className="fixed inset-x-0 bottom-0 z-30 border-t-[2.5px] border-ink bg-white pb-[env(safe-area-inset-bottom)] font-brand text-ink md:hidden print:hidden">
       <ul className="grid h-16 grid-cols-5">
         {tabs.map(({ href, label, icon, on }) => (
           <li key={label} className="min-w-0">
