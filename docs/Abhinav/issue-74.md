@@ -10,7 +10,7 @@ A post picture can become a short video in which Sarvam says the person's name i
 | Video maker | `src/components/post/video.ts` |
 | Landing page | `src/components/marketing/SharePost.tsx`, plus a line in the hero and a footer link |
 
-The "Save as video" button is part of #72.
+The button is in `src/components/post/TalkingPost.tsx`. See `docs/Mahak/talking-post-button.md`.
 
 ## How to use it
 
@@ -38,7 +38,7 @@ const file = await makeVideo(canvas, audioBase64); // File, or null when the bro
 
 Known browser problems it works around:
 
-- iOS 26.2 was seen to freeze on some H.264 profiles, on the iPhone simulator ([issue 587](https://github.com/Vanilagy/mediabunny/issues/587)). Baseline is tried first, and it gives up after 45 seconds.
+- iOS 26.2 was seen to freeze on some H.264 profiles, on the iPhone simulator ([issue 587](https://github.com/Vanilagy/mediabunny/issues/587)). Baseline is tried first, a way that does nothing for 8 seconds is skipped, and it gives up after 45 seconds.
 - An encoder can say yes and still fail. Then the next way is tried: a smaller MP4 (720 x 1280), and a WebM last.
 - Older iPhones and Linux can't encode AAC. An encoder is then downloaded, so they still get an MP4.
 
@@ -48,10 +48,11 @@ The video code is about 180 KB and is downloaded only when somebody makes a vide
 
 | What | Limit |
 |---|---|
-| Name | 120 letters and 7 words, not counting initials. No digits, links, line breaks or `!` `?` |
+| Name | 120 letters and 7 words, plus up to 5 initials. No digits, web addresses, line breaks or `!` `?` |
 | One address | 60 requests a minute |
+| New sounds, one address | 200 a day |
 | New sounds, everyone together | 1,000 a day |
-| Name conversions | 20 a minute, because badges share Sarvam's 60, and 2,000 a day |
+| Name conversions | 20 a minute, taken from the 30 all posts share, and 2,000 a day. The other 30 of Sarvam's 60 are left for badges |
 
 These are separate from "Hear this name", so posts can't stop it. Past the conversion limit the name is spoken as it was typed.
 
@@ -59,7 +60,7 @@ A short sentence made only of letters can still pass as a name. We can't tell th
 
 ## Edge cases
 
-- Curly quotes, brackets, `S/o` and odd spaces in a name are tidied, not refused.
+- Curly quotes, long dashes, invisible marks, brackets, `S/o` and odd spaces in a name are tidied, not refused.
 - A long name makes a longer video, so it is never cut.
 - A see-through picture gets a white background. Otherwise it would turn black.
 - Pictures larger than 1080 x 1920 are made smaller, and odd sizes are rounded to even ones.

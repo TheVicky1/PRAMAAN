@@ -1,12 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-const bunny = vi.hoisted(() => ({ video: new Set<string>(), audio: new Set<string>(), stuck: false, throws: false, small: false, breaks: false, noDownload: false, made: [] as { video: { codec: string; fullCodecString?: string }; frames: number }[], cancelled: 0, aacAdded: 0, started: false }));
+const bunny = vi.hoisted(() => ({ video: new Set<string>(), audio: new Set<string>(), stuck: false, throws: false, small: false, breaks: false, noDownload: false, frozen: false, made: [] as { video: { codec: string; fullCodecString?: string }; frames: number }[], cancelled: 0, aacAdded: 0, started: false }));
 
 vi.mock("mediabunny", () => {
   class Source {
     frames = 0;
     constructor(_from: unknown, readonly config: { codec: string; fullCodecString?: string }) {}
-    add() { bunny.started = true; this.frames += 1; return bunny.stuck ? new Promise(() => {}) : Promise.resolve(); }
+    add() { bunny.started = true; this.frames += 1; return bunny.stuck || (bunny.frozen && this.config.fullCodecString) ? new Promise(() => {}) : Promise.resolve(); }
     close() {}
   }
   return {
@@ -42,7 +42,7 @@ const picture = { width: 1080, height: 1920 } as HTMLCanvasElement;
 const VOICE = btoa("a sound");
 
 beforeEach(() => {
-  Object.assign(bunny, { video: new Set(["avc", "vp9"]), audio: new Set(["aac", "opus"]), stuck: false, throws: false, small: false, breaks: false, noDownload: false, made: [], cancelled: 0, aacAdded: 0, started: false });
+  Object.assign(bunny, { video: new Set(["avc", "vp9"]), audio: new Set(["aac", "opus"]), stuck: false, throws: false, small: false, breaks: false, noDownload: false, frozen: false, made: [], cancelled: 0, aacAdded: 0, started: false });
   vi.stubGlobal("VideoEncoder", class {});
   vi.stubGlobal("document", { createElement: () => ({ getContext: () => pen }) });
   vi.stubGlobal("OfflineAudioContext", class {
@@ -106,6 +106,13 @@ describe("makeVideo", () => {
 
   it("gives null for a sound it can't read", async () => {
     expect(await makeVideo(picture, "%%%")).toBeNull();
+  });
+
+  it("moves on when one way freezes, long before it gives up", async () => {
+    bunny.frozen = true;
+    expect((await makeVideo(picture, VOICE, 5_000, 50))?.type).toBe("video/mp4");
+    expect(bunny.made.map(({ video }) => video.fullCodecString)).toEqual([undefined]);
+    expect(bunny.cancelled).toBe(1);
   });
 
   it("gives up on a browser that never finishes", async () => {
