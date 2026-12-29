@@ -7,7 +7,7 @@ export function Heading({ children, lang, native = false }: { children: React.Re
   const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => { heading.current?.focus({ preventScroll: true }); }, []);
   return (
-    <h1 ref={heading} tabIndex={-1} lang={lang} className={`text-balance outline-none wrap-anywhere ${native ? "font-native text-[clamp(2rem,5.5vw,3.75rem)] font-bold leading-[1.3]" : "font-display text-[clamp(2.75rem,7vw,5.25rem)] leading-[1.02]"}`}>
+    <h1 ref={heading} tabIndex={-1} lang={lang} className={`text-balance outline-none wrap-anywhere ${native ? "font-native text-[clamp(1.75rem,3.5vw,3rem)] font-bold leading-[1.3]" : "font-display text-[clamp(2.25rem,4.5vw,4rem)] leading-[1.05]"}`}>
       {children}
     </h1>
   );
