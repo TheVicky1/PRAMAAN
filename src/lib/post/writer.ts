@@ -205,7 +205,9 @@ export function tidied(said: string[], deps: Omit<WriterDeps, "tidy"> = defaults
     deps.take("chats", 1);
     const raw = await deps.chatComplete({ messages: [{ role: "system", content: POLISH }, { role: "user", content: JSON.stringify({ said }) }], temperature: 0.2, maxTokens: 900 });
     const parsed = PolishSchema.safeParse(readJson(raw));
-    return parsed.success && parsed.data.said.length === said.length ? parsed.data.said : said;
+    // A broken answer is not kept either: the next ask may get a good one.
+    if (!parsed.success || parsed.data.said.length !== said.length) throw new Error("no tidy story");
+    return parsed.data.said;
   })().catch(() => {
     polished.delete(key);
     return said;

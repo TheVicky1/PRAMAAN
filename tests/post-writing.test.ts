@@ -116,6 +116,14 @@ describe("the story is tidied before an English post is written", () => {
     expect(await tidied(clumsy, tools(answer))).toEqual(clumsy);
   });
 
+  it("asks again after a broken answer, and does not keep it", async () => {
+    const deps = tools({ said: clean });
+    deps.chatComplete.mockResolvedValueOnce("sorry");
+    expect(await tidied(clumsy, deps)).toEqual(clumsy);
+    expect(await tidied(clumsy, deps)).toEqual(clean);
+    expect(deps.chatComplete).toHaveBeenCalledTimes(2);
+  });
+
   it("keeps their own words when Sarvam fails or the limit is reached, and asks again next time", async () => {
     const down = tools({ said: clean });
     down.chatComplete.mockRejectedValueOnce(new Error("down"));
