@@ -107,3 +107,22 @@ describe("BadgePreview & BadgeLanyard (TEST_002 Fix #1)", () => {
   });
 
   it("renders theme-matched inline SVG lanyard with primary and accent colors", () => {
+    const html = renderToStaticMarkup(
+      createElement(BadgeLanyard, {
+        primaryColor: "#7A1C1C",
+        accentColor: "#D9A404",
+      })
+    );
+    expect(html).toContain("<svg");
+    expect(html).toContain("#7A1C1C");
+    expect(html).toContain("#D9A404");
+  });
+});
+
+describe("LinkedIn share prefill URL (captions.ts)", () => {
+  it("uses LinkedIn feed shareActive composer URL with encoded caption text", () => {
+    const links = shareLinks("Excited to attend Anvil Hackathon!", "https://getpramaan.onrender.com/event/123");
+    expect(links.linkedin).toContain("https://www.linkedin.com/feed/?shareActive=true&text=");
+    expect(links.linkedin).toContain(encodeURIComponent("Excited to attend Anvil Hackathon!"));
+  });
+});
