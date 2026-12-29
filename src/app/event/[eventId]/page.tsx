@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { cache } from "react";
+import { ServiceUnavailable } from "@/components/app/ServiceUnavailable";
 import { BadgePreview } from "@/components/organiser/BadgePreview";
 import { PRIMARY, PageTitle, SECONDARY } from "@/components/organiser/ui";
 import { eventLink } from "@/lib/events/links";
@@ -39,7 +40,17 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 }
 
 export default async function PublicEventPage({ params }: Props) {
-  const event = await loadEvent((await params).eventId);
+  let event;
+  try {
+    event = await loadEvent((await params).eventId);
+  } catch {
+    return (
+      <ServiceUnavailable
+        title="This event page can’t be loaded right now"
+        detail="We couldn’t reach the event database. Please try again in a moment."
+      />
+    );
+  }
   if (!event) notFound();
   const { hostName } = event.themeConfig;
   return (
