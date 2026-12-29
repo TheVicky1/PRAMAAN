@@ -99,3 +99,14 @@ Reorganized `/participate/[eventId]` (when `status === "valid"`) from an uneven 
 2. **Band 2 — Share Card (`Tell people you're going`):** Self-contained white `hand-drawn` card with balanced `0.9fr / 1.1fr` split between the lanyard-mounted `SharePicture` and the caption/share controls.
 3. **Band 3 — Utility Row & Footer:** `SaveBadge` and `HelpDesk` sit evenly side-by-side (`md:grid-cols-2`), followed by a quiet footer strip for **Make another badge**.
 
+### 3.6 Strict Organiser vs. Participant Isolation (`session.ts`, `auth/*`, `SiteHeader.tsx`)
+- **Mutual Session Exclusion:**
+  - `src/lib/participant/session.ts` (`logIn`): sets `pramaan_participant` first (preserving `Set-Cookie` header ordering expected by `tests/issue-73-participant.test.ts`), then expires `pramaan_session` (`maxAge: 0`).
+  - `src/app/api/auth/login/route.ts` and `src/app/api/auth/register/route.ts`: set `pramaan_session` and call `clearParticipantSession(response)` (`pramaan_participant`, `maxAge: 0`).
+- **Role-Scoped Top Navigation (`SiteHeader.tsx`):**
+  - On participant routes (`/participate/*`, `/app/participant/*`), the **Organisers** button is hidden.
+  - On organiser routes (`/app/organiser/*`), participant links (**Get a badge**, **Make a post**, **My badges**) are hidden.
+  - On public/neutral pages (`/`, `/app`, `/post`, `/yatra`, `/agnipariksha`), both roles remain reachable.
+
+---
+
