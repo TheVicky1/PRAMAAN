@@ -1,14 +1,16 @@
 import { useState } from "react";
-import { COMMON_FIELDS, MAX_DETAILS, addDetail, fieldLabel } from "./badge-designs";
+import { COMMON_FIELDS, MAX_DETAILS, addDetail, fieldLabel, whyNotAdded } from "./badge-designs";
 import { SECONDARY, TextField } from "./ui";
 
 export function DetailPicker({ details, onChange }: { details: string[]; onChange: (details: string[]) => void }) {
   const [custom, setCustom] = useState("");
+  const [refused, setRefused] = useState<string | null>(null);
   const full = details.length >= MAX_DETAILS;
   const options = [...COMMON_FIELDS, ...details.filter((detail) => !COMMON_FIELDS.some((common) => common === detail))];
 
   function addCustom() {
     if (full || !custom.trim()) return;
+    setRefused(whyNotAdded(details, custom));
     onChange(addDetail(details, custom));
     setCustom("");
   }
@@ -17,7 +19,7 @@ export function DetailPicker({ details, onChange }: { details: string[]; onChang
     <fieldset>
       <legend className="text-lg font-semibold">What to show for each person</legend>
       <p className="text-ink-soft" role="status">
-        {full ? `That is the most that fits. Turn one off to choose another.` : `Their name is always shown. Choose up to ${MAX_DETAILS} more.`}
+        {full ? `That is the most that fits. Turn one off to choose another.` : (refused ?? `Their name is always shown. Choose up to ${MAX_DETAILS} more.`)}
       </p>
       <div className="mt-2.5 flex flex-wrap gap-2">
         {options.map((field) => {
