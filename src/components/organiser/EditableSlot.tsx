@@ -68,3 +68,38 @@ export function EditableSlot({
     if (editing || event.button !== 0) return;
     if ((event.target as HTMLElement).closest("[data-editor-control]")) return;
     event.stopPropagation();
+    editable.onSelect(id);
+    event.currentTarget.setPointerCapture(event.pointerId);
+    dragRef.current = {
+      startX: event.clientX,
+      startY: event.clientY,
+      origX: x,
+      origY: y,
+      moved: false,
+    };
+  };
+
+  const onPointerMove = (event: PointerEvent<HTMLDivElement>) => {
+    const drag = dragRef.current;
+    if (!drag) return;
+    const dx = event.clientX - drag.startX;
+    const dy = event.clientY - drag.startY;
+    if (Math.abs(dx) > 2 || Math.abs(dy) > 2) drag.moved = true;
+    if (!drag.moved) return;
+    editable.onMove(id, clamp(drag.origX + dx, -180, 180), clamp(drag.origY + dy, -240, 240));
+  };
+
+  const onPointerUp = (event: PointerEvent<HTMLDivElement>) => {
+    if (!dragRef.current) return;
+    dragRef.current = null;
+    if (event.currentTarget.hasPointerCapture(event.pointerId)) {
+      event.currentTarget.releasePointerCapture(event.pointerId);
+    }
+  };
+
+  return (
+    <div
+      data-badge-item={id}
+      onPointerDown={onPointerDown}
+      onPointerMove={onPointerMove}
+      onPointerUp={onPointerUp}
