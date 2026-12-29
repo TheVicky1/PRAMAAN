@@ -4,6 +4,8 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import type { EventConfig } from "@/types/pramaan";
+import { BadgeLanyard } from "./BadgeLanyard";
+import { BadgePreview } from "./BadgePreview";
 import { listCards, listEvents, signOut, toApiError, type OrganiserApiError } from "./organiser-api";
 import { FOCUS, PRIMARY, PageTitle, Problem } from "./ui";
 
@@ -71,7 +73,21 @@ export function EventList({ organiserName }: { organiserName: string }) {
               return (
                 <li key={event.id} className="border-b-2 border-line last:border-b-0">
                   <Link href={`/app/organiser/events/${event.id}`} className="grid grid-cols-[auto_1fr] items-center gap-x-5 gap-y-1 px-5 py-4 hover:bg-cream focus-visible:outline-3 focus-visible:-outline-offset-4 focus-visible:outline-cobalt sm:grid-cols-[auto_1fr_auto] sm:px-7">
-                    <span aria-hidden="true" className="row-span-2 h-14 w-10 rounded-md border-2 border-ink border-b-[7px] sm:row-span-1" style={{ background: event.themeConfig.primaryColor, borderBottomColor: event.themeConfig.accentColor }} />
+                    <span
+                      aria-hidden="true"
+                      className="pointer-events-none relative row-span-2 h-[104px] w-[74px] shrink-0 select-none overflow-hidden sm:row-span-1"
+                    >
+                      <span className="block w-[320px] origin-top-left scale-[0.23]">
+                        <BadgeLanyard
+                          primaryColor={event.themeConfig.primaryColor}
+                          accentColor={event.themeConfig.accentColor}
+                        />
+                        <BadgePreview
+                          event={{ name: event.name, logoUrl: event.logoUrl, themeConfig: event.themeConfig }}
+                          issuerName={organiserName}
+                        />
+                      </span>
+                    </span>
                     <span className="min-w-0">
                       <span className="block text-xl font-semibold leading-snug wrap-anywhere">{event.name}</span>
                       <span className="block text-ink-soft">Created {new Date(event.createdAt).toLocaleDateString("en-IN", { day: "numeric", month: "long", year: "numeric" })}</span>
