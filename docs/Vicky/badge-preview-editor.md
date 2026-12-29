@@ -110,3 +110,13 @@ Reorganized `/participate/[eventId]` (when `status === "valid"`) from an uneven 
 
 ---
 
+## 4. User-Side Impact Summary
+
+| Persona | Before | After |
+| :--- | :--- | :--- |
+| **Event Organiser** | Locked into rigid template positions; single static logo; no control over participant LinkedIn/X sharing or starter post text. | Can drag any text or logo on the badge, edit labels inline, add custom text & up to 6 partner logos, see a live hanging lanyard, and toggle LinkedIn/X + starter Post Message right before creating the event. |
+| **Event Participant** | Cluttered approved badge screen; clicking LinkedIn opened an empty post box; saw an `Organisers` button in the header. | Clean 3-band page with hanging lanyard on both official & share cards; clicking LinkedIn/X prefills their customizable caption and auto-downloads their badge PNG; clean participant-only navigation. |
+| **Gate Verifier / Public** | Unaffected read-only verification. | Issued cards inherit the organiser's exact custom layout & partner logos with zero editor chrome. |
+
+---
+
