@@ -19,7 +19,12 @@ export default function PlatformStartPage() {
 
   return (
     <div className="fill flex flex-col gap-4 lg:gap-5">
-      <h1 className="font-display text-[clamp(2.25rem,5vw,3.25rem)] leading-tight">What would you like to do?</h1>
+      <div className="flex flex-wrap items-baseline justify-between gap-4">
+        <h1 className="font-display text-[clamp(2.25rem,5vw,3.25rem)] leading-tight">What would you like to do?</h1>
+        <Link href="/yatra" className="hand-drawn bg-white px-4 py-1.5 text-base font-semibold text-ink hover:bg-signal focus-visible:outline-3 focus-visible:outline-offset-3 focus-visible:outline-cobalt">
+          Try Naam Yatra
+        </Link>
+      </div>
 
       {/* The drawings are decorative: each panel's text already says where it goes. */}
       <ul className="grid grow gap-4 md:grid-cols-6 lg:grid-rows-[1.5fr_1fr] lg:gap-5">
