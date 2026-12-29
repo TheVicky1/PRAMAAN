@@ -158,3 +158,53 @@ npm test           -> vitest run      (63 passed test files, 1,115 / 1,115 passe
 
 ---
 
+## 9. Inline SVG Motif Architecture & Export Compatibility
+
+All six decorative components added to `src/components/organiser/BadgePreview.tsx` are implemented as pure stateless React SVG/HTML components so they serialize deterministically in `takePicture()` (`html-to-image` / canvas PNG & PDF export) with zero external network requests:
+
+| Helper Component | Used By | Geometry & Dynamic Props |
+| :--- | :--- | :--- |
+| `PunchSlot` | `naam`, `roleblock`, `pass` | Centered `48×8px` pill punch slot (`rounded-full`) mimicking physical lanyard card punches. |
+| `HalftoneBurst` | `stub` | Procedurally generated `7×7` radial dot matrix (`viewBox="0 0 110 110"`) whose circle radii taper smoothly from `4.4` to `1.4` by Euclidean distance, tinted with `accentColor`. |
+| `KolamMotif` | `kaarigari` | Concentric diamond lattice (`viewBox="0 0 120 120"`) with diagonal weave lines and accent anchor dots inspired by traditional South Indian kolam geometry, tinted with `accentColor`. |
+| `BauhausMosaic` | `generative` | Full-bleed geometric header (`viewBox="0 0 320 132"`) composed of quarter-circle arcs, full circles, and color blocks dynamically painted with `primaryColor` and `accentColor`. |
+| `WaveStrip` | `pass` | Full-width 16-peak zig-zag polyline (`viewBox="0 0 320 18"`, `preserveAspectRatio="none"`) separating the neon concert header from the holder credential area. |
+| `SealBadge` | `diagonal` | `size-16` dashed circular seal with `overflow-hidden`, `break-words`, and dynamic 3-tier font scaling (`6.5px` / `7.5px` / `9px`) so long labels like `"PARTICIPANT"` stay cleanly centered. |
+
+---
+
+## 10. Persistence Schema & End-to-End Rendering Flow
+
+```text
+Organiser picks design (e.g., "kaarigari" or "diagonal") in DesignPicker
+   │
+   ▼
+EventStudio updates look { badgeStyle, primaryColor, accentColor }
+   │   + optional layout["role-tag"] = { x, y, text, hidden }
+   │   + optional partnerLogos[] (up to 6)
+   │
+   ▼
+POST /api/events  ──►  ThemeSchema.safeParse(themeConfig)
+   │                    (validates all 16 BADGE_STYLES + layout bounds)
+   │
+   ▼
+PostgreSQL `events.theme_config` (JSONB)
+   │
+   ├──► /app/organiser (EventList.tsx)
+   │       Renders live 74×104px scaled <BadgeLanyard /> + <BadgePreview />
+   │
+   ├──► /participate/[eventId] (SentStep.tsx -> IdCard.tsx)
+   │       Renders full-size approved badge with <BadgeLanyard /> + QR code
+   │       (always enforces holder.fullNameEn — never preview name overrides)
+   │
+   └──► /verify/[cardId] & PDF/PNG Downloads (CardDownloads.tsx)
+           Exports crisp high-DPI card with zero CORS tainting
+```
+
+### Edge Cases Verified
+1. **Switching between any of the 10 designs in Event Studio:** Preserves user-dragged `layout` offsets, partner logos, and custom text stickers while smoothly switching visual frames and palettes.
+2. **Deleting (`×`) the `role-tag` slot:** Sets `layout["role-tag"].hidden = true`; clicking **Reset layout** immediately restores the default `role-tag` visibility, position, and label.
+3. **Long custom `role-tag` text (e.g., `"PARTICIPANT"`, `"CHIEF GUEST"`):** Stays contained inside `SealBadge` on `diagonal` and wraps cleanly across `naam`, `stub`, `editorial`, `kaarigari`, `roleblock`, `generative`, `terminal`, `sticker`, and `pass`.
+4. **Legacy events stored before this PR:** Continue rendering `minimal`, `modern`, `classic`, `woven`, `arch`, and `bold` with zero visual or schema regressions.
+
+
