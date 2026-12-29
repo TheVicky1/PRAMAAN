@@ -152,6 +152,7 @@ export function BadgePreview({ event, issuerName, sampleLanguage = "ta-IN", hold
   const { primaryColor, accentColor, badgeStyle, fields, hostName, layout = {}, partnerLogos = [] } = event.themeConfig;
   const language = holder?.languageCode ?? event.themeConfig.language ?? sampleLanguage;
   const onPrimary = readableText(primaryColor);
+  const onAccent = readableText(accentColor);
   const person = LANGUAGE_SAMPLES[language];
   const nameNative = holder ? holder.fullNameNative : person.nameNative.join(" ");
   const nameEn = holder ? holder.fullNameEn : person.nameEn.join(" ");
@@ -165,6 +166,16 @@ export function BadgePreview({ event, issuerName, sampleLanguage = "ta-IN", hold
     if (/city|town|place/i.test(field)) return person.city;
     return SAMPLE_VALUES.find(([pattern]) => pattern.test(field))?.[1] ?? "Sample";
   };
+
+  const roleField = fields.find((field) => /role|type|category/i.test(field));
+  const roleLabel = (roleField ? valueOf(roleField) : undefined) || person.role || "Participant";
+  const roleText = layout["role-tag"]?.text ?? roleLabel;
+  const yearLabel = String(new Date().getFullYear());
+  const roleTag = (children: ReactNode, className = "") => (
+    <EditableSlot id="role-tag" label="Role tag" item={layout["role-tag"]} editable={editable} editableText={roleText} className={className}>
+      {children}
+    </EditableSlot>
+  );
 
   const logo = event.logoUrl && (
     <EditableSlot id="logo" label="Logo" item={layout.logo} editable={editable} className="shrink-0">
@@ -240,11 +251,23 @@ export function BadgePreview({ event, issuerName, sampleLanguage = "ta-IN", hold
     </>
   );
 
+  const isSignature =
+    badgeStyle === "naam" ||
+    badgeStyle === "stub" ||
+    badgeStyle === "editorial" ||
+    badgeStyle === "kaarigari" ||
+    badgeStyle === "roleblock" ||
+    badgeStyle === "generative" ||
+    badgeStyle === "terminal" ||
+    badgeStyle === "sticker" ||
+    badgeStyle === "diagonal" ||
+    badgeStyle === "pass";
+
   const frame = (className: string, style: { background?: string; color?: string; borderColor?: string }, children: ReactNode) => (
     <div
       data-style={badgeStyle}
       onClick={editable ? () => editable.onSelect(null) : undefined}
-      className={`@container mx-auto w-full max-w-[22rem] ${editable ? "overflow-visible" : "overflow-hidden"} rounded-2xl border-[3px] ${className}`}
+      className={`@container mx-auto w-full max-w-[22rem] ${isSignature ? "flex min-h-[32rem] flex-col" : ""} ${editable ? "overflow-visible" : "overflow-hidden"} rounded-2xl border-[3px] ${className}`}
       style={style}
     >
       {children}
@@ -252,6 +275,150 @@ export function BadgePreview({ event, issuerName, sampleLanguage = "ta-IN", hold
   );
 
   switch (badgeStyle) {
+    case "naam":
+      return frame("border-transparent p-6 shadow-md", { background: primaryColor, color: onPrimary }, (
+        <>
+          <PunchSlot />
+          <div className="flex items-start justify-between gap-3">
+            <div className="min-w-0">
+              <div className="flex items-center gap-2.5">{logo}{title}</div>
+              <p className="mt-1 font-mono text-xs uppercase tracking-widest opacity-80">{yearLabel}</p>
+            </div>
+          </div>
+          <div className="mt-10">{name}</div>
+          <div className="my-5 border-t border-dashed opacity-45" style={{ borderColor: onPrimary }} />
+          {details}
+          <div className="mt-auto pt-5">
+            {roleTag(
+              <div
+                className="rounded-md px-4 py-2 text-center font-mono text-xs font-extrabold uppercase tracking-[0.22em]"
+                style={{ background: accentColor, color: onAccent }}
+              >
+                {roleText}
+              </div>
+            )}
+            <div className="mt-2 font-mono text-xs uppercase tracking-wider opacity-85">{issuer}</div>
+          </div>
+        </>
+      ));
+
+    case "stub":
+      return frame("border-ink shadow-md", { background: primaryColor, color: onPrimary }, (
+        <>
+          <div className="relative flex flex-1 flex-col overflow-hidden rounded-t-[13px] p-6 pb-5">
+            <HalftoneBurst color={accentColor} />
+            <div className="relative z-10 flex items-start justify-between gap-2">
+              <div className="flex items-center gap-2.5">{logo}{title}</div>
+              <span className="font-mono text-xs opacity-75">{yearLabel}</span>
+            </div>
+            <div className="relative z-10 mt-10">{name}</div>
+            <div className="relative z-10 mt-auto flex items-end justify-between gap-3 pt-5">
+              <div className="min-w-0 flex-1">{details}</div>
+              {roleTag(
+                <span
+                  className="inline-block shrink-0 rounded-full border px-3 py-1 font-mono text-[10px] font-bold uppercase tracking-widest"
+                  style={{ borderColor: onPrimary, color: onPrimary }}
+                >
+                  {roleText}
+                </span>,
+                "shrink-0"
+              )}
+            </div>
+          </div>
+          {/* Ticket stub perforated tear-off footer */}
+          <div
+            className="relative rounded-b-[13px] border-t-2 border-dashed px-6 py-4"
+            style={{ background: accentColor, color: onAccent, borderColor: primaryColor }}
+          >
+            <span aria-hidden="true" className="absolute -left-3 -top-3 size-6 rounded-full bg-cream" />
+            <span aria-hidden="true" className="absolute -right-3 -top-3 size-6 rounded-full bg-cream" />
+            <p className="font-mono text-[10px] font-bold uppercase tracking-[0.2em] opacity-80">ADMIT ONE</p>
+            <div className="mt-1 text-xs">{issuer}</div>
+          </div>
+        </>
+      ));
+
+    case "editorial":
+      return frame("border-ink bg-[#f5f1e6] text-ink shadow-md", {}, (
+        <div className="grid flex-1 grid-cols-[2.25rem_1fr]">
+          <div
+            aria-hidden="true"
+            className="flex items-end justify-center rounded-l-[13px] pb-5 pt-4"
+            style={{ background: primaryColor, color: onPrimary }}
+          >
+            <span className="font-mono text-[10px] font-bold uppercase tracking-[0.22em] [writing-mode:vertical-rl] rotate-180">
+              {titleText} / {yearLabel}
+            </span>
+          </div>
+          <div className="flex flex-col rounded-r-[13px] p-5">
+            <div className="flex items-center justify-between gap-2 border-b pb-2 text-xs" style={{ borderColor: `${primaryColor}33` }}>
+              <div className="flex items-center gap-2">{logo}{title}</div>
+            </div>
+            <div className="mt-4 flex justify-end">
+              {roleTag(
+                <span
+                  className="-rotate-2 inline-block rounded-md px-3 py-1 text-xs font-bold shadow-xs"
+                  style={{ background: accentColor, color: onAccent }}
+                >
+                  {roleText}
+                </span>
+              )}
+            </div>
+            <div className="mt-8" style={{ color: primaryColor }}>{name}</div>
+            <div className="my-5 h-0.5 w-full" style={{ background: primaryColor }} />
+            <div className="mt-auto text-ink">{details}{issuer}</div>
+          </div>
+        </div>
+      ));
+
+    case "kaarigari":
+      return frame("border-[#d9ccb2] bg-[#f7f1e3] text-ink shadow-md", {}, (
+        <>
+          <div className="rounded-t-[13px] px-6 pb-4 pt-5" style={{ background: primaryColor, color: onPrimary }}>
+            <div className="flex items-start justify-between gap-2">
+              <div className="flex items-center gap-2.5">{logo}{title}</div>
+              <span className="font-mono text-xs opacity-80">{yearLabel}</span>
+            </div>
+            <KolamMotif color={accentColor} />
+          </div>
+          <div className="flex flex-1 flex-col rounded-b-[13px] border-t-2 border-dashed px-6 py-5" style={{ borderColor: accentColor }}>
+            <div style={{ color: primaryColor }}>{name}</div>
+            {roleTag(
+              <div className="mt-3 inline-block rounded-xs px-2.5 py-0.5 font-mono text-[11px] font-bold uppercase tracking-widest" style={{ background: primaryColor, color: onPrimary }}>
+                {roleText}
+              </div>,
+              "self-start"
+            )}
+            {details}
+            <div className="mt-auto">{issuer}</div>
+          </div>
+        </>
+      ));
+
+    case "roleblock":
+      return frame("border-transparent shadow-md", { background: primaryColor, color: onPrimary }, (
+        <>
+          <div className="rounded-t-[13px] px-5 pb-3 pt-4">
+            <PunchSlot />
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2.5">{logo}{title}</div>
+              <span className="font-mono text-xs opacity-85">{yearLabel}</span>
+            </div>
+          </div>
+          <div className="mx-3 flex flex-1 flex-col rounded-lg bg-white p-5 text-ink shadow-xs">
+            {name}
+            {details}
+            <div className="mt-auto">{issuer}</div>
+          </div>
+          <div
+            className="mt-3 rounded-b-[13px] px-5 py-3 text-center font-display text-2xl font-black italic uppercase tracking-wider"
+            style={{ background: accentColor, color: onAccent }}
+          >
+            {roleTag(<span>{roleText}</span>)}
+          </div>
+        </>
+      ));
+
     case "minimal":
       return frame("border-ink bg-white text-ink", {}, (
         <div className="rounded-[13px] border-l-[16px] p-6" style={{ borderColor: primaryColor }}>
