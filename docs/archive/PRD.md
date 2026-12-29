@@ -34,18 +34,20 @@ PRAMAAN replaces forms, spreadsheets, and guesswork with a **voice-first, dual-s
    - `Mayura` transliterates the participant's name into their native script and translates UI/captions.
    - `Bulbul v4-flash` reads the card back aloud; the participant confirms or **speaks a correction** without typing.
    - `Sarvam Prism` & `Token Factory` cross-check spoken vs. document details; mismatches or middle-band confidence scores are flagged for the organiser.
-4. **Card + QR + Ready-to-Post Social Kit:**
-   - Participant receives a print-ready **dual-script ID card** (English + native script + QR code) and a **privacy-safe Ready-to-Post kit** (caption in English or native language, share image omitting ID/QR, prefilled LinkedIn/X/WhatsApp links pointing to `/event/[eventId]`).
-5. **Public Verification Page (`/verify/[cardId]`):**
-   - Scanning the QR opens a server-authoritative verification page showing `VALID` / `REVOKED` / `EXPIRED`, the issuer's name and timestamp, dual-script name, and a **"Hear this name"** button (using Bulbul TTS with Agnipariksha pronunciation fixes, or a consented Content Studio voice clone).
+4. **Card + QR + Post Studio (`/post`) & Participant Accounts (`/app/participant`):**
+   - Participant receives a print-ready **dual-script ID card** (English + native script + QR code) and can open **Post Studio** (`/post`) to speak for 20 seconds, generate 4 platform-ready captions (`story`, `proud`, `funny`, `thanks`), attach a photo or render an on-device video, preview the uncut post (`PostPreview`), and share to LinkedIn, X, WhatsApp, or Instagram without exposing the card ID or QR.
+   - Participants can optionally sign in at `/app/participant` to save and revisit their claimed badges across devices.
+5. **Public Verification Page (`/verify/[cardId]`) & Help Desk:**
+   - Scanning the QR opens a server-authoritative verification page showing `VALID` / `REVOKED` / `EXPIRED`, the issuer's name and timestamp, dual-script name, a **"Hear this name"** button (Bulbul TTS with Agnipariksha pronunciation fixes, or a consented Content Studio voice clone), and the `HelpDesk` widget.
 
-### Half B: Agnipariksha (The Indian Name Trial)
+### Half B: Agnipariksha (The Indian Name Trial) & Naam Yatra (`/yatra`)
 - **Dataset:** ~25 consented volunteers (~300 items across 5+ languages: own name, surname, parents' names, hometown, college, address), storing ground-truth English spelling, native-script spelling, and owner audio.
 - **4-Step Evaluation Pipeline:**
   - **Hear (`Saaras`):** Transcribe spoken name in a sentence → compare against owner's spelling.
   - **Read (`Document AI`):** Extract name from a letter/form photo → exact match check.
   - **Write (`Mayura`):** Transliterate English → native script → back → owner-script match.
   - **Say (`Bulbul`):** Speak the name → **owner listens and taps "That is my name"** (`owner_passed`).
+- **Naam Yatra (`/yatra`):** Interactive walkthrough showing visitors step-by-step where real Indian names change or break across `Saaras`, `105B`, `Mayura`, and `Bulbul`, backed by pre-recorded journeys and anonymous aggregate counts (`yatra_answers`).
 - **The Gap Number:** Measures `%` of owner-rejected `"Say"` outputs that naive automated round-trip checks (TTS → STT → compare) marked as passing—proving why human-owner evaluation matters.
 - **Closed-Loop Feedback:** `105B` proposes phonetic respellings for failed names; owner-confirmed fixes are stored in `pronunciation_fixes` and immediately improve PRAMAAN's live read-back, while full findings are exported to Sarvam's hackathon feedback form.
 
@@ -89,3 +91,13 @@ PRAMAAN replaces forms, spreadsheets, and guesswork with a **voice-first, dual-s
 - **Server-Side QR Verification:** QR encodes only a random UUID; no PII inside the QR payload.
 - **Consent-First Data:** Voice clips, voice clones, and public Agnipariksha examples require explicit opt-in.
 - **Audience Focus:** Scoped to college events, hackathons, and community badges (bulk enterprise HR/printing out of scope).
+
+---
+
+## 6. Two-Minute Live Demo Storyboard (Submission Requirement)
+1. **0:00–0:15 — Real Story:** One teammate on camera shares a true personal story of a misspelled name or badge queue.
+2. **0:15–0:50 — Voice Intake & Correction:** Participant opens `/participate/[eventId]` on a phone, speaks in their own Indian language, hears Bulbul read the card back, and corrects one field by voice.
+3. **0:50–1:10 — Document Upload & Organiser Review:** Another participant uploads an admission letter; the organiser reviews a flagged mismatch in `/app/organiser` (or via Cowork `/api/mcp`) and approves it.
+4. **1:10–1:30 — QR Verification:** A phone scans the badge QR → `/verify/[cardId]` displays `VALID`, issuer metadata, and speaks the name aloud.
+5. **1:30–1:40 — Post Studio & Share:** Holder opens `/post`, generates a privacy-safe post (no ID/QR), previews it, and opens LinkedIn/X/WhatsApp.
+6. **1:40–1:58 — Agnipariksha & Naam Yatra:** Shows `/agnipariksha` scoreboard pass rates, the Gap Number, one real failing name, and the accepted respelling fix.
