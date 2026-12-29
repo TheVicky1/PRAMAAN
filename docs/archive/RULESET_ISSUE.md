@@ -38,9 +38,10 @@ Always run these four commands locally before pushing a branch:
 ```bash
 npm run lint       # ESLint (zero errors)
 npm run typecheck  # TypeScript strict mode (tsc --noEmit)
-npm test           # Vitest unit & integration suites
+npm test           # Vitest unit & integration suites (57 test files)
 npm run build      # Full Next.js production build & route type validation
 ```
+> **Important:** Never run `npm run build` while `npm run dev` is running in the same workspace—both write to `.next/` and will corrupt the dev server's webpack chunk manifest.
 
 ---
 
@@ -74,3 +75,10 @@ Before closing an issue or merging its PR, **create a detailed markdown log** in
 2. **Respect folder ownership:** Avoid editing another teammate's active component/route directory without coordinating.
 3. **Never commit secrets:** Document new env vars in `.env.example` and `docs/archive/DEPLOYMENT.md`.
 4. **Keep `docs/archive/CHECKLIST.md` current:** Check off items as PRs merge to `main`.
+
+---
+
+## 7. GitHub Actions Workflows Inventory (`.github/workflows/`)
+- `ci.yml`: Runs `Repo & Workflow Hygiene` (YAML + `actionlint`), `Detect Project Stack`, `Node.js CI` (`lint`, `typecheck`, `test`, `build`), and `CI Gate`.
+- `security.yml`: Runs `Secret Scan (TruffleHog)` across commit diffs and `CodeQL (Actions)` workflow analysis.
+- `pr-checks.yml`: Enforces `Conventional PR Title` and `PR Size & Hygiene` (blocks merge conflict markers).

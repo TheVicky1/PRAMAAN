@@ -20,8 +20,20 @@ Configure these in `.env.local` for local development (never commit `.env.local`
 | `VOICE_AGENT_API_KEY`, `VOICE_AGENT_ORG_ID`, `VOICE_AGENT_WORKSPACE_ID`, `VOICE_AGENT_APP_ID` | For the voice help desk | *(from the Sarvam dashboard)* | Without all four, the help desk shows text answers only |
 | `NEXT_PUBLIC_APP_URL` | Yes | `https://getpramaan.onrender.com` | Canonical public URL embedded in QR codes |
 | `DEMO_EVENT_ID` | For the demo link | *(event id from its share link)* | Event opened by `/participate/demo` |
+| `PRAMAAN_PROXY_HOPS` | Optional | `1` | Number of proxies appending to `x-forwarded-for` for rate limiting |
+| `SARVAM_SECOND_MODEL` | Optional | `gemma4` | Second open model used by Token Factory in `/api/doc-intake` |
 | `PGSSLMODE` | Optional | `disable` (local non-SSL only) | Disables SSL when connecting to local non-SSL Postgres |
 | `SARVAM_API_BASE_URL` | Optional | `https://api.sarvam.ai` | Override base URL for testing/staging |
+
+---
+
+## 2a. Operational CLI Scripts (`scripts/`)
+- `npm run db:migrate` (`src/lib/db/migrate.ts`) — Idempotent transactional PostgreSQL schema migration.
+- `npm run smoke:day1` (`scripts/day1-smoke.ts`) — Live check for `105B`, `Mayura`, `Prism`, and `Bulbul` against `SARVAM_API_KEY`.
+- `npm run agnipariksha:run` (`scripts/agnipariksha-run.ts`) — Executes Agnipariksha `Hear`, `Write`, and `Say` batches within Sarvam rate limits.
+- `npm run break:test` (`scripts/break-test.ts`) — Evaluates challenging Indian names from `scripts/break-cases.json`.
+- `npm run yatra:record` (`scripts/yatra-record.ts`) — Pre-records Naam Yatra journeys for offline/credit-free playback.
+- `npm run verify:prod` (`scripts/verify-prod.ts`) — Probes live Render `/api/health` and `/api/mcp` endpoints.
 
 ---
 
@@ -49,3 +61,11 @@ Configure these in `.env.local` for local development (never commit `.env.local`
 5. **Social Share Kit:** Confirm share image omits ID/QR and share link points to `/event/[eventId]`.
 6. **Agnipariksha:** Confirm `/agnipariksha` scoreboard loads publicly and displays only consented volunteer names.
 7. **10-Language Checklist:** Confirm all 10 languages are tested end-to-end and checked off in `README.md`.
+
+---
+
+## 4. Troubleshooting Common Render & Local Issues
+- **Build fails with missing TypeScript/Tailwind:** Ensure Render uses `npm ci --include=dev && npm run build` because `NODE_ENV=production` skips `devDependencies` during `npm ci`.
+- **QR links point to `localhost:3000` in production:** Set `NEXT_PUBLIC_APP_URL` to the live `https://...onrender.com` origin and trigger a redeploy.
+- **Local PostgreSQL SSL error (`The server does not support SSL connections`):** Set `PGSSLMODE=disable` in `.env.local` for local non-SSL Postgres instances.
+- **Dev server webpack chunk error (`Cannot find module './xxx.js'`):** Never run `npm run build` while `npm run dev` is active in the same directory; stop `next dev`, remove `.next/`, and restart cleanly.
