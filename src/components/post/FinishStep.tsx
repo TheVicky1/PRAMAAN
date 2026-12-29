@@ -13,6 +13,7 @@ import { addLayer, changeLayer, layersOf, newDesign, removeLayer, FIRST_LOOK, ty
 import { Heading } from "./Heading";
 import { applyChange, captionFor, tagsOf, type Made } from "./made";
 import { Mic } from "./Mic";
+import { MovingPost } from "./MovingPost";
 import { readPhoto } from "./photo";
 import { Picture } from "./Picture";
 import { PictureEditor } from "./PictureEditor";
@@ -52,6 +53,9 @@ export function FinishStep({ made, canUndo, facts, angle, voice, about, platform
   const [picture, setPicture] = useState<{ key: string; file: File } | null>(null);
   const [failed, setFailed] = useState(false);
   const [canShare, setCanShare] = useState(false);
+  const [kind, setKind] = useState<"picture" | "video">("picture");
+  // Undefined until somebody asks for a video, and null when this browser can't make one.
+  const [video, setVideo] = useState<File | "making" | null>();
   const copyOfPicture = useRef<HTMLDivElement>(null);
   const chooser = useRef<HTMLInputElement>(null);
   const captionBox = useRef<HTMLTextAreaElement>(null);
@@ -85,6 +89,12 @@ export function FinishStep({ made, canUndo, facts, angle, voice, about, platform
     return () => { old = true; clearTimeout(timer); };
   }, [pictureKey, shape, facts.event.name]);
   const file = picture?.key === pictureKey ? picture.file : null;
+  const moving = kind === "video" && video !== null;
+  /** What gets shared or saved. */
+  const chosen = moving ? (video instanceof File ? video : null) : file;
+  // Asked with an empty file while the video is being made, so the button does not come and go.
+  const canSend = moving ? Boolean(navigator.canShare?.({ files: [video instanceof File ? video : new File([], "post.mp4", { type: "video/mp4" })], text: "" })) : canShare;
+  const [thing, waiting] = moving ? ["video", "Making your video…"] : ["picture", "Getting the picture ready…"];
 
   const setDesign = (next: Design, group: string | null = null) => onMade((now) => ({ ...now, design: next }), group);
 
@@ -132,7 +142,7 @@ export function FinishStep({ made, canUndo, facts, angle, voice, about, platform
     void copy();
     setMessage("");
     try {
-      await navigator.share({ files: [file!], text: postText(platform, caption, link) });
+      await navigator.share({ files: [chosen!], text: postText(platform, caption, link) });
       setMessage("If your caption is missing, paste it. It’s copied.");
     } catch (error) {
       if ((error as Error).name !== "AbortError") setMessage("Your phone could not open sharing. Use the buttons below.");
@@ -140,9 +150,10 @@ export function FinishStep({ made, canUndo, facts, angle, voice, about, platform
   };
   const open = async () => {
     window.open(openLink(platform, caption, link), "_blank", "noopener");
-    if (file) saveFile(file);
+    if (chosen) saveFile(chosen);
     const copied = await copy();
-    setMessage(copied ? `Picture saved and caption copied. Add the picture in ${shape.name}, and paste the caption if it’s empty.` : `Picture saved. Your browser blocked copying, so copy the caption yourself.`);
+    const saved = thing === "video" ? "Video" : "Picture";
+    setMessage(copied ? `${saved} saved and caption copied. Add the ${thing} in ${shape.name}, and paste the caption if it’s empty.` : `${saved} saved. Your browser blocked copying, so copy the caption yourself.`);
   };
   const copyOnly = async () => {
     if (await copy()) setMessage("Caption copied.");
@@ -162,12 +173,16 @@ export function FinishStep({ made, canUndo, facts, angle, voice, about, platform
         onRemove={(id) => { setDesign(removeLayer(design, id)); setSelected(null); }}
       />
     )
-    : <ScaledPicture design={design} facts={facts} platform={platform} />;
+    : moving
+      ? <MovingPost design={design} facts={facts} platform={platform} onVideo={setVideo} />
+      : <ScaledPicture design={design} facts={facts} platform={platform} />;
 
   return (
     <div className="grid grid-cols-1 gap-x-14 gap-y-10 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)]">
       <div className="order-2 lg:order-1">
-        <div className="lg:sticky lg:top-6">
+        <div className="space-y-4 lg:sticky lg:top-6">
+          {!editing && <Chips legend="Make it a" name="post-kind" options={[{ id: "picture", label: "Picture" }, { id: "video", label: "Video" }]} value={moving ? "video" : "picture"} onChange={(id) => { setKind(id); setVideo(undefined); setMessage(""); }} />}
+          {kind === "video" && video === null && <Notice>This browser can’t make the video. Your picture still works.</Notice>}
           <PostFrame platform={platform} name={facts.holder.fullNameEn || "You"} caption={caption} voice={voice} language={about.languageCode} link={platform === "instagram" ? null : link.replace(/^https?:\/\//, "")}>
             {view}
           </PostFrame>
@@ -182,16 +197,19 @@ export function FinishStep({ made, canUndo, facts, angle, voice, about, platform
         </div>
 
         <section aria-label="Post it" className="order-3 space-y-3">
-          {canShare && <button type="button" onClick={() => void share()} disabled={!file} className={`${PRIMARY} w-full py-3.5! text-xl!`}>{file ? "Share it" : "Getting the picture ready…"}</button>}
+          {canSend && <button type="button" onClick={() => void share()} disabled={!chosen} className={`${PRIMARY} w-full py-3.5! text-xl!`}>{chosen ? "Share it" : waiting}</button>}
           <div className="flex flex-wrap gap-3">
-            <button type="button" onClick={() => void open()} disabled={!file} className={canShare ? SECONDARY : `${PRIMARY} py-3.5! text-xl!`}>{file || failed ? `Post on ${shape.name}` : "Getting the picture ready…"}</button>
-            <button type="button" onClick={() => file && saveFile(file)} disabled={!file} className={SECONDARY}>Save picture</button>
+            <button type="button" onClick={() => void open()} disabled={!chosen} className={canSend ? SECONDARY : `${PRIMARY} py-3.5! text-xl!`}>{chosen || (failed && !moving) ? `Post on ${shape.name}` : waiting}</button>
+            <button type="button" onClick={() => chosen && saveFile(chosen)} disabled={!chosen} className={SECONDARY}>Save {thing}</button>
             <button type="button" onClick={() => void copyOnly()} className={SECONDARY}>Copy caption</button>
           </div>
-          <TalkingPost
-            holder={facts.holder} pictureKey={pictureKey} ready={Boolean(file)} nameParts={[facts.event.name || "my", shape.name]} shareText={postText(platform, caption, link)}
-            takeCanvas={async () => (await takePicture(copyOfPicture.current!, shape.width)).canvas}
-          />
+          {/* Both videos sit under the one Video choice, so there is a single place to look. */}
+          {kind === "video" && (
+            <TalkingPost
+              holder={facts.holder} pictureKey={pictureKey} ready={Boolean(file)} nameParts={[facts.event.name || "my", shape.name]} shareText={postText(platform, caption, link)}
+              takeCanvas={async () => (await takePicture(copyOfPicture.current!, shape.width)).canvas}
+            />
+          )}
           <p role="status" className={message ? "text-lg leading-snug" : "sr-only"}>{message}</p>
           {failed && <Notice>The picture could not be made. Change something and it will try again.</Notice>}
         </section>
@@ -214,7 +232,7 @@ export function FinishStep({ made, canUndo, facts, angle, voice, about, platform
         </section>
 
         <section className="order-5">
-          <button type="button" aria-expanded={editing} onClick={() => { setEditing(!editing); setSelected(null); }} className={SECONDARY}>{editing ? "Close the editor" : "Edit it myself"}</button>
+          <button type="button" aria-expanded={editing} onClick={() => { setEditing(!editing); setSelected(null); setKind("picture"); }} className={SECONDARY}>{editing ? "Close the editor" : "Edit it myself"}</button>
           {editing && (
             <div className="mt-6 space-y-8">
               <div>
