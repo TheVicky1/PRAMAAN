@@ -47,10 +47,10 @@ type Post = (typeof POSTS)[number];
 /** What the person said. The posts are made from it. */
 function Spoken() {
   return (
-    <div className="source-card absolute left-0 top-[4%] hidden w-[44%] sm:block">
+    <div className="source-card absolute left-0 top-[4%] hidden w-[35%] sm:block">
       <div className="hand-drawn bg-white p-5 text-ink">
         <span className="grid size-12 place-items-center rounded-full bg-geru text-white"><Mic className="size-6" /></span>
-        <p lang="hi" className="mt-3 pr-[38%] font-native text-[clamp(1rem,2.4svh,1.3rem)] leading-[1.6]">{SAID}</p>
+        <p lang="hi" className="mt-3 font-native text-[clamp(1rem,2.4svh,1.3rem)] leading-[1.6]">{SAID}</p>
       </div>
     </div>
   );
@@ -99,17 +99,17 @@ export function SharePost() {
           WhatsApp, X and Instagram. Want it shorter, or blue? Just say so.
         </p>
         <fieldset className="mt-[3.4svh]">
-          <legend className="mb-2.5 font-semibold">Which one is you?</legend>
+          <legend className="mb-3 text-[clamp(1.1rem,2.6svh,1.6rem)] leading-normal">Which one is you?</legend>
           <div className="flex flex-wrap gap-2">
             {POSTS.map(({ id, name }) => (
-              <label key={id} className="cursor-pointer rounded-lg border-2 border-cream/50 px-4 py-2 text-lg font-semibold transition-colors hover:border-cream has-checked:border-ink has-checked:bg-signal has-checked:text-ink has-focus-visible:outline-3 has-focus-visible:outline-offset-3 has-focus-visible:outline-cream">
+              <label key={id} className="cursor-pointer rounded-lg border-2 border-cream/50 px-3.5 py-1.5 text-lg font-semibold transition-colors hover:border-cream lg:py-[0.9svh] has-checked:border-ink has-checked:bg-signal has-checked:text-ink has-focus-visible:outline-3 has-focus-visible:outline-offset-3 has-focus-visible:outline-cream">
                 <input type="radio" name="post-style" value={id} checked={chosen === id} onChange={() => { setChosen(id); setTurns((n) => n + 1); }} className="sr-only" />
                 {name}
               </label>
             ))}
           </div>
         </fieldset>
-        <Link href="/post" className="hand-drawn mt-[4svh] inline-block bg-signal px-7 py-2.5 text-lg font-semibold text-ink hover:bg-white focus-visible:outline-3 focus-visible:outline-offset-3 focus-visible:outline-signal">
+        <Link href="/post" className="hand-drawn mt-[4svh] inline-block bg-signal px-8 py-3 text-xl font-semibold text-ink hover:bg-white focus-visible:outline-3 focus-visible:outline-offset-3 focus-visible:outline-signal">
           Make your post
         </Link>
         <p className="mt-3 text-lg text-cream/90">You don&rsquo;t need a badge or an account.</p>
@@ -119,12 +119,12 @@ export function SharePost() {
         <p className="sr-only" aria-live="polite">Sample post, {post.name}: {post.headline} {post.caption}</p>
         <div aria-hidden="true" className="tilt relative transform-3d">
           <Spoken />
-          <div key={turns} className={`relative ml-auto transform-3d sm:w-[70%] ${turns > 0 ? "motion-safe:animate-post-turn" : ""}`}>
+          <div key={turns} className={`relative ml-auto transform-3d sm:w-[64%] ${turns > 0 ? "motion-safe:animate-post-turn" : ""}`}>
             <div className="post-card hand-drawn overflow-hidden bg-white text-ink transform-3d">
-              <p className="bg-cobalt px-6 py-2.5 text-lg font-semibold text-white">Ready to post</p>
+              <p className="bg-ink px-6 py-2.5 text-lg font-semibold text-cream">Ready to post</p>
               <div className="p-5 sm:p-6">
                 <p className="min-h-[6em] text-[clamp(1rem,2.3svh,1.25rem)] leading-normal">
-                  {post.caption} <span className="font-semibold text-cobalt">#SangamTechFest</span>
+                  {post.caption} <span className="font-semibold text-peacock">#SangamTechFest</span>
                 </p>
                 <div className="mt-3 transform-3d">
                   <Picture post={post} />
