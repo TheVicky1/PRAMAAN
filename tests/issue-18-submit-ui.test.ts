@@ -79,11 +79,11 @@ describe("the screens", () => {
     expect(boxes.filter((box) => box.includes("checked"))).toHaveLength(0);
     expect(boxes.filter((box) => box.includes("required"))).toHaveLength(1);
     // Locked until the page's code runs, or Start would reload it.
-    expect(html).toMatch(/^<form><fieldset disabled=""/);
+    expect(html).toMatch(/^<form[^>]*><fieldset disabled=""/);
   });
 
   const item = (index: number, answer = EMPTY_ANSWER) =>
-    renderToStaticMarkup(h(ItemStep, { index, language: "ta-IN", answer, onChange: noop, onNext: noop, onSkip: noop, onBack: noop }));
+    renderToStaticMarkup(h(ItemStep, { index, language: "ta-IN", answer, onChange: noop, onNext: noop, onSkip: noop }));
 
   it("lets people skip everything except their full name", () => {
     expect(item(0)).not.toContain("Skip");

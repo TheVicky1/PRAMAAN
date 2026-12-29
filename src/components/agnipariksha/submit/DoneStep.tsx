@@ -32,7 +32,8 @@ export function DoneStep({ path, onAnother }: { path: string; onAnother: () => v
   const share = () => navigator.share({ title: "My Agnipariksha link", url: link }).catch(() => undefined);
 
   return (
-    <div className="space-y-6">
+    <div className="fill grid content-start gap-x-14 gap-y-6 lg:grid-cols-2">
+      <div className="space-y-6">
       <div>
         <h1 ref={heading} tabIndex={-1} className="font-display text-[clamp(2.25rem,9vw,3.5rem)] leading-tight outline-none">Thank you. Now save your link</h1>
         <p className="mt-3 text-xl leading-snug">
@@ -48,6 +49,8 @@ export function DoneStep({ path, onAnother }: { path: string; onAnother: () => v
         <p role="status" className="mt-2 min-h-6 font-medium">{message}</p>
         <p>Keep it private. Anyone who has it can see your names.</p>
       </section>
+      </div>
+      <div className="space-y-6">
       <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
         <a href={path} target="_blank" rel="noopener noreferrer" className={LINK}>Open my link</a>
         <button type="button" onClick={onAnother} className={LINK}>Add another person</button>
@@ -58,6 +61,7 @@ export function DoneStep({ path, onAnother }: { path: string; onAnother: () => v
         text="See how often AI hears, reads, writes and says Indian names right. Copy your link first."
         go={{ href: SCOREBOARD, label: "See the scores" }}
       />
+      </div>
     </div>
   );
 }

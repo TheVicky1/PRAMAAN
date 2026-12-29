@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { ActionBar } from "@/components/app/ActionBar";
 import { PRIMARY } from "@/components/organiser/ui";
 import { RecordButton } from "@/components/participate/RecordButton";
 import { DualTitle, LINK, Notice } from "@/components/participate/ui";
@@ -25,7 +26,7 @@ function Playback({ audio }: { audio: File }) {
   return url ? <audio controls src={url} aria-label="Your recording" className="w-full" /> : null;
 }
 
-export function ItemStep({ index, language, answer, onChange, onNext, onSkip, onBack }: {
+export function ItemStep({ index, language, answer, onChange, onNext, onSkip }: {
   index: number;
   language: LanguageCode;
   answer: Answer;
@@ -33,7 +34,6 @@ export function ItemStep({ index, language, answer, onChange, onNext, onSkip, on
   onNext: () => void;
   /** Forgets this answer and moves on. */
   onSkip: () => void;
-  onBack: () => void;
 }) {
   const { slot, itemType, title } = VOLUNTEER_ITEMS[index];
   const { englishName } = LANGUAGE_BY_CODE[language];
@@ -56,9 +56,9 @@ export function ItemStep({ index, language, answer, onChange, onNext, onSkip, on
   };
 
   return (
-    <div className="space-y-6">
+    <div className="fill flex flex-col gap-6 lg:grid lg:grid-cols-2 lg:gap-x-14">
+      <div className="space-y-6">
       <div>
-        <p className="mb-2 text-lg text-ink-soft">{index + 1} of {VOLUNTEER_ITEMS.length}</p>
         <DualTitle native={itemLabel(slot, language)} english={title} language={language} />
         {itemType === "parent_name" && <p className="mt-3 text-lg leading-snug">Only add this if they are happy with it. We never publish it.</p>}
         {itemType === "address" && <p className="mt-3 text-lg leading-snug">Just the name. Leave out your house number and PIN code. We never publish it.</p>}
@@ -77,6 +77,10 @@ export function ItemStep({ index, language, answer, onChange, onNext, onSkip, on
         </details>
       </div>
 
+      </div>
+
+      <div className="flex flex-col gap-6 max-lg:contents">
+      <div className="hand-drawn flex flex-col justify-center gap-4 bg-white p-5 sm:p-7 lg:grow">
       {spelled && !listening && (!answer.audio || again) && (
         <div className="text-center">
           <p className="text-lg"><ActionLabel id="sayThis" language={language} /></p>
@@ -90,7 +94,7 @@ export function ItemStep({ index, language, answer, onChange, onNext, onSkip, on
           />
         </div>
       )}
-      {!spelled && !answer.audio && <p className="text-lg text-ink-soft">Fill both boxes, then you can record it.</p>}
+      {!spelled && !answer.audio && <p className="text-center text-xl text-ink-soft">Fill both boxes, then you can record it.</p>}
       {answer.audio && !again && (
         <div>
           <p className="text-lg font-semibold">Listen to your recording</p>
@@ -99,14 +103,17 @@ export function ItemStep({ index, language, answer, onChange, onNext, onSkip, on
         </div>
       )}
 
-      {problem && <Notice>{problem}</Notice>}
+      </div>
       {!recording && (
-        <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
-          <button type="button" onClick={next} className={PRIMARY}><ActionLabel id="next" language={language} /></button>
+        <ActionBar>
+          {problem && <Notice>{problem}</Notice>}
+          <div className="flex items-center gap-x-6">
+          <button type="button" onClick={next} className={`${PRIMARY} grow`}><ActionLabel id="next" language={language} /></button>
           {!required && <button type="button" onClick={onSkip} className={LINK}>{isBlank(answer) ? "Skip" : "Remove and skip"}</button>}
-          <button type="button" onClick={onBack} className={LINK}>Back</button>
-        </div>
+          </div>
+        </ActionBar>
       )}
+      </div>
     </div>
   );
 }

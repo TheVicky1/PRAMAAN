@@ -1,3 +1,5 @@
+import { useEffect, useRef } from "react";
+import { ActionBar } from "@/components/app/ActionBar";
 import { PRIMARY } from "@/components/organiser/ui";
 import { LINK, Notice } from "@/components/participate/ui";
 import { VOLUNTEER_ITEMS } from "@/lib/agnipariksha/items";
@@ -11,6 +13,11 @@ export function ReviewStep({ draft, onOpen, onSend, onClear }: {
   onSend: () => void;
   onClear: () => void;
 }) {
+  const heading = useRef<HTMLHeadingElement>(null);
+  useEffect(() => {
+    heading.current?.focus({ preventScroll: true });
+    window.scrollTo({ top: 0 });
+  }, []);
   const rows = VOLUNTEER_ITEMS.map((item) => {
     const answer = draft.answers[item.slot] ?? EMPTY_ANSWER;
     const blank = isBlank(answer);
@@ -22,14 +29,14 @@ export function ReviewStep({ draft, onOpen, onSend, onClear }: {
   const yesNo = (allowed: boolean) => (allowed ? "Yes, you may publish them" : "No, keep them private");
 
   return (
-    <div className="space-y-7">
+    <div className="flex grow flex-col gap-6">
       <div>
-        <h1 className="font-display text-4xl leading-tight">Check your answers</h1>
+        <h1 ref={heading} tabIndex={-1} className="font-display text-[clamp(2.25rem,5vw,3.25rem)] leading-tight outline-none">Check your answers</h1>
         <p className="mt-2 text-xl leading-snug">{ready === 1 ? "1 name is" : `${ready} names are`} ready to send.</p>
       </div>
-      <ul className="divide-y-2 divide-line border-y-2 border-line">
+      <ul className="grid border-t-2 border-line md:grid-cols-2 md:gap-x-12 xl:grid-cols-3">
         {rows.map(({ slot, title, answer, blank, missing }, index) => (
-          <li key={slot} className="flex items-start justify-between gap-4 py-3">
+          <li key={slot} className="flex items-start justify-between gap-4 border-b-2 border-line py-3">
             <div className="min-w-0">
               <p className="text-ink-soft">{title}</p>
               {blank ? <p className="text-lg">Skipped</p> : (
@@ -49,10 +56,12 @@ export function ReviewStep({ draft, onOpen, onSend, onClear }: {
         <button type="button" onClick={() => onOpen(CONSENT_STEP)} className={LINK}>Change this</button>
       </div>
       {blocked && <Notice>Finish the names marked above, or remove them, before you send.</Notice>}
-      <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
-        <button type="button" onClick={onSend} disabled={blocked} className={`${PRIMARY} disabled:cursor-not-allowed`}><ActionLabel id="send" language={draft.language} /></button>
+      <ActionBar>
+        <div className="flex items-center gap-x-6">
+        <button type="button" onClick={onSend} disabled={blocked} className={`${PRIMARY} max-md:grow disabled:cursor-not-allowed`}><ActionLabel id="send" language={draft.language} /></button>
         <button type="button" onClick={onClear} className={LINK}>Clear my answers</button>
-      </div>
+        </div>
+      </ActionBar>
     </div>
   );
 }

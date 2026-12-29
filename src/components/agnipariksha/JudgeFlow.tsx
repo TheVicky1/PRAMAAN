@@ -2,8 +2,10 @@
 
 import { Check, X } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
+import { BackBar } from "@/components/app/BackBar";
 import { NextStep } from "@/components/app/NextStep";
 import { SCOREBOARD } from "@/components/app/platform-links";
+import { useBackSteps } from "@/components/app/use-back-steps";
 import type { JudgeItem } from "@/lib/agnipariksha/judge";
 import type { AgniparikshaItemType } from "@/types/pramaan";
 import { ClipButton } from "./ClipButton";
@@ -90,9 +92,10 @@ function NameCard({
     "flex min-h-14 items-center justify-center gap-2 rounded-full border-2 px-5 text-lg font-semibold focus-visible:outline-3 focus-visible:outline-offset-3 focus-visible:outline-[#2f44e0] disabled:border-[#d9deea] disabled:bg-transparent disabled:text-[#55506f]";
 
   return (
-    <div>
+    <div className="fill grid content-start gap-x-14 lg:grid-cols-2 lg:items-center">
+      <div>
       <p className="text-lg text-[#55506f]">{kind.title}</p>
-      <h1 lang={lang} className="mt-1 text-4xl font-bold leading-snug break-words">
+      <h1 lang={lang} className="mt-1 text-[clamp(2.25rem,6vw,4.5rem)] font-bold leading-snug break-words">
         {item.expectedNative}
       </h1>
       <p className="mt-1 text-xl break-words">{item.expectedEn}</p>
@@ -106,7 +109,9 @@ function NameCard({
           </button>
         )}
       </div>
+      </div>
 
+      <div>
       {fixed ? (
         <div className="mt-6">
           <p className="text-lg">
@@ -164,6 +169,7 @@ function NameCard({
           onSkip={onNext}
         />
       )}
+      </div>
     </div>
   );
 }
@@ -188,6 +194,8 @@ export function JudgeFlow({
     return first === -1 ? initial.length : first;
   });
 
+  useBackSteps(index, () => setIndex((now) => Math.max(0, now - 1)));
+
   if (initial.length === 0) {
     return (
       <>
@@ -199,16 +207,14 @@ export function JudgeFlow({
   }
 
   const item = items[index];
+  const count = <span className="shrink-0 font-semibold">{item ? `Name ${index + 1} of ${items.length}` : "All done"}</span>;
   const right = items.filter((i) => i.ownerPassed === true).length;
   return (
     <>
-      <nav aria-label="Names" className="mb-6 flex min-h-12 items-center justify-between text-lg">
-        <span>{item ? `Name ${index + 1} of ${items.length}` : "All done"}</span>
-        {index > 0 && (
-          <button type="button" onClick={() => setIndex(index - 1)} className="min-h-12 font-semibold underline underline-offset-4">
-            Back
-          </button>
-        )}
+      <nav aria-label="Names" className="mb-2 text-lg">
+        {index > 0
+          ? <BackBar back={{ label: KIND[items[index - 1]!.itemType].title, onBack: () => setIndex(index - 1) }}>{count}</BackBar>
+          : <div className="flex min-h-11 items-center">{count}</div>}
       </nav>
       {item ? (
         <NameCard
@@ -223,8 +229,9 @@ export function JudgeFlow({
           onNext={() => setIndex((now) => (now === index ? index + 1 : now))}
         />
       ) : (
-        <>
-          <h1 className="text-3xl font-bold">Thank you!</h1>
+        <div className="grid items-start gap-x-14 gap-y-10 lg:grid-cols-2">
+          <div>
+          <h1 className="font-display text-5xl leading-tight">Thank you!</h1>
           <p className="mt-3 text-lg">
             It said {right} of {items.length} names the way you say them.
           </p>
@@ -235,14 +242,15 @@ export function JudgeFlow({
             </p>
           )}
           {letterTest}
-          <div className="mt-10">
+          </div>
+          <div>
             <NextStep
               title="See where your answers go"
               text="They count towards a public score of how well AI handles Indian names."
               go={{ href: SCOREBOARD, label: "See the scores" }}
             />
           </div>
-        </>
+        </div>
       )}
     </>
   );

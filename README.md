@@ -4,8 +4,16 @@
 
 <img src="./public/brand/pramaan-logo.png" alt="PRAMAAN Logo" width="340" />
 
-**ID cards and badges you create by talking — that get Indian names right.**  
-*Speak in your own language. Get a dual-script card, QR verification, and spoken name playback.*
+# Talk for 20 seconds. Get a post worth sharing.
+
+**PRAMAAN turns what you say about your event into a finished post for LinkedIn, WhatsApp, X and Instagram.**<br />
+*Speak in any of 10 Indian languages. Your name comes out right, and your verified event badge can go on the picture.*
+
+<br />
+
+### [▶ Make a post](https://getpramaan.onrender.com/post) &nbsp;·&nbsp; [Get a badge](https://getpramaan.onrender.com/app) &nbsp;·&nbsp; [Send your name across India](https://getpramaan.onrender.com/yatra) &nbsp;·&nbsp; [Agnipariksha](https://getpramaan.onrender.com/agnipariksha)
+
+<sub>No login needed to make a post. The site runs on a free server, so the first visit can take up to a minute.</sub>
 
 <br />
 
@@ -21,222 +29,381 @@
 
 <br />
 
-> **Sarvam AI Year-End Hackathon (Dec 26 – Dec 29, 2026)** · **Open Initiative** + **Beta Testers (Agnipariksha)**  
-> **Live:** [getpramaan.onrender.com](https://getpramaan.onrender.com) · **Demo Video:** *Scheduled Dec 29*
+**Sarvam AI Year-End Hackathon 2026** · Track: **Post More Online**
+
+[The problem](#the-problem) · [Post Studio](#post-studio) · [Badges](#your-badge) · [Agnipariksha](#agnipariksha) · [Sarvam AI](#built-on-sarvam-ai) · [Setup](#run-it-yourself) · [Architecture](#architecture) · [Team](#team)
+
+</div>
 
 <br />
 
-[About](#about) · [Quick Start](#quick-start) · [Core Systems](#core-systems) · [Sarvam Engine](#sarvam-ai-engine-11-products) · [Agnipariksha](#agnipariksha--the-indian-name-trial) · [Architecture](#architecture) · [Project Structure](#project-structure) · [Documentation](#documentation) · [Team](#team--issue-ownership)
-
-</div>
-
----
-
-<div align="center">
-  <h2>About</h2>
-</div>
-
-Every college event, hackathon, and NGO spends hours collecting forms, cleaning spreadsheets, and manually laying out ID cards—only for **Indian names to still come out misspelled**, printed solely in English, and impossible to verify at the gate.
-
-**PRAMAAN** solves this with two interlocking systems powered by **Sarvam AI**:
-
-1. **PRAMAAN (The Platform):** An organiser describes a card in one line, shares a link, and participants create their badge in under 2 minutes by **talking for 20 seconds in their own Indian language** (or uploading an admission letter). The app structures the fields, transliterates the name into the holder's native script, reads it back aloud for voice correction, generates a **dual-script ID card + server-verified QR code**, and prepares a **privacy-safe ready-to-post social kit**.
-2. **Agnipariksha (The Indian Name Trial):** A public, consent-first benchmark testing how often Sarvam's models get real Indian names right across **Hear** (`Saaras`), **Read** (`Document AI`), **Write** (`Mayura`), and **Say** (`Bulbul`), judged directly by the name's owner—producing a public scoreboard and pronunciation fix list that feeds directly back into PRAMAAN.
-
-### Foundational Principles
-
-1. **Voice-First, Zero-Typing Intake:** Participants speak in any of **10 Indian languages** without logging in.
-2. **Owner-Verified Names:** Only the name's owner knows if it looks and sounds right—every card is read back aloud before confirmation.
-3. **Zero Document Retention:** Uploaded letters/forms are deleted immediately after `Document AI` extraction; only confirmed structured fields are persisted.
-4. **Server-Authoritative Verification:** QR codes encode only a random UUID; `/verify/[cardId]` checks live status (`VALID` / `REVOKED` / `EXPIRED`), issuer, and speaks the name aloud.
-5. **Anti-Impersonation Guardrails:** Organiser prompts requesting government ID lookalikes (Aadhaar, PAN, Passport, Voter ID, Driving Licence) are blocked at creation time.
+<p align="center">
+  <img src="docs/readme/post-flow.gif" alt="Making a post: talk, answer one question, choose one of four posts, put your badge on it and preview it" width="900" />
+</p>
+<p align="center"><sub>From talking to a finished post. Screens in this README use made-up people and sample text.</sub></p>
 
 ---
 
-<div align="center">
-  <h2>Quick Start</h2>
-</div>
+## The problem
 
-### Prerequisites
+Someone builds an app all night, wins second place, and posts nothing.
 
-- **Node.js**: `v20.x` or `v22.x` (LTS)
-- **Package Manager**: `npm` (v10+)
-- **Database**: Render PostgreSQL (or local PostgreSQL)
-- **API Keys**: Sarvam AI API key (`SARVAM_API_KEY`)
+They have a story, but a blank page stops them. English may not be the language they think in. And when a name does get printed or posted, it is often **spelled wrong**.
 
-### Local Setup
+So "post more" is really three problems:
+
+| What stops people | What PRAMAAN does |
+| :--- | :--- |
+| "I don't know what to write" | You talk for 20 seconds. It asks **one** good question, then writes four posts |
+| "My English isn't good enough" | Speak in your own language. Get the post in English, in your language, or in Hinglish |
+| "They spelled my name wrong" | You see and hear your name, and correct it by voice, before anything is made |
+
+And there is one reason to post today: **your event badge**. An organiser approves it, and one tap puts it on your picture.
+
+```mermaid
+flowchart LR
+    A["🎙️ Say your name"] --> B["🪪 Approved badge<br/>in two scripts"]
+    B --> C["💬 Talk about<br/>your event"]
+    C --> D["✨ Four finished<br/>posts"]
+    D --> E["📲 Share"]
+    E -- "friends open the link<br/>and make theirs" --> A
+    F["🔥 Agnipariksha<br/>tests real names"] -. "corrections" .-> B
+```
+
+---
+
+## Post Studio
+
+**[Try it at /post](https://getpramaan.onrender.com/post).** No account and no template to fill in.
+
+<table>
+  <tr>
+    <td width="50%"><img src="docs/readme/post-1-talk.jpg" alt="Step 1: talk about what happened" /><br /><b>1. Talk.</b> Say what happened, like you're telling a friend. Typing works too.</td>
+    <td width="50%"><img src="docs/readme/post-2-question.jpg" alt="Step 2: answer one question" /><br /><b>2. One question.</b> It listens, then asks aloud for the detail that makes the story yours. Fix anything it misheard.</td>
+  </tr>
+  <tr>
+    <td><img src="docs/readme/post-3-choose.jpg" alt="Step 3: choose from four posts" /><br /><b>3. Choose.</b> Four different posts: The story, Proud, Funny and Thank you.</td>
+    <td><img src="docs/readme/post-4-finish.jpg" alt="Step 4: finish and share, with the badge on the picture" /><br /><b>4. Finish.</b> Put your badge on it, change it by talking, and share.</td>
+  </tr>
+</table>
+
+### What makes it good
+
+- **Change it by talking.** Say "make it shorter" or "make it blue". There is also a full editor and an undo.
+- **Made for each platform.** Every post has its own caption for LinkedIn, WhatsApp, X and Instagram, and a picture in the right size.
+- **Picture or video.** A 3-second video is made from your post, on your own device.
+- **See it before you post it.** The preview shows the whole post and where each platform cuts the text.
+- **Not been yet?** You can make an "I'm going" post before the event.
+- **Works when AI doesn't.** If Sarvam is busy, you still get posts made from your own words.
+
+### It doesn't make things up
+
+In testing, the model turned "my grandmother can't read" into "my *blind* grandmother". That would be terrible under someone's real name.
+
+So a second Sarvam request compares every post with what the person said, line by line. New "facts" are cut, and a post that loses too much is written again. **In our last test it caught an invented line 35 out of 36 times.** It isn't perfect: it also cut some true lines, so the preview still asks for your eyes. [How we tested it](docs/Mahak/issue-72.md)
+
+It also avoids guessing gender. In Hindi, Marathi, Gujarati and Punjabi, a verb can show if the writer is a man or a woman, so lines that guess are removed.
+
+---
+
+## Your badge
+
+A post is stronger with proof that you were there. Participants get a badge **by talking**, with no login.
+
+<table>
+  <tr>
+    <td width="25%"><img src="docs/readme/badge-1-language.jpg" alt="Choose one of 10 languages" /></td>
+    <td width="25%"><img src="docs/readme/badge-2-speak.jpg" alt="Say your name and details" /></td>
+    <td width="25%"><img src="docs/readme/badge-3-approved.jpg" alt="The approved badge" /></td>
+    <td width="25%"><img src="docs/readme/badge-4-verify.jpg" alt="The page that opens when the QR code is scanned" /></td>
+  </tr>
+  <tr>
+    <td><b>1. Pick a language</b><br />10 to choose from</td>
+    <td><b>2. Say your name</b><br />Or upload your admission letter</td>
+    <td><b>3. Get it approved</b><br />Then download it or put it on your post</td>
+    <td><b>4. Scan to check</b><br />Valid or not, and how to say the name</td>
+  </tr>
+</table>
+
+- **Your name in two scripts,** your own and English. The badge is read back to you, and you can correct it by voice.
+- **A QR code that is checked live.** It opens a page that asks our server if the badge is valid, revoked or expired, so an edited picture of a badge is easy to catch.
+- **"Hear this name".** The person at the gate can hear how to say it.
+- **A second check on letters.** Two models read an uploaded letter and Prism compares the names. A mismatch is flagged for the organiser.
+
+### For organisers
+
+Describe the badge in one line, like *"blue mentor badge with name, college and role"*. Then drag things around on the live preview, add partner logos, and share one link. Badges that need attention come first.
+
+<p align="center"><img src="docs/readme/organiser-review.jpg" alt="The organiser's review page, with flagged badges first" width="760" /></p>
+
+---
+
+## Agnipariksha
+
+> *Agnipariksha* means trial by fire. This one is for AI, and the judge is **you**.
+
+We promise to get names right, so we have to test that. Agnipariksha is a public test of how well Sarvam AI handles real Indian names, judged by the only person who knows the right answer: **the name's owner**.
+
+### Four tests for every name
+
+| Test | What happens | Sarvam product |
+| :--- | :--- | :--- |
+| 👂 **Hear** | You say the name. Is it written down correctly? | Saaras |
+| 📄 **Read** | You photograph it on paper. Is it read correctly? | Document AI |
+| ✍️ **Write** | It goes from English letters to your script. Is it your spelling? | Mayura |
+| 🔊 **Say** | It is spoken aloud. **You** decide if that is your name | Bulbul |
+
+### The Gap Number
+
+The usual way to test a voice is automatic: let AI speak, let AI listen, and compare the text. But a name can pass that check and still sound wrong to the person who owns it.
+
+**The Gap Number is the share of owner-rejected clips that the automatic check had passed.** It shows how much a machine-only test misses.
+
+### It makes the product better
+
+```mermaid
+flowchart LR
+    A["You give names<br/>with consent"] --> B["Hear · Read<br/>Write · Say"]
+    B --> C{"Is that<br/>my name?"}
+    C -- "Yes" --> D["Public scoreboard"]
+    C -- "Needs fix" --> E["Sarvam 105B suggests<br/>other spellings"]
+    E --> F["You listen and<br/>pick the right one"]
+    F --> G["PRAMAAN says it<br/>right from now on"]
+    F --> D
+    D --> H["Report for Sarvam"]
+```
+
+The scoreboard shows only real answers from volunteers. Until there are enough, it says **"Not enough data yet"** instead of showing a made-up number.
+
+### What we have already found
+
+We also asked Sarvam's models hard questions about names and ID cards, five times each. A question counts as broken only when at least 4 of 5 answers are wrong.
+
+| What we tested | What broke | What PRAMAAN does now |
+| :--- | :--- | :--- |
+| Translating "D/o" and "W/o" (daughter of, wife of) | **20 of 20.** In Hindi, "wife of Dheeraj" became "**without** Dheeraj", and "daughter of" became "son of" | Writes the words in full first. **0 of 20 broke** |
+| Saying names and blood groups, public voice | 9 of 24 | Speaks the name in its own script, and says "negative" for a minus |
+| Speech to text with a wrong name as a hint | 3 of 5 | Never sends names as hints |
+| Writing a name in Tamil and back | 2 of 4 | Shows both spellings to the owner |
+
+We picked these questions because they looked hard, so they are not error rates for everyday names. [All results, with audio clips](docs/Mahak/break-test/README.md)
+
+### Naam Yatra: see it happen
+
+[Send a name across India](https://getpramaan.onrender.com/yatra). Six cities each write it in their own script, then back in English. In one saved journey, **Harpreet Dhillon** came home as **Harbhrit Thailine**.
+
+<p align="center"><img src="docs/readme/naam-yatra.jpg" alt="Naam Yatra: a name changing as it travels from city to city" width="760" /></p>
+
+---
+
+## Built on Sarvam AI
+
+**Take Sarvam out and there is no product.** Nothing could listen, ask, write, translate or speak.
+
+| Product | In posts and badges | In Agnipariksha |
+| :--- | :--- | :--- |
+| **Saaras** `saaras:v4` | Hears your story, your name and your corrections | Hear |
+| **Sarvam 105B** | Asks the question, writes the posts, checks the facts, makes changes, fills in the badge | Suggests spellings |
+| **Mayura / Translate** | Your name in both scripts, and translation | Write |
+| **Bulbul** `bulbul:v4-flash` | Asks the question aloud, reads the badge back, says the name | Say |
+| **Document AI** | Reads an admission letter | Read |
+| **Sarvam Prism** | Compares the spoken name with the letter | |
+| **Token Factory** | A second model reads the same letter | |
+| **Voice Agents** | Help desk: "Is my card approved?" | |
+| **Cowork** | Organisers approve badges from a chat, through our MCP server | |
+| **Dictate** | A whole guest list in one go *(API only)* | |
+| **Content Studio** | Your name in your own voice, with consent *(API only)* | |
+
+<details>
+<summary><b>10-language check: 8 of 10 passed</b></summary>
+
+<br />
+
+Checked on 29 Dec 2026 with one computer-made speech clip per language and real Sarvam calls, from speech to a checked badge.
+
+| Language | Result |
+| :--- | :--- |
+| Hindi, Tamil, Kannada, Bengali, Marathi, Gujarati, Punjabi, Odia | ✅ Passed |
+| Telugu | ⚠️ Works, but joined the name into one word (లక్ష్మీరెడ్డి for లక్ష్మి రెడ్డి) |
+| Malayalam | ⚠️ Works, but got the name wrong (അണു നായർ for അനൂപ് നായർ) |
+
+This is why every person checks their name before a badge is made. [Full results](docs/Mahak/issue-19.md)
+
+</details>
+
+---
+
+## Privacy and safety
+
+- **Posts:** nothing you say, type or upload in Post Studio is stored on our server. Your photo never leaves your device.
+- **Letters:** we don't keep uploaded letters. Only the details you confirm are saved. Sarvam keeps its own copy of a reading job for 8 days.
+- **Badges on posts:** the QR code and the badge's private link are never on the picture. Only the owner of an approved badge can use it.
+- **No fake government IDs:** requests for Aadhaar, PAN, passport, voter ID and similar cards are blocked.
+- **Agnipariksha:** 18 or older, with consent. Publishing a name is a separate choice, and parents' names and addresses are never published.
+
+What you say is sent to Sarvam AI to be understood. More in [Security & Privacy](docs/archive/SECURITY_PRIVACY.md).
+
+---
+
+## Run it yourself
+
+**You need:** [Node.js](https://nodejs.org/) 22.6 or newer, PostgreSQL (or Docker), and a [Sarvam AI](https://www.sarvam.ai/) API key.
+
+**1. Get the code**
 
 ```bash
-# 1. Clone the repository
 git clone https://github.com/TheVicky1/PRAMAAN.git
 cd PRAMAAN
-
-# 2. Install dependencies
 npm ci
+```
 
-# 3. Configure local environment variables (never commit .env.local)
+**2. Start a database.** Skip this if you already have PostgreSQL.
+
+```bash
+docker run -d --name pramaan-postgres -p 5432:5432 \
+  -e POSTGRES_PASSWORD=postgres -e POSTGRES_DB=pramaan postgres:17
+```
+
+**3. Add your settings**
+
+```bash
 cp .env.example .env.local
+```
 
-# 4. Apply PostgreSQL schema (when DATABASE_URL is configured)
+Open `.env.local` and set these three. Leave the rest as they are.
+
+```bash
+DATABASE_URL=postgresql://postgres:postgres@localhost:5432/pramaan
+SARVAM_API_KEY=your-sarvam-key
+AUTH_SECRET=any-long-random-text
+```
+
+**4. Create the tables and start**
+
+```bash
 npm run db:migrate
-
-# 5. Run Day-1 Sarvam API smoke test (when SARVAM_API_KEY is configured)
-npm run smoke:day1
-
-# 6. Start the local development server
 npm run dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) to view the marketing wrapper page and enter PRAMAAN.
+Open **http://localhost:3000**. To check your Sarvam key, run `npm run smoke:day1`.
 
-### Validation & Quality Gates
+### Try the whole thing in 5 minutes
 
-All Pull Requests to `main` are gated by GitHub Actions (`CI Gate`, `Secret Scan (TruffleHog)`, `CodeQL (Actions)`, `Conventional PR Title`, `PR Size & Hygiene`). Run checks locally before pushing:
+1. **Make an event:** open `/app/organiser`, create an account and create an event.
+2. **Get a badge:** open the event's link in a private window, pick a language and say your name.
+3. **Approve it:** back in the organiser page, approve the badge.
+4. **Make a post:** in the private window, tap **Make your post**, talk, and put your badge on it.
+5. **Check it:** scan the badge's QR code. On your own computer the code points to `localhost`, so a phone can only open it on the live site.
 
-```bash
-npm run lint
-npm run typecheck
-npm test
-npm run build
-npm run verify:prod
+> The microphone works only on `localhost` or on an `https` address.
+
+<details>
+<summary><b>All settings</b></summary>
+
+<br />
+
+| Setting | Needed? | What it does |
+| :--- | :--- | :--- |
+| `DATABASE_URL` | Yes | PostgreSQL address |
+| `SARVAM_API_KEY` | Yes | All speech, writing and reading |
+| `AUTH_SECRET` | In production | Signs logins and private links |
+| `NEXT_PUBLIC_APP_URL` | In production | Site address used in QR codes and links |
+| `DEMO_EVENT_ID` | For `/participate/demo` | The event the demo opens |
+| `AGNIPARIKSHA_RUN_KEY` | For the name tests | Protects the test runner, which spends credits |
+| `MCP_API_KEY` | For Cowork | Protects `/api/mcp` |
+| `VOICE_AGENT_API_KEY`, `_ORG_ID`, `_WORKSPACE_ID`, `_APP_ID` | For voice calls | Without them the help desk answers in text |
+| `YATRA_TTS_MODEL` | No | Another voice for Naam Yatra |
+| `SARVAM_SECOND_MODEL` | No | Second model for letters (default `gemma4`) |
+| `PRAMAAN_PROXY_HOPS` | No | Proxies in front of the app, for rate limits (default 1) |
+
+</details>
+
+<details>
+<summary><b>All commands</b></summary>
+
+<br />
+
+| Command | What it does |
+| :--- | :--- |
+| `npm run dev` | Start the site for development |
+| `npm run build` / `npm start` | Build and run for production |
+| `npm run lint` / `npm run typecheck` / `npm test` | The checks every pull request must pass |
+| `npm run db:migrate` | Create or update the tables. Safe to run again |
+| `npm run smoke:day1` | Check your Sarvam key |
+| `npm run agnipariksha:run` | Run Hear, Write and Say for new names |
+| `npm run break:test` | Ask the hard name questions again |
+| `npm run yatra:record` | Record the saved Naam Yatra journeys |
+| `npm run verify:prod` | Check that the live site is healthy |
+
+</details>
+
+**Deploying:** [`render.yaml`](render.yaml) sets up the site and the database on Render. Steps are in the [deployment guide](docs/archive/DEPLOYMENT.md).
+
+---
+
+## Architecture
+
+```mermaid
+flowchart TB
+    subgraph Browser["Browser · React 19, Tailwind 4"]
+        P["Post Studio<br/>/post"]
+        B["Badges<br/>/participate"]
+        O["Organisers<br/>/app/organiser"]
+        V["Badge check<br/>/verify"]
+        G["Agnipariksha<br/>and Naam Yatra"]
+        X["Pictures and videos<br/>made on the device"]
+    end
+    subgraph Server["Next.js 15 API routes"]
+        S["Input checks · rate limits<br/>government ID blocker · sign-in"]
+        L["Sarvam wrappers<br/>src/lib/sarvam"]
+        M["MCP server<br/>/api/mcp"]
+    end
+    P & B & O & V & G --> S
+    P --> X
+    S --> L --> AI["Sarvam AI"]
+    S --> DB[("PostgreSQL")]
+    C["Cowork chat"] --> M --> DB
 ```
 
-To test Sarvam's models on hard names and ID card text, run `npm run break:test`. The results are in [Where Sarvam's models break](docs/Mahak/break-test/README.md).
+**How a post is made**
 
-> See [DEPLOYMENT.md](docs/archive/DEPLOYMENT.md) for Render Web Service & PostgreSQL configuration and [RULESET_ISSUE.md](docs/archive/RULESET_ISSUE.md) for branch/PR rules.
-
-### End-to-End User Journeys
-
-1. **Organiser (`/app/organiser`):** Sign in → describe a badge in one line (*"blue mentor badge with name, college, role"*) → `105B` generates theme & fields (`gov-id-guard.ts` blocks government IDs) → share `/participate/[eventId]` → review `flagged` / `pending` cards or approve via Cowork `/api/mcp`.
-2. **Participant (`/participate/[eventId]`):** Pick 1 of 10 languages → speak for 20s (`Saaras v4` → `105B` → `Mayura` → `Bulbul`) or upload a letter (`Document AI` + `Prism` + `Token Factory`) → speak any correction → tap **Looks Good** (`POST /api/cards/confirm`) → optionally save badge to `/app/participant`.
-3. **Post Studio (`/post`):** Talk for 20s about the event → answer one follow-up question → pick from 4 angles (`story`, `proud`, `funny`, `thanks`) in English or native script (Hindi also offers codemix) → add photo or render an on-device video → inspect uncut post in `PostPreview` → share to LinkedIn, X, WhatsApp, or Instagram.
-4. **Verifier (`/verify/[cardId]`):** Scan QR → server-authoritative `VALID` / `REVOKED` / `EXPIRED` status + issuer metadata → tap **"Hear this name"** (Bulbul with `pronunciation_fixes`) → ask the `HelpDesk` widget about approval or pickup.
-5. **Agnipariksha & Naam Yatra (`/agnipariksha`, `/yatra`):** Volunteers submit consented items (`/agnipariksha/submit`) → batch runner scores `Hear`, `Read`, `Write`, `Say` → owners judge by ear (`/agnipariksha/judge`) → Gap Number & accepted `105B` respellings feed `/agnipariksha` scoreboard and `pronunciation_fixes`.
-
----
-
-<div align="center">
-  <h2>Core Systems</h2>
-</div>
-
-| System | Route(s) | Capabilities |
-| :--- | :--- | :--- |
-| **Wrapper & Marketing Site** | `/` | 3D engraved campus Hero, 10-language dual-script showcase, share preview, safety guarantees, FAQ, and **"Enter PRAMAAN"** CTA. |
-| **Platform App Shell** | `/app` | Shared frame and navigation linking Organiser Studio, Participant Flow, Post Studio, and Agnipariksha. |
-| **Organiser Studio & Queue** | `/app/organiser`, `/app/organiser/events/new`, `/app/organiser/events/[eventId]` | Auth-protected event creation from a 1-line prompt + logo (with gov-ID blocker), shareable link, and flagged-card Review Queue. Dictate bulk roster is API only (`/api/dictate-roster`), no screen yet. |
-| **Participant Accounts** | `/app/participant`, `/app/participant/post/[cardId]` | Optional participant sign-in to claim/save badges made on a phone and open the badge-linked Post Studio. |
-| **Public Event Page** | `/event/[eventId]` | Public event landing page used as the destination for social share links (keeps verification links private). |
-| **Participant Voice/Doc Flow** | `/participate/[eventId]`, `/participate/demo` | No-login mobile flow: 10-language selector, 20s voice intake or letter upload, Bulbul read-back, voice correction loop, and `draftToken` confirmation. Once approved, the badge downloads as PDF or PNG (`CardDownloads`, also on `/app/participant`) and links straight into the badge-linked Post Studio. |
-| **Post Studio** | `/post` | Voice-to-post generator: talk for 20 seconds, answer one follow-up, choose from 4 angles (`story`, `proud`, `funny`, `thanks`), edit design/photo/video, and preview (`PostPreview`). |
-| **QR Verification Page** | `/verify/[cardId]` | Server-checked `VALID` / `REVOKED` / `EXPIRED` badge, issuer metadata, and **"Hear this name"** audio playback (`/api/verify/[cardId]/audio`). |
-| **Naam Yatra** | `/yatra` | Interactive journey showing where Indian names break across 6 stops in 6 languages, with pre-recorded saved journeys and anonymous aggregate stats. |
-| **Agnipariksha Name Trial** | `/agnipariksha`, `/agnipariksha/submit`, `/agnipariksha/judge`, `/agnipariksha/letter` | Consent-first collection, 4-step batch runner (`Hear`, `Read`, `Write`, `Say`), owner listening judgment, Gap Number, `105B` respelling fixes, public scoreboard, and Sarvam feedback report export. |
-| **Voice Agent Help Desk** | `HelpDesk` + `/api/voice-agent/*` | Read-only card status & pickup help desk on `/participate/[eventId]` and `/verify/[cardId]`, with optional live Sarvam Voice Agent call proxy. |
-| **Cowork MCP Connector** | `/api/mcp` | JSON-RPC 2.0 MCP server allowing organisers to list and approve pending cards directly from Cowork chat. |
-
----
-
-<div align="center">
-  <h2>Sarvam AI Engine (11 Products)</h2>
-</div>
-
-**Removal Test:** Take Sarvam out of PRAMAAN and the app cannot hear, read, structure, transliterate, cross-check, or speak—only a static card layout and QR code remain.
-
-### Core 6 (Built First)
-
-| Product | Model / Endpoint | Role in PRAMAAN | Role in Agnipariksha |
-| :--- | :--- | :--- | :--- |
-| **Saaras** | `saaras:v4` (codemix STT) | Transcribes 20s speech & voice corrections | **Hear** test |
-| **Document AI** | `/doc-ai/v1` extract | Extracts fields from letters/forms (deleted immediately after) | **Read** test |
-| **Sarvam 105B** | `/v2/chat/completions` (`reasoning_effort="none"`) | Speech → JSON, prompt → theme, ready-post caption | Proposes phonetic respellings |
-| **Mayura / Translate** | `translate` & `transliterate` | Dual-script name & UI/caption translation | **Write** test (round-trip) |
-| **Sarvam Prism** | `/v2/systemone` | Spoken vs. document match + confidence band flagging | Judges spelling variants |
-| **Bulbul** | `bulbul:v4-flash` (TTS, ≤2,500 chars) | Voice read-back & QR "Hear this name" | **Say** test |
-
-### Add-On 5 (Implemented in `src/lib/sarvam/` & API Routes)
-
-| Product | Endpoint / Integration | Feature |
-| :--- | :--- | :--- |
-| **Content Studio** | `/voices/create`, `/voices/clone` (`src/lib/sarvam/voices.ts`, `/api/voice-clone`) | Consented voice sample from a signed-in participant who owns the card → voice id stored on the card. API only, no screen yet; the verification page speaks the name with Bulbul |
-| **Token Factory** | Open model via `/v2/chat/completions` (`src/lib/sarvam/token-factory.ts`, `/api/doc-intake`) | Independent second opinion; disagreements with 105B flag card for review |
-| **Dictate** | `/v2/dictate` (`src/lib/sarvam/dictate.ts`, `/api/dictate-roster`) | Organiser speaks a full roster in one go ("add 12 mentors: ..."). API only, no screen yet |
-| **Voice Agents** | Web SDK (`src/vendor/sarvam-voice-agents.js`) + `/api/voice-agent/status` & `/session/[...path]` | Event help-desk widget answering card approval & badge pickup questions |
-| **Cowork** | `/api/mcp` (`src/lib/mcp/server.ts`) | Organiser approves pending cards directly from Cowork chat |
-
----
-
-<div align="center">
-  <h2>Agnipariksha & 10-Language Support</h2>
-</div>
-
-Agnipariksha evaluates ~25 consented volunteers (~300 items across 5+ languages) through **Hear**, **Read**, **Write**, and **Say**, measuring both automated round-trip accuracy and the **Gap Number** (% of owner-rejected pronunciations that naive automated checks passed). Accepted respellings are stored in `pronunciation_fixes` to improve PRAMAAN's live read-back.
-
-### 10-Language Checklist
-
-> Indian-language text is always sent in **native script** (never romanised). Odia uses `od-IN` for Translate/TTS and `or-IN` for `saaras:v4` realtime STT.
-
-- [x] Hindi (`hi-IN`)
-- [x] Tamil (`ta-IN`)
-- [ ] Telugu (`te-IN`): the flow works, but the name came out as one word (లక్ష్మీరెడ్డి for లక్ష్మి రెడ్డి)
-- [x] Kannada (`kn-IN`)
-- [ ] Malayalam (`ml-IN`): the flow works, but the name came out wrong (അണു നായർ for അനൂപ് നായർ)
-- [x] Bengali (`bn-IN`)
-- [x] Marathi (`mr-IN`)
-- [x] Gujarati (`gu-IN`)
-- [x] Punjabi (`pa-IN`)
-- [x] Odia (`od-IN` / `or-IN`)
-
-Checked on 29 Dec 2026 with one synthetic speech clip for each language, on a local build with real Sarvam calls. Details: [docs/Mahak/issue-19.md](docs/Mahak/issue-19.md).
-
----
-
-<div align="center">
-  <h2>Architecture</h2>
-</div>
-
-```text
-+-----------------------------------------------------------------------+
-|                Client Layer (Next.js App Router / React)              |
-|  - Wrapper Site (/)         - Organiser Studio (/app/organiser)       |
-|  - Participant Flow         - QR Verify (/verify/[cardId])            |
-|  - Agnipariksha UI          - Dual-Script Card & Social Share Kit     |
-+-----------------------------------------------------------------------+
-                                   │
-                    Next.js API Routes & Auth Guard
-                                   │
-+-----------------------------------------------------------------------+
-|               Domain & Sarvam AI Layer (src/lib/)                     |
-|  - Sarvam Core 6 + Add-on 5 Wrappers (lib/sarvam/)                    |
-|  - Gov-ID Lookalike Guard & Temp File Cleanup (lib/safety/)           |
-|  - Prism + Token Factory Consensus & Rate Limiter                     |
-+-----------------------------------------------------------------------+
-                                   │
-                        PostgreSQL Client (pg)
-                                   │
-+-----------------------------------------------------------------------+
-|                Database Layer (Render PostgreSQL)                     |
-|  - organisers, events, cards, pronunciation_fixes                     |
-|  - agnipariksha_volunteers, agnipariksha_items, agnipariksha_results  |
-+-----------------------------------------------------------------------+
+```mermaid
+sequenceDiagram
+    actor You
+    participant App as PRAMAAN
+    participant AI as Sarvam AI
+    You->>App: Talk for 20 seconds
+    App->>AI: Saaras: speech to text
+    App->>AI: 105B: find the name and event, think of one question
+    AI-->>You: Bulbul asks the question aloud
+    You->>App: Answer, and fix anything misheard
+    par Four posts at the same time
+        App->>AI: 105B writes the post
+        App->>AI: 105B compares it with what you said
+    end
+    App-->>You: Each post appears when it is ready
+    You->>App: "Make it shorter", then share
 ```
 
-> For deep technical specifications, see [ARCHITECTURE.md](docs/archive/ARCHITECTURE.md), [SYSTEM_DESIGN.md](docs/archive/SYSTEM_DESIGN.md), and [DATA_MODEL.md](docs/archive/DATA_MODEL.md).
+**Built with:** Next.js 15, React 19, TypeScript (strict), Tailwind CSS 4, PostgreSQL, Three.js, Zod, Vitest and Render.
 
----
+**Tested:** more than 1,000 automated tests. Every pull request also runs lint, type checks, a build, a secret scan and CodeQL.
 
-<div align="center">
-  <h2>Project Structure</h2>
-</div>
+<details>
+<summary><b>Project structure</b></summary>
+
+<br />
 
 ```text
 PRAMAAN/
 ├── .github/                      # CI/CD workflows, PR checks, Security scans, Templates
 ├── docs/
 │   ├── archive/                  # Master specs (PRD, ARCHITECTURE, SYSTEM_DESIGN, DATA_MODEL, etc.)
-│   ├── Vicky/                    # Vicky's per-issue logs (issue-8..11, issue-73)
-│   ├── Abhinav/                  # Abhinav's per-issue logs (issue-12..14, issue-20, issue-74, issue-82)
-│   ├── Harshita/                 # Harshita's per-issue logs (issue-15..18, issue-21, issue-75)
-│   └── Mahak/                    # Mahak's per-issue logs (issue-19, issue-22, issue-23, issue-57, issue-72, connected-flow)
+│   ├── Vicky/                    # Vicky's per-issue logs
+│   ├── Abhinav/                  # Abhinav's per-issue logs
+│   ├── Harshita/                 # Harshita's per-issue logs
+│   ├── readme/                   # Pictures used in this README
+│   └── Mahak/                    # Mahak's per-issue logs
 ├── public/
 │   ├── art/                      # Engraved 3D campus meshes & still artwork
 │   └── brand/                    # PRAMAAN logo assets (pramaan-logo.png)
@@ -250,7 +417,7 @@ PRAMAAN/
 │   │   ├── post/                 # Standalone Post Studio (voice-to-post, video/picture, preview)
 │   │   ├── yatra/                # Naam Yatra interactive Indian-name breakdown journey
 │   │   ├── agnipariksha/         # Scoreboard, Volunteer Submit, Owner Judge, Letter Check
-│   │   └── api/                  # 43 Next.js App Router API endpoints:
+│   │   └── api/                  # 44 Next.js App Router API endpoints:
 │   │       ├── auth/             # Organiser auth (register, login, logout, me)
 │   │       ├── participant/      # Participant auth & saved cards
 │   │       ├── events/           # Event CRUD, prompt-to-template, preview
@@ -274,47 +441,19 @@ PRAMAAN/
 │   └── types/
 │       └── pramaan.ts            # Shared TypeScript contracts & 10-language map
 ├── scripts/                      # CLI scripts (day1-smoke, agnipariksha-run, break-test, yatra-record, verify-prod)
-├── tests/                        # 57 Vitest unit & integration test suites
+├── tests/                        # Vitest unit & integration tests
 ├── next.config.ts                # Next.js config (pg externalized, image qualities, tracing root)
 ├── vitest.config.ts              # Vitest test configuration
 ├── render.yaml                   # Render Web Service & PostgreSQL blueprint
 └── .env.example                  # Documented environment variables (no secrets)
 ```
 
-### CLI Scripts & Tooling
+</details>
 
-| Command | Script / Purpose |
-| :--- | :--- |
-| `npm run dev` | Start Next.js development server |
-| `npm run build` | Production Next.js build & route type verification |
-| `npm run lint` / `typecheck` / `test` | Run ESLint, `tsc --noEmit`, and all 57 Vitest suites |
-| `npm run db:migrate` | Apply `src/lib/db/schema.sql` idempotently to PostgreSQL |
-| `npm run smoke:day1` | Verify live `SARVAM_API_KEY` against 105B, Mayura, Prism, Bulbul |
-| `npm run agnipariksha:run` | Run Agnipariksha `Hear`, `Write`, `Say` batches within Sarvam rate limits |
-| `npm run break:test` | Run `scripts/break-test.ts` against `scripts/break-cases.json` |
-| `npm run yatra:record` | Pre-record Naam Yatra audio journeys |
-| `npm run verify:prod` | Probe live Render `/api/health` and `/api/mcp` endpoints |
+<details>
+<summary><b>Documentation</b></summary>
 
----
-
-<div align="center">
-  <h2>Technology Stack</h2>
-</div>
-
-- **Framework:** [Next.js](https://nextjs.org/) (App Router) & [React](https://react.dev/)
-- **Language:** [TypeScript](https://www.typescriptlang.org/) (Strict Mode)
-- **Styling:** [Tailwind CSS](https://tailwindcss.com/)
-- **Database & Hosting:** [Render PostgreSQL](https://render.com/) & Render Web Service
-- **AI Engine:** [Sarvam AI](https://www.sarvam.ai/) (Saaras, Document AI, Sarvam 105B, Mayura, Prism, Bulbul, Content Studio, Token Factory, Dictate, Voice Agents, Cowork)
-- **CI/CD & Security:** GitHub Actions (`CI Gate`, `actionlint`, `TruffleHog`, `CodeQL`, `Conventional PR Title`)
-
----
-
-<div align="center">
-  <h2>Documentation</h2>
-</div>
-
-All canonical specifications, architecture diagrams, checklists, and contributor rules live in `docs/archive/`:
+<br />
 
 | Document | Purpose |
 | :--- | :--- |
@@ -329,36 +468,27 @@ All canonical specifications, architecture diagrams, checklists, and contributor
 | ✅ [**Master Checklist**](docs/archive/CHECKLIST.md) | End-to-end phase checklist from Dec 26 to Dec 29 submission |
 | 🌿 [**Ruleset & Issue Workflow (`RULESET_ISSUE.md`)**](docs/archive/RULESET_ISSUE.md) | Branch protection, Conventional Commits, CI gates, and mandatory `docs/<Name>/issue-<N>.md` logs |
 
----
-
-<div align="center">
-  <h2>Team & Issue Ownership</h2>
-</div>
-
-| Member | GitHub | Focus Area | Assigned / Delivered Issues |
-| :--- | :--- | :--- | :--- |
-| **Vicky Patel** | [`@TheVicky1`](https://github.com/TheVicky1) | Backend, Render Postgres & Infra, Auth, Sarvam Core SDK, Cowork MCP, Participant Accounts | `#8`, `#9`, `#10`, `#11`, `#73` |
-| **Abhinav Singh** | [`@OfficialAbhinavSingh`](https://github.com/OfficialAbhinavSingh) | Tough Backend Pipelines (Voice/Doc/Prism/Token Factory/Clone) & Post Studio | `#12`, `#13`, `#14`, `#20`, `#74`, `#82` |
-| **Harshita Gupta** | [`@CodedStars-hub`](https://github.com/CodedStars-hub) | 3D Campus Marketing UI, Organiser/Participant/Verify UI, Dual-Script Card & Agnipariksha Submit | `#15`, `#16`, `#17`, `#18`, `#21`, `#75` |
-| **Mahak Agarwal** | [`@mahakagarwal7`](https://github.com/mahakagarwal7) | Agnipariksha Runner/Judge/Scoreboard, Voice Agents Help Desk, Naam Yatra, Post Studio Integration & 10-Language QA | `#19`, `#22`, `#23`, `#57`, `#72` |
-
-> **Contributing:** Every teammate follows **[RULESET_ISSUE.md](docs/archive/RULESET_ISSUE.md)**—branch from `main`, use Conventional Commit PR titles, keep CI green, and log each completed issue in `docs/<Name>/issue-<N>.md`.
+</details>
 
 ---
 
-<div align="center">
-  <h2>Security & License</h2>
-</div>
+## Team
 
-- **Security Policy:** See [SECURITY.md](SECURITY.md) for responsible disclosure and [SECURITY_PRIVACY.md](docs/archive/SECURITY_PRIVACY.md) for architecture controls.
-- **License:** PRAMAAN is open-source software licensed under the [MIT License](LICENSE).
+| Member | GitHub | Worked on |
+| :--- | :--- | :--- |
+| **Vicky Patel** | [`@TheVicky1`](https://github.com/TheVicky1) | Backend, database and hosting, sign-in, Sarvam wrappers, Cowork, badge editor |
+| **Abhinav Singh** | [`@OfficialAbhinavSingh`](https://github.com/OfficialAbhinavSingh) | Voice and letter pipelines, landing page, post videos and preview |
+| **Harshita Gupta** | [`@CodedStars-hub`](https://github.com/CodedStars-hub) | App design and experience, badge, organiser and badge check screens, name collection |
+| **Mahak Agarwal** | [`@mahakagarwal7`](https://github.com/mahakagarwal7) | Post Studio, Agnipariksha tests and scoreboard, Naam Yatra, help desk, language checks |
+
+**Contributing:** start with the [rules for branches and issues](docs/archive/RULESET_ISSUE.md). **Security:** see [SECURITY.md](SECURITY.md). **License:** [MIT](LICENSE).
 
 ---
 
 <div align="center">
 
-**Speak your name. Own your script. Verify anywhere.**
+**You did something worth sharing. Say it.**
 
-[⬆ Back to top](#top)
+[Make a post](https://getpramaan.onrender.com/post) · [⬆ Back to top](#top)
 
 </div>
