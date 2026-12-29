@@ -103,3 +103,43 @@ export function EditableSlot({
       onPointerDown={onPointerDown}
       onPointerMove={onPointerMove}
       onPointerUp={onPointerUp}
+      onPointerCancel={onPointerUp}
+      onDoubleClick={(event) => {
+        event.stopPropagation();
+        startEdit();
+      }}
+      style={transform ? { transform } : undefined}
+      title={`Drag to move ${label}. Double-click to edit.`}
+      className={`group/slot relative select-none rounded-md transition-shadow ${
+        editing ? "cursor-text" : "touch-none cursor-grab active:cursor-grabbing"
+      } ${
+        selected
+          ? "z-20 outline-2 outline-offset-2 outline-cobalt"
+          : "hover:z-10 hover:outline-2 hover:outline-dashed hover:outline-offset-2 hover:outline-cobalt/75"
+      } ${className}`}
+    >
+      {/* Floating Figma/Canva-style mini toolbar on hover or selection */}
+      <div
+        data-editor-control="true"
+        className={`absolute -top-7 left-0 z-30 flex items-center gap-1 rounded-md border border-ink bg-ink px-1.5 py-0.5 text-xs font-medium text-white shadow-sm transition-opacity ${
+          selected || editing ? "opacity-100" : "pointer-events-none opacity-0 group-hover/slot:pointer-events-auto group-hover/slot:opacity-100"
+        }`}
+      >
+        <span className="max-w-[7rem] truncate px-0.5 text-[11px] opacity-85">{label}</span>
+        {editableText !== undefined && !editing && (
+          <button
+            type="button"
+            aria-label={`Edit ${label}`}
+            onClick={(event) => {
+              event.stopPropagation();
+              startEdit();
+            }}
+            className="rounded px-1 py-0.5 hover:bg-white/20"
+          >
+            Edit
+          </button>
+        )}
+        <button
+          type="button"
+          aria-label={`Delete ${label}`}
+          onClick={(event) => {
