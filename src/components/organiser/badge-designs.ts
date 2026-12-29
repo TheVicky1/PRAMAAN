@@ -10,14 +10,16 @@ export interface BadgeDesign extends BadgeLook {
 }
 
 export const BADGE_DESIGNS: readonly BadgeDesign[] = [
-  { id: "marigold", name: "Marigold weave", badgeStyle: "woven", primaryColor: "#ffc72c", accentColor: "#b8321a", sample: "hi-IN" },
-  { id: "peacock", name: "Peacock arch", badgeStyle: "arch", primaryColor: "#0b6f67", accentColor: "#ffc72c", sample: "ta-IN" },
-  { id: "midnight", name: "Midnight", badgeStyle: "bold", primaryColor: "#1b1642", accentColor: "#ffc72c", sample: "bn-IN" },
-  { id: "maroon", name: "Maroon and gold", badgeStyle: "classic", primaryColor: "#7a1f2b", accentColor: "#d9a520", sample: "ml-IN" },
-  { id: "rani", name: "Rani pink arch", badgeStyle: "arch", primaryColor: "#b3195e", accentColor: "#ffb3c7", sample: "gu-IN" },
-  { id: "cobalt", name: "Cobalt band", badgeStyle: "modern", primaryColor: "#1d4ed8", accentColor: "#f59e0b", sample: "te-IN" },
-  { id: "leaf", name: "Leaf stripe", badgeStyle: "minimal", primaryColor: "#2f7d32", accentColor: "#f2a900", sample: "pa-IN" },
-  { id: "terracotta", name: "Terracotta weave", badgeStyle: "woven", primaryColor: "#a63a22", accentColor: "#ffd98a", sample: "kn-IN" },
+  { id: "naam", name: "Naam", badgeStyle: "naam", primaryColor: "#d41960", accentColor: "#ffffff", sample: "hi-IN" },
+  { id: "stub", name: "Stub", badgeStyle: "stub", primaryColor: "#18181b", accentColor: "#ffb800", sample: "hi-IN" },
+  { id: "editorial", name: "Editorial", badgeStyle: "editorial", primaryColor: "#1d2d8f", accentColor: "#c4b5fd", sample: "ta-IN" },
+  { id: "kaarigari", name: "Kaarigari", badgeStyle: "kaarigari", primaryColor: "#6b1829", accentColor: "#e8a838", sample: "mr-IN" },
+  { id: "roleblock", name: "Roleblock", badgeStyle: "roleblock", primaryColor: "#0a7d4c", accentColor: "#18181b", sample: "bn-IN" },
+  { id: "generative", name: "Generative", badgeStyle: "generative", primaryColor: "#2541d8", accentColor: "#f96b38", sample: "gu-IN" },
+  { id: "terminal", name: "Terminal", badgeStyle: "terminal", primaryColor: "#0f0e13", accentColor: "#f59e0b", sample: "te-IN" },
+  { id: "sticker", name: "Sticker", badgeStyle: "sticker", primaryColor: "#b8a4fc", accentColor: "#10b981", sample: "kn-IN" },
+  { id: "diagonal", name: "Diagonal", badgeStyle: "diagonal", primaryColor: "#c93412", accentColor: "#24349e", sample: "pa-IN" },
+  { id: "pass", name: "Pass", badgeStyle: "pass", primaryColor: "#161224", accentColor: "#f45ca8", sample: "ml-IN" },
 ];
 
 /** Details an organiser can switch on. Everything else can be typed in. */

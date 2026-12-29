@@ -23,10 +23,10 @@ export function DesignPicker({ look, onChange }: { look: BadgeLook; onChange: (l
             <input type="radio" name="design" value={id} checked={sameLook(design, look)} onChange={() => onChange(design)} className="peer sr-only" />
             <span
               aria-hidden="true"
-              className="relative block h-36 overflow-hidden rounded-xl border-2 border-line bg-mist group-hover:border-ink peer-checked:border-ink peer-checked:ring-3 peer-checked:ring-ink peer-focus-visible:outline-3 peer-focus-visible:outline-offset-5 peer-focus-visible:outline-cobalt"
+              className="relative block h-44 overflow-hidden rounded-xl border-2 border-line bg-mist group-hover:border-ink peer-checked:border-ink peer-checked:ring-3 peer-checked:ring-ink peer-focus-visible:outline-3 peer-focus-visible:outline-offset-5 peer-focus-visible:outline-cobalt"
             >
               {/* The real badge, shrunk, so what is picked is what is printed. */}
-              <span className="absolute left-1/2 top-2.5 block w-[22rem] origin-top -translate-x-1/2 scale-[.3]">
+              <span className="absolute left-1/2 top-3 block w-[22rem] origin-top -translate-x-1/2 scale-[.285]">
                 <BadgePreview event={{ name: "Tech Fest", logoUrl: null, themeConfig: { ...design, fields: ["college", "role"] } }} issuerName="Sangam Club" sampleLanguage={sample} />
               </span>
             </span>
