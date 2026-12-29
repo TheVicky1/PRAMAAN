@@ -11,7 +11,9 @@ import {
   defaultVoiceDeps,
   eventFieldNames,
   hasLatinLetter,
+  namesLooselyMatch,
   loadEvent,
+  toLatinName,
   toNative,
   transliterate,
   type VoiceDeps,
@@ -27,6 +29,14 @@ export interface NameInput {
   fullNameNative: string;
 }
 
+/** The browser sends both spellings, so they could be two people. Read back in English letters, the way a recording is checked. */
+async function isSameName(given: string, fullNameEn: string, languageCode: LanguageCode, deps: VoiceDeps): Promise<boolean> {
+  if (!isEntirelyInScript(given, languageCode)) return false;
+  const readsAs = await toLatinName(given, languageCode, deps);
+  // When it can't be read back there is nothing to compare, and the person still checks it.
+  return readsAs === "" || namesLooselyMatch(readsAs, fullNameEn);
+}
+
 /**
  * Starts a badge from a name the person already gave with their post. It is the
  * same draft a recording gives, so they still check it and the organiser still approves it.
@@ -40,7 +50,7 @@ export async function runNameIntake(input: NameInput, deps: VoiceDeps = defaultV
 
   // An event can fix another language than the one the post was made in.
   const given = cleanName(input.fullNameNative);
-  const fullNameNative = isEntirelyInScript(given, languageCode) ? given : await transliterate(fullNameEn, languageCode, deps).catch(() => fullNameEn);
+  const fullNameNative = (await isSameName(given, fullNameEn, languageCode, deps)) ? given : await transliterate(fullNameEn, languageCode, deps).catch(() => fullNameEn);
   const draft = { languageCode, fullNameEn, fullNameNative, fields: {} };
   const missingFields = eventFieldNames(event.requiredFields);
   const followUpQuestion = missingFields.length > 0

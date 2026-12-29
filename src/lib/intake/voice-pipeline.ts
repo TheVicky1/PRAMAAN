@@ -856,7 +856,7 @@ async function nativeNameFromTranscript(
 }
 
 /** A native-script name in English letters, or "" when that cannot be done. */
-async function toLatinName(name: string, languageCode: LanguageCode, deps: VoiceDeps): Promise<string> {
+export async function toLatinName(name: string, languageCode: LanguageCode, deps: VoiceDeps): Promise<string> {
   try {
     const out = clean(
       await deps.transliterateName({ input: name, sourceLanguageCode: languageCode, targetLanguageCode: "en-IN" })
