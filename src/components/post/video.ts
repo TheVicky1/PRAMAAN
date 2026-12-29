@@ -17,6 +17,8 @@ const SAMPLE_RATE = 48_000;
 const LONGEST_SIDES = [1920, 1280] as const;
 /** Some browsers say they can make a video and then never finish. */
 const GIVE_UP_AFTER_MS = 45_000;
+/** An encoder that does nothing for this long is stuck, and the next way gets its turn. */
+const STUCK_AFTER_MS = 8_000;
 
 type Bunny = typeof import("mediabunny");
 
@@ -109,12 +111,27 @@ async function* recipes(bunny: Bunny, film: Film): AsyncGenerator<Recipe> {
 /** Older iPhones and Linux have no AAC encoder, so theirs is downloaded. */
 const addAac = () => import("@mediabunny/aac-encoder").then(({ registerAacEncoder }) => registerAacEncoder());
 
-async function encode(bunny: Bunny, recipe: Recipe, film: Film, stopped: AbortSignal): Promise<File | null> {
+async function encode(bunny: Bunny, recipe: Recipe, film: Film, stopped: AbortSignal, stuckAfterMs: number): Promise<File | null> {
   const target = new bunny.BufferTarget();
   const output = new bunny.Output({ format: recipe.format, target });
-  const cancel = () => void output.cancel().catch(() => undefined);
+  let over = false;
+  let giveUp = () => {};
+  const stuck = new Promise<null>((resolve) => { giveUp = () => resolve(null); });
+  const cancel = () => {
+    if (over) return;
+    over = true;
+    giveUp();
+    void output.cancel().catch(() => undefined);
+  };
   stopped.addEventListener("abort", cancel, { once: true });
-  try {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  /** A slow phone is fine as long as it moves on. */
+  const moving = () => {
+    clearTimeout(timer);
+    if (!over) timer = setTimeout(cancel, stuckAfterMs);
+  };
+  const work = async () => {
+    moving();
     const canvas = document.createElement("canvas");
     canvas.width = recipe.size.width;
     canvas.height = recipe.size.height;
@@ -126,9 +143,10 @@ async function encode(bunny: Bunny, recipe: Recipe, film: Film, stopped: AbortSi
     if (voice) output.addAudioTrack(voice);
     await output.start();
     const addFrames = async () => {
-      for (let frame = 0; frame < film.frames && !stopped.aborted; frame += 1) {
+      for (let frame = 0; frame < film.frames && !over; frame += 1) {
         film.draw(pen, frame / film.framesPerSecond, recipe.size);
         await frames.add(frame / film.framesPerSecond, 1 / film.framesPerSecond);
+        moving();
       }
       frames.close();
     };
@@ -138,24 +156,30 @@ async function encode(bunny: Bunny, recipe: Recipe, film: Film, stopped: AbortSi
       voice.close();
     };
     await Promise.all([addFrames(), addSound()]);
-    if (stopped.aborted) return null;
+    if (over) return null;
+    moving();
     await output.finalize();
     return target.buffer ? new File([target.buffer], `${film.name}.${recipe.extension}`, { type: recipe.type }) : null;
+  };
+  try {
+    return await Promise.race([work(), stuck]);
   } catch (error) {
     cancel();
     throw error;
   } finally {
+    over = true;
+    clearTimeout(timer);
     stopped.removeEventListener("abort", cancel);
   }
 }
 
-async function make(film: Film, stopped: AbortSignal): Promise<File | null> {
+async function make(film: Film, stopped: AbortSignal, stuckAfterMs: number): Promise<File | null> {
   // Downloaded only when somebody asks for a video, and the sound is good.
   const bunny = await import("mediabunny");
   for await (const recipe of recipes(bunny, film)) {
     if (stopped.aborted) return null;
-    // An encoder can say yes and still fail, so the next way gets a try.
-    const file = await encode(bunny, recipe, film, stopped).catch(() => null);
+    // An encoder can say yes and still fail or freeze, so the next way gets a try.
+    const file = await encode(bunny, recipe, film, stopped, stuckAfterMs).catch(() => null);
     if (file) return file;
   }
   return null;
@@ -187,7 +211,7 @@ async function orGiveUp(work: (stopped: AbortSignal) => Promise<File | null>, gi
  *
  * @param audioBase64 the WAV from POST /api/post/voice
  */
-export async function makeVideo(picture: HTMLCanvasElement, audioBase64: string, giveUpAfterMs = GIVE_UP_AFTER_MS): Promise<File | null> {
+export async function makeVideo(picture: HTMLCanvasElement, audioBase64: string, giveUpAfterMs = GIVE_UP_AFTER_MS, stuckAfterMs = STUCK_AFTER_MS): Promise<File | null> {
   if (typeof VideoEncoder === "undefined" || typeof OfflineAudioContext === "undefined") return null;
   return orGiveUp(async (stopped) => {
     const sound = await soundTrack(audioBase64);
@@ -200,15 +224,15 @@ export async function makeVideo(picture: HTMLCanvasElement, audioBase64: string,
       pen.drawImage(picture, 0, 0, width, height);
     };
     const frames = Math.ceil(sound.duration * FRAMES_PER_SECOND);
-    return make({ width: picture.width, height: picture.height, frames, framesPerSecond: FRAMES_PER_SECOND, bitrate: 2_500_000, sound, name: "talking-post", draw }, stopped);
+    return make({ width: picture.width, height: picture.height, frames, framesPerSecond: FRAMES_PER_SECOND, bitrate: 2_500_000, sound, name: "talking-post", draw }, stopped, stuckAfterMs);
   }, giveUpAfterMs);
 }
 
 /**
  * A short silent video drawn frame by frame, at 30 frames a second. Null when the browser can't make one.
  */
-export async function makeMovingVideo(size: { width: number; height: number }, seconds: number, draw: DrawFrame, giveUpAfterMs = GIVE_UP_AFTER_MS): Promise<File | null> {
+export async function makeMovingVideo(size: { width: number; height: number }, seconds: number, draw: DrawFrame, giveUpAfterMs = GIVE_UP_AFTER_MS, stuckAfterMs = STUCK_AFTER_MS): Promise<File | null> {
   if (typeof VideoEncoder === "undefined") return null;
   const frames = Math.round(seconds * MOVING_FRAMES_PER_SECOND);
-  return orGiveUp((stopped) => make({ ...size, frames, framesPerSecond: MOVING_FRAMES_PER_SECOND, bitrate: 10_000_000, sound: null, name: "moving-post", draw }, stopped), giveUpAfterMs);
+  return orGiveUp((stopped) => make({ ...size, frames, framesPerSecond: MOVING_FRAMES_PER_SECOND, bitrate: 10_000_000, sound: null, name: "moving-post", draw }, stopped, stuckAfterMs), giveUpAfterMs);
 }

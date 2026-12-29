@@ -20,6 +20,7 @@ import { PictureEditor } from "./PictureEditor";
 import { PLATFORM, lettersOver, openLink, postText } from "./platforms";
 import { PostFrame } from "./PostFrame";
 import { ScaledPicture } from "./ScaledPicture";
+import { TalkingPost } from "./TalkingPost";
 
 const IDEAS = ["Make it shorter", "Make it funnier", "Make it blue", "Another design"];
 
@@ -201,6 +202,10 @@ export function FinishStep({ made, canUndo, facts, angle, voice, about, platform
             <button type="button" onClick={() => chosen && saveFile(chosen)} disabled={!chosen} className={SECONDARY}>Save {thing}</button>
             <button type="button" onClick={() => void copyOnly()} className={SECONDARY}>Copy caption</button>
           </div>
+          <TalkingPost
+            holder={facts.holder} pictureKey={pictureKey} ready={Boolean(file)} nameParts={[facts.event.name || "my", shape.name]} shareText={postText(platform, caption, link)}
+            takeCanvas={async () => (await takePicture(copyOfPicture.current!, shape.width)).canvas}
+          />
           <p role="status" className={message ? "text-lg leading-snug" : "sr-only"}>{message}</p>
           {failed && <Notice>The picture could not be made. Change something and it will try again.</Notice>}
         </section>
