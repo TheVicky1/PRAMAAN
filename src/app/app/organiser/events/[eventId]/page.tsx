@@ -19,8 +19,8 @@ export default async function EventPage({ params }: { params: Promise<{ eventId:
   const { eventId } = await params;
   if (!isValidUuid(eventId)) notFound();
   // Someone else's event looks the same as a missing one, so ids can't be probed.
-  const { rows } = await dbQuery<{ id: string; name: string }>(
-    "SELECT id, name FROM events WHERE id = $1 AND organiser_id = $2 LIMIT 1",
+  const { rows } = await dbQuery<{ id: string; name: string; theme_config: { fields?: string[] } | null }>(
+    "SELECT id, name, theme_config FROM events WHERE id = $1 AND organiser_id = $2 LIMIT 1",
     [eventId, session.organiserId]
   );
   const event = rows[0];
@@ -44,7 +44,7 @@ export default async function EventPage({ params }: { params: Promise<{ eventId:
       </section>
       <section aria-labelledby="review-heading" className="mt-12">
         <h2 id="review-heading" className="mb-5 font-display text-3xl leading-tight">Review queue</h2>
-        <ReviewQueue eventId={event.id} />
+        <ReviewQueue eventId={event.id} fields={event.theme_config?.fields ?? []} />
       </section>
     </>
   );
