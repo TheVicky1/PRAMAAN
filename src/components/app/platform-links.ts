@@ -39,3 +39,7 @@ export const NAV_LINKS = [
   { href: FIRST_BADGE, label: "Get a badge", on: ["/participate", "/event"] },
   { href: "/post", label: "Make a post", on: ["/post", "/app/participant/post"] },
 ] as const;
+
+/** The menu on this phone. "Get a badge" goes to the event the phone already has a badge for. */
+export const navLinks = (eventId?: string) =>
+  NAV_LINKS.map((link) => (eventId && link.href === FIRST_BADGE ? { ...link, href: `/participate/${eventId}` } : link));

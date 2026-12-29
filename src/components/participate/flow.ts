@@ -1,6 +1,6 @@
 import { fieldLabel, isNameField } from "@/components/organiser/badge-designs";
 import type { Captions } from "@/components/card/captions";
-import type { ConfirmCardRequest, DocIntakeResponse, VoiceCorrectResponse, VoiceIntakeResponse } from "@/types/pramaan";
+import type { CardStatus, ConfirmCardRequest, DocIntakeResponse, VoiceCorrectResponse, VoiceIntakeResponse } from "@/types/pramaan";
 
 export type CardDraft = VoiceIntakeResponse["cardDraft"];
 export type Edits = NonNullable<ConfirmCardRequest["edits"]>;
@@ -18,6 +18,8 @@ export interface Draft {
   edits: Edits;
   /** Sarvam's captions, for the sharing kit. A letter has none, and a change drops them because they still say the old details. */
   captions: Captions | null;
+  /** What a letter said about the spoken name. Null when no letter was added, or the badge changed after it. */
+  letter: string | null;
 }
 
 export const fromVoice = (reply: VoiceIntakeResponse): Draft => ({
@@ -29,9 +31,24 @@ export const fromVoice = (reply: VoiceIntakeResponse): Draft => ({
   readBackToken: reply.readBackToken ?? null,
   edits: {},
   captions: reply.socialCaptionEn && reply.socialCaptionNative ? { english: reply.socialCaptionEn, native: reply.socialCaptionNative } : null,
+  letter: null,
 });
 
-export const fromDocument = (reply: DocIntakeResponse): Draft => ({
+/**
+ * One line about the name on the letter. The server's notes are written for the organiser,
+ * so only the name it read from the letter is taken out of them.
+ */
+export function letterNote({ prismConfidence, flagReasons }: Pick<DocIntakeResponse, "prismConfidence" | "flagReasons">): string {
+  // Without a score the two names were never compared.
+  if (prismConfidence === null) return "Your letter was added.";
+  const differs = flagReasons.find((reason) => reason.startsWith("Prism confidence"))?.match(/document "(.*)"/);
+  return differs
+    ? `Your letter has the name “${differs[1]}”. Your badge keeps the name you said, and the organiser will check.`
+    : "The name on your letter matches the name you said.";
+}
+
+/** `spoken` is true when the letter was added to a badge the person had already spoken. */
+export const fromDocument = (reply: DocIntakeResponse, spoken = false): Draft => ({
   token: reply.draftToken,
   card: reply.cardDraft,
   source: "document",
@@ -40,6 +57,7 @@ export const fromDocument = (reply: DocIntakeResponse): Draft => ({
   readBackToken: reply.readBackToken ?? null,
   edits: {},
   captions: null,
+  letter: spoken ? letterNote(reply) : null,
 });
 
 /** The server put the typed changes into this reply, so they are not kept twice. */
@@ -52,10 +70,11 @@ export const afterCorrection = (draft: Draft, reply: VoiceCorrectResponse): Draf
   readBackToken: reply.readBackToken ?? null,
   edits: {},
   captions: null,
+  letter: null,
 });
 
 /** The read-back goes, because it still says the old details. */
-export const afterTyping = (draft: Draft, edits: Edits): Draft => ({ ...draft, edits, readBackText: "", readBackAudio: null, readBackToken: null, captions: null });
+export const afterTyping = (draft: Draft, edits: Edits): Draft => ({ ...draft, edits, readBackText: "", readBackAudio: null, readBackToken: null, captions: null, letter: null });
 
 /** The badge as it will be sent. */
 export const shownCard = ({ card, edits }: Pick<Draft, "card" | "edits">): CardDraft => ({
@@ -71,6 +90,18 @@ export const missingLabels = (card: CardDraft, fields: string[]) => [
   ...(card.fullNameEn.trim() ? [] : ["Name"]),
   ...detailFields(fields).filter((field) => !card.fields[field]?.trim()).map(fieldLabel),
 ];
+
+export const isWaiting = (status: CardStatus) => status === "pending" || status === "flagged";
+
+/** Only a badge that is waiting or approved can be saved or downloaded. */
+export const isLive = (status: CardStatus) => isWaiting(status) || status === "valid";
+
+/**
+ * How long to wait before asking about the badge again. An approved badge can still be
+ * taken back, so it is asked about slowly. Null when nothing can change any more.
+ */
+export const askAgainIn = (status: CardStatus): number | null =>
+  isWaiting(status) ? 10_000 : status === "valid" ? 60_000 : null;
 
 const key = (eventId: string) => `pramaan-badge:${eventId}`;
 

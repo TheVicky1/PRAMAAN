@@ -81,6 +81,8 @@ export function CheckStep({ event, draft, playing, loadingSound, soundFailed, on
               </div>
             )}
 
+            {draft.letter && <p role="status" className="text-xl leading-snug">{draft.letter}</p>}
+
             {missing.length > 0 && (
               <div className="text-xl leading-snug">
                 <p className="font-semibold">Still missing: {missing.join(", ")}</p>
