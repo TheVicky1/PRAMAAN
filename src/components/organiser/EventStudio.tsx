@@ -6,6 +6,7 @@ import { ActionBar } from "@/components/app/ActionBar";
 import { ORGANISER_HOME } from "@/components/app/platform-links";
 import { StepBar } from "@/components/app/StepBar";
 import { useBackSteps } from "@/components/app/use-back-steps";
+import { isAlwaysShown } from "@/lib/events/layout-safety";
 import { SUPPORTED_LANGUAGES, type BadgeLayout, type EventThemeConfig, type LanguageCode } from "@/types/pramaan";
 import { BadgeLanyard } from "./BadgeLanyard";
 import { BadgePreview } from "./BadgePreview";
@@ -109,6 +110,7 @@ export function EventStudio({ issuerName }: { issuerName: string }) {
       setLayout((prev) => ({ ...prev, [id]: { ...prev[id], text } }));
     },
     onDelete: (id) => {
+      if (isAlwaysShown(id)) return;
       setSelectedId(null);
       if (id.startsWith("custom:")) {
         setLayout((prev) => {
