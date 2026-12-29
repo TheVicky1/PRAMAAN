@@ -1,9 +1,11 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useRef, useState } from "react";
-import { SUPPORTED_LANGUAGES, type EventThemeConfig, type LanguageCode } from "@/types/pramaan";
+import { useEffect, useRef, useState } from "react";
+import { SUPPORTED_LANGUAGES, type BadgeLayout, type EventThemeConfig, type LanguageCode } from "@/types/pramaan";
+import { BadgeLanyard } from "./BadgeLanyard";
 import { BadgePreview } from "./BadgePreview";
+import type { BadgeEditorActions } from "./EditableSlot";
 import { DesignPicker } from "./DesignPicker";
 import { DetailPicker } from "./DetailPicker";
 import { LogoPicker } from "./LogoPicker";
@@ -35,6 +37,10 @@ export function EventStudio({ issuerName }: { issuerName: string }) {
   const [language, setLanguage] = useState<LanguageCode | "">("");
   const [details, setDetails] = useState<string[]>(["college", "role"]);
   const [logo, setLogo] = useState("");
+  const [partnerLogos, setPartnerLogos] = useState<string[]>([]);
+  const [layout, setLayout] = useState<BadgeLayout>({});
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const customCounter = useRef(1);
 
   const [prompt, setPrompt] = useState("");
   /** The description behind the current design, when the AI made it. */
@@ -44,13 +50,101 @@ export function EventStudio({ issuerName }: { issuerName: string }) {
 
   const [busy, setBusy] = useState<"design" | "create" | null>(null);
   const [error, setError] = useState<OrganiserApiError | null>(null);
+  const [shareModalOpen, setShareModalOpen] = useState(false);
+  const [shareLinkedin, setShareLinkedin] = useState(true);
+  const [shareX, setShareX] = useState(true);
+  const [postMessage, setPostMessage] = useState("");
+  const postMessageEdited = useRef(false);
 
+  const hasCustomLayout = Object.keys(layout).length > 0;
   const themeConfig: EventThemeConfig = {
     ...look,
     fields: ["name", ...details],
     ...(language && { language }),
     ...(hostName.trim() && { hostName: hostName.trim() }),
+    ...(hasCustomLayout && { layout }),
+    ...(partnerLogos.length > 0 && { partnerLogos }),
+    shareConfig: {
+      linkedin: shareLinkedin,
+      x: shareX,
+      ...(postMessage.trim() && { postMessage: postMessage.trim() }),
+    },
   };
+
+  const editor: BadgeEditorActions = {
+    selectedId,
+    onSelect: setSelectedId,
+    onMove: (id, x, y) => {
+      setLayout((prev) => ({ ...prev, [id]: { ...prev[id], x, y } }));
+    },
+    onEditText: (id, text) => {
+      if (id === "title") {
+        setName(text);
+        setLayout((prev) => {
+          const existing = prev.title;
+          if (!existing) return prev;
+          const rest = { ...existing };
+          delete rest.text;
+          return { ...prev, title: rest };
+        });
+        return;
+      }
+      setLayout((prev) => ({ ...prev, [id]: { ...prev[id], text } }));
+    },
+    onDelete: (id) => {
+      setSelectedId(null);
+      if (id.startsWith("custom:")) {
+        setLayout((prev) => {
+          const next = { ...prev };
+          delete next[id];
+          return next;
+        });
+        return;
+      }
+      setLayout((prev) => ({ ...prev, [id]: { ...prev[id], hidden: true } }));
+    },
+  };
+
+  function addCustomText() {
+    const id = `custom:${customCounter.current++}`;
+    setLayout((prev) => ({ ...prev, [id]: { x: 0, y: 0, text: "Custom text" } }));
+    setSelectedId(id);
+  }
+
+  function resetLayout() {
+    setLayout({});
+    setSelectedId(null);
+  }
+
+  function updatePartnerLogos(next: string[]) {
+    setLayout((prev) => {
+      const updated: BadgeLayout = {};
+      for (const [key, val] of Object.entries(prev)) {
+        if (!key.startsWith("partner-logo:")) updated[key] = val;
+      }
+      // Preserve each surviving partner logo's layout slot when another logo is removed.
+      const usedOld = new Set<number>();
+      next.forEach((src, newIndex) => {
+        const oldIndex = partnerLogos.findIndex((item, idx) => item === src && !usedOld.has(idx));
+        if (oldIndex !== -1) {
+          usedOld.add(oldIndex);
+          const oldSlot = prev[`partner-logo:${oldIndex}`];
+          if (oldSlot) updated[`partner-logo:${newIndex}`] = oldSlot;
+        }
+      });
+      return updated;
+    });
+    setPartnerLogos(next);
+  }
+
+  useEffect(() => {
+    if (!shareModalOpen) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape" && !busy) setShareModalOpen(false);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [shareModalOpen, busy]);
 
   async function designFromPrompt() {
     const asked = prompt.trim();
@@ -74,6 +168,15 @@ export function EventStudio({ issuerName }: { issuerName: string }) {
     } finally {
       setBusy(null);
     }
+  }
+
+  function openShareModal() {
+    if (busy || !formRef.current?.reportValidity()) return;
+    if (!postMessageEdited.current) {
+      setPostMessage(`Excited to be part of ${name.trim() || "this event"}! Here is my official badge.`);
+    }
+    setError(null);
+    setShareModalOpen(true);
   }
 
   async function create() {
@@ -133,7 +236,7 @@ export function EventStudio({ issuerName }: { issuerName: string }) {
           </div>
 
           <DetailPicker details={details} onChange={setDetails} />
-          <LogoPicker value={logo} onChange={setLogo} />
+          <LogoPicker value={logo} onChange={setLogo} partnerLogos={partnerLogos} onPartnerLogosChange={updatePartnerLogos} />
           <div className="grid gap-5 sm:grid-cols-2">
             <TextField id="hashtag" name="hashtag" label="Hashtag (optional)" placeholder="#SangamTechFest" maxLength={79} />
             <TextField id="handles" name="handles" label="Social handles (optional)" placeholder="@sangamfest" maxLength={200} />
@@ -141,17 +244,144 @@ export function EventStudio({ issuerName }: { issuerName: string }) {
         </form>
 
         <section aria-labelledby="preview-heading" className="hand-drawn min-w-0 bg-mist p-5 sm:p-7 lg:sticky lg:top-4">
-          <h2 id="preview-heading" className="text-lg font-semibold">Badge preview</h2>
-          <p className="mb-5 text-ink-soft">With a made-up person.</p>
-          <BadgePreview event={{ name, logoUrl: logo.trim() || null, themeConfig }} issuerName={issuerName} />
+          <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
+            <div>
+              <h2 id="preview-heading" className="text-lg font-semibold">Badge preview</h2>
+              <p className="text-sm text-ink-soft">Drag any item to move · Double-click to edit · × to delete</p>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              <button
+                type="button"
+                onClick={addCustomText}
+                className="rounded-lg border-2 border-ink bg-white px-2.5 py-1 text-sm font-semibold text-ink hover:bg-signal focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-cobalt"
+              >
+                + Add text
+              </button>
+              {hasCustomLayout && (
+                <button
+                  type="button"
+                  onClick={resetLayout}
+                  className="rounded-lg border-2 border-ink bg-white px-2.5 py-1 text-sm font-semibold text-ink hover:bg-cream focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-cobalt"
+                >
+                  Reset layout
+                </button>
+              )}
+            </div>
+          </div>
+          <div className="flex flex-col items-center pb-3 pt-1">
+            <BadgeLanyard primaryColor={look.primaryColor} accentColor={look.accentColor} />
+            <div className="w-full">
+              <BadgePreview event={{ name, logoUrl: logo.trim() || null, themeConfig }} issuerName={issuerName} editable={editor} />
+            </div>
+          </div>
           <div className="mt-6 space-y-4 text-center">
             <Problem error={error} />
-            <button type="button" onClick={create} disabled={busy !== null} className={PRIMARY}>
+            <button type="button" onClick={openShareModal} disabled={busy !== null} className={PRIMARY}>
               {busy === "create" ? "Creating event…" : "Create event"}
             </button>
           </div>
         </section>
       </div>
+
+      {shareModalOpen && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="share-modal-heading"
+          className="fixed inset-0 z-50 grid place-items-center bg-ink/60 p-4"
+          onClick={() => { if (!busy) setShareModalOpen(false); }}
+        >
+          <div
+            className="hand-drawn w-full max-w-lg bg-paper p-6 text-ink shadow-xl sm:p-8"
+            onClick={(event) => event.stopPropagation()}
+          >
+            <h2 id="share-modal-heading" className="font-display text-3xl leading-tight">
+              Sharing options for participants
+            </h2>
+            <p className="mt-2 text-base text-ink-soft">
+              Choose where participants can share their badge and write a starter post message they can edit.
+            </p>
+
+            <div className="mt-6 space-y-3">
+              <div className="flex items-center justify-between rounded-xl border-2 border-ink bg-white px-4 py-3">
+                <div>
+                  <p className="text-lg font-semibold">LinkedIn</p>
+                  <p className="text-sm text-ink-soft">Show Share on LinkedIn with their badge &amp; post</p>
+                </div>
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={shareLinkedin}
+                  aria-label="Toggle LinkedIn sharing"
+                  onClick={() => setShareLinkedin((prev) => !prev)}
+                  className={`relative inline-flex h-7 w-13 shrink-0 cursor-pointer items-center rounded-full border-2 border-ink transition-colors ${shareLinkedin ? "bg-ink" : "bg-mist"}`}
+                >
+                  <span className={`inline-block size-5 rounded-full bg-signal transition-transform ${shareLinkedin ? "translate-x-6" : "translate-x-0.5"}`} />
+                </button>
+              </div>
+
+              <div className="flex items-center justify-between rounded-xl border-2 border-ink bg-white px-4 py-3">
+                <div>
+                  <p className="text-lg font-semibold">X (Twitter)</p>
+                  <p className="text-sm text-ink-soft">Show Share on X with their badge &amp; post</p>
+                </div>
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={shareX}
+                  aria-label="Toggle X sharing"
+                  onClick={() => setShareX((prev) => !prev)}
+                  className={`relative inline-flex h-7 w-13 shrink-0 cursor-pointer items-center rounded-full border-2 border-ink transition-colors ${shareX ? "bg-ink" : "bg-mist"}`}
+                >
+                  <span className={`inline-block size-5 rounded-full bg-signal transition-transform ${shareX ? "translate-x-6" : "translate-x-0.5"}`} />
+                </button>
+              </div>
+            </div>
+
+            <div className="mt-5">
+              <label htmlFor="organiser-post-message" className="block text-lg font-semibold">
+                Post message
+              </label>
+              <p className="text-sm text-ink-soft">
+                Prefilled for participants when they share — they can still edit it before posting.
+              </p>
+              <textarea
+                id="organiser-post-message"
+                rows={3}
+                maxLength={500}
+                value={postMessage}
+                onChange={(event) => {
+                  postMessageEdited.current = true;
+                  setPostMessage(event.target.value);
+                }}
+                placeholder="Excited to be part of this event! Here is my badge."
+                className="mt-2 block w-full rounded-lg border-2 border-ink bg-white px-3.5 py-2.5 text-base leading-normal text-ink outline-none focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-cobalt"
+              />
+            </div>
+
+            {error && <div className="mt-4"><Problem error={error} /></div>}
+
+            <div className="mt-6 flex flex-wrap justify-end gap-3">
+              <button
+                type="button"
+                disabled={busy !== null}
+                onClick={() => setShareModalOpen(false)}
+                className={SECONDARY}
+              >
+                Back
+              </button>
+              <button
+                type="button"
+                disabled={busy !== null}
+                onClick={create}
+                className={PRIMARY}
+              >
+                {busy === "create" ? "Creating event…" : "Confirm & create event"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </>
   );
 }

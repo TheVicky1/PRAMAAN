@@ -19,6 +19,8 @@ function setCookie(response: NextResponse, value: string, maxAge: number): void 
 
 export function logIn(response: NextResponse, { id, email, name }: Participant): void {
   setCookie(response, signToken("participant-session", { id, email, name }, TTL_SECONDS), TTL_SECONDS);
+  // Clear any organiser session in this browser so participant and organiser dashboards never overlap.
+  response.cookies.set({ ...sessionCookieOptions(0), value: "" });
 }
 
 export const logOut = (response: NextResponse) => setCookie(response, "", 0);

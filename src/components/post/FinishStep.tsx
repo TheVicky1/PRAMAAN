@@ -72,6 +72,23 @@ export function FinishStep({ made, canUndo, facts, angle, voice, about, platform
     return () => current.current.abort();
   }, []);
 
+  const shareConfig = facts.event.themeConfig?.shareConfig;
+  const enabledPlatforms = useMemo(
+    () =>
+      PLATFORMS.filter((id) => {
+        if (id === "linkedin" && shareConfig?.linkedin === false) return false;
+        if (id === "x" && shareConfig?.x === false) return false;
+        return true;
+      }),
+    [shareConfig?.linkedin, shareConfig?.x]
+  );
+
+  useEffect(() => {
+    if (enabledPlatforms.length > 0 && !enabledPlatforms.includes(platform)) {
+      onPlatform(enabledPlatforms[0]);
+    }
+  }, [enabledPlatforms, platform, onPlatform]);
+
   const caption = captionFor(text, platform, facts.event);
   const shape = PLATFORM[platform];
   const layer = editing && selected ? (layersOf(design, facts).find(({ id }) => id === selected) ?? null) : null;
@@ -200,7 +217,7 @@ export function FinishStep({ made, canUndo, facts, angle, voice, about, platform
           {onBack && <button type="button" onClick={onBack} className={LINK}>See all four again</button>}
           <Heading>{ANGLE_NAME[angle]}</Heading>
           {onVoice && <Chips legend="Written in" name="post-voice" options={[{ id: "english", label: "English" }, { id: "native", label: LANGUAGE_BY_CODE[about.languageCode].nativeName }]} value={voice === "native" ? "native" : "english"} onChange={onVoice} />}
-          <Chips legend="Post it on" name="post-platform" options={PLATFORMS.map((id) => ({ id, label: PLATFORM[id].name }))} value={platform} onChange={(id) => { onPlatform(id); setMessage(""); }} />
+          <Chips legend="Post it on" name="post-platform" options={enabledPlatforms.map((id) => ({ id, label: PLATFORM[id].name }))} value={platform} onChange={(id) => { onPlatform(id); setMessage(""); }} />
         </div>
 
         <section aria-label="Post it" className="order-3 space-y-3">

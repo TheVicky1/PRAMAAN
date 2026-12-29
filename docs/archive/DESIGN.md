@@ -64,4 +64,15 @@
 - **Unified Script Stack (`src/lib/fonts.ts`):** `Yatra One` (`--font-yatra`) for display headings, `Anek Latin` (`--font-anek-latin`) for UI copy, and 9 regional `Noto Sans` faces (`--font-native` stack) with `adjustFontFallback: false` and `unicode-range` subsetting so each script downloads only when rendered.
 - **HTML `lang` Tags (`src/lib/languages.ts`):** `htmlLang()` maps `od-IN` → `or` in DOM `lang` attributes so screen readers and font shaping select Odia accurately.
 - **Reduced Motion & WebGL Fallback:** Respects `prefers-reduced-motion` (disabling 3D camera flight, badge spin, and FAQ transitions) and falls back to engraved still `.webp` art when WebGL 2 is unavailable.
-- **Keyboard & Contrast:** Native `<fieldset>` radio groups (`LanguageShowcase`), native `<details name="faq">` accordions (`FaqFooter`), and high-contrast `outline-cobalt` / `outline-ink` focus rings (`FOCUS` token).
+- **Keyboard & Contrast:** Native `<fieldset>` radio groups (`LanguageShowcase`), native `<details name="faq">` accordions (`FaqFooter`), `Escape`-dismissible modals (`EventStudio`, `PostPreview`), SSR `<h1>` landmarks on all routes including `/app/participant`, and high-contrast `outline-cobalt` / `outline-ink` focus rings (`FOCUS` token).
+
+---
+
+## 4. Badge Preview Editor, Lanyard & 3-Band Participant Layout
+- **Interactive Badge Preview Editor (`EditableSlot.tsx`, `BadgePreview.tsx`):** Organisers in `/app/organiser/events/new` can drag any badge element (primary logo, up to 6 partner/sponsor logos, event title, name block, dynamic fields, issuer line, and custom text stickers) using pointer events with `touch-none` mobile protection and `onPointerCancel` cleanup. Double-clicking edits preview text, and `×` hides optional elements. Preview edits on the sample name (`layout.name.text`) are strictly isolated to preview mode (`!holder`) so issued participant badges always render the real holder's name.
+- **Theme-Matched Hanging Lanyard (`BadgeLanyard.tsx`):** Pure inline SVG lanyard strap, metal crimp, swivel clasp, and badge slot hole tinted with `themeConfig.primaryColor` and `themeConfig.accentColor`, rendered consistently across Event Studio preview, issued `IdCard`, and `SharePicture` PNG exports.
+- **Multi-Partner Logo Alignment (`LogoPicker.tsx`, `EventStudio.tsx`):** Supports 1 primary event logo (`events.logo_url`) plus up to 6 partner/sponsor logos (`themeConfig.partnerLogos`). Removing a partner logo automatically re-indexes saved `partner-logo:<index>` coordinates by URL and prunes orphaned layout keys.
+- **3-Band Approved Participant Page (`SentStep.tsx`, `SocialShareKit.tsx`):** Organizes the post-approval experience into three balanced visual bands:
+  1. **Band 1 (Hero):** Two-column grid pairing status/actions (`Make your post`, `My badges`, `Save your badge` card) on the left with the lanyard-mounted official `IdCard` + PDF/PNG download actions on the right.
+  2. **Band 2 (Ready-to-Post Share Kit):** Full-width framed card housing `SharePicture` (with lanyard, zero QR/PII), language toggle, prefilled caption box (seeded from `themeConfig.shareConfig.postMessage`), and organiser-controlled LinkedIn/X/WhatsApp buttons with automatic PNG download.
+  3. **Band 3 (Help Desk & Secondary Action):** Dedicated support/footer band keeping the primary badge and share actions uncluttered.
