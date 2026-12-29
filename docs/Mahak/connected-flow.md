@@ -28,6 +28,8 @@ Every page now has the same header. The landing page has the same menu over its 
 | Sharing | Two tools on the badge page | One studio. It asks "Have you been yet?", and "No, I'm going" makes a post in one tap |
 | Microphone and language | Two looks, and each page asked for the language | The same button and picker. A language picked on one page is remembered on the other |
 
+**My badges** opens without an account when this phone has a badge. It shows the newest badge with its post next to it and one main button. Other badges are short rows that open. An account is only needed to see badges on another phone. "Not you?" and signing out take every badge and post off the phone.
+
 - `src/components/post/visit-store.ts` keeps the post. Only a badge that "Not you?" can remove keeps one after the tab is closed. Photos are not saved.
 - `POST /api/name-intake` starts a badge from the name on a post. The person still checks it, and the organiser sees a note that there was no recording for this badge.
 
