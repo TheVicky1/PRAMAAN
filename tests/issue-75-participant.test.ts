@@ -149,7 +149,9 @@ describe("My badges", () => {
     cardId, status, languageCode: "ta-IN", fullNameEn: "Asha Rao", fullNameNative: "ஆஷா ராவ்", fields: { role: "Speaker" },
     event: { id: "11111111-1111-4111-8111-111111111111", name: "Vaigai Hack Night", themeConfig: { primaryColor: "#0b6f67", accentColor: "#ffc72c", badgeStyle: "arch", fields: ["name", "role"] }, logoUrl: null, hashtag: null, socialHandles: null, issuerName: "Meena" },
   });
-  const page = (badges: MyBadge[]) => renderToStaticMarkup(h(MyBadges, { name: "Asha", badges, origin: "https://p.example", leaving: false, onSignOut: () => {} }));
+  const nothing = () => {};
+  const page = (badges: MyBadge[], over: Partial<Parameters<typeof MyBadges>[0]> = {}) =>
+    renderToStaticMarkup(h(MyBadges, { name: "Asha", badges, origin: "https://p.example", leaving: false, savable: [], onLeave: nothing, onSave: nothing, onSignIn: nothing, ...over }));
 
   it("lets an approved badge be downloaded and posted", () => {
     const html = page([badge("valid")]);
@@ -160,6 +162,27 @@ describe("My badges", () => {
     const html = page([badge(status)]);
     expect(html).toContain(words);
     expect(html).not.toMatch(/Download PDF|QR code|\/post\/|[Ff]lagged/);
+  });
+
+  it("lets someone make a post while they wait", () => {
+    expect(page([badge("pending")])).toContain(`href="/post?event=${badge("pending").event.id}"`);
+    expect(page([badge("revoked")])).not.toContain("/post?event=");
+  });
+
+  it("shows one badge in full and the others as closed rows", () => {
+    const html = page([badge("valid"), badge("pending", FRIENDS)]);
+    expect(html).toContain("Other badges");
+    expect(html.match(/Issued by/g)).toHaveLength(1);
+    expect(html).toContain('aria-expanded="false"');
+    expect(page([badge("valid")])).not.toContain("Other badges");
+  });
+
+  it("needs no account for the badges on this phone, and offers one", () => {
+    const html = page([badge("valid")], { name: null, savable: [MINE] });
+    expect(html).toContain("Made on this phone");
+    expect(html).toContain("Save your badge");
+    expect(html).not.toMatch(/Signed in as|Sign out|Only on this phone/);
+    expect(page([badge("valid")], { savable: [MINE] })).toContain("Save it to your account");
   });
 
   it("says how to get a badge when there is none", () => {

@@ -11,10 +11,15 @@ vi.mock("@/lib/db/pool", () => ({ dbQuery: vi.fn() }));
 import { POST } from "@/app/api/name-intake/route";
 import { knownLanguage, pickedLanguage } from "@/components/app/language";
 import { me, type Me } from "@/components/app/me";
-import { forgetBadge } from "@/components/participate/forget";
-import { fromVoice } from "@/components/participate/flow";
+import { forgetBadge, forgetPhone } from "@/components/participate/forget";
+import { fromVoice, savedBadge, savedCaptions } from "@/components/participate/flow";
+import { claims } from "@/components/participant/claims";
+import { postEditor, postStep, postWithBadge } from "@/components/participant/links";
+import { phoneBadges, together } from "@/components/participant/phone-badges";
+import type { MyBadge } from "@/components/participant/participant-api";
+import { newDesign, startHistory } from "@/components/post/design";
 import { SpeakStep } from "@/components/participate/SpeakStep";
-import { draftKey, firstDraft, forStorage, type Saved } from "@/components/post/made";
+import { draftKey, firstDraft, forStorage, withoutBadge, type Saved } from "@/components/post/made";
 import { WhenStep } from "@/components/post/WhenStep";
 import { forgetPosts, giveToBadge, handoffFor, hasPost, onForgotten, readVisit, writeVisit } from "@/components/post/visit-store";
 import { dbQuery } from "@/lib/db/pool";
@@ -76,7 +81,7 @@ describe("a post made while waiting", () => {
     writeVisit(mine, saved());
     writeVisit({ cardId: CARD, eventId: null }, saved());
     localStorage.setItem(`pramaan-post:${OTHER}:${EVENT}`, "{}");
-    const told: string[] = [];
+    const told: (string | null)[] = [];
     onForgotten((cardId) => told.push(cardId));
     forgetBadge(EVENT, CARD);
     expect(told).toEqual([CARD]);
@@ -85,7 +90,7 @@ describe("a post made while waiting", () => {
   });
 
   it("stays on the screen when it was the organiser who removed the badge", () => {
-    const told: string[] = [];
+    const told: (string | null)[] = [];
     onForgotten((cardId) => told.push(cardId));
     forgetPosts(CARD, true);
     expect(told).toEqual([]);
@@ -106,6 +111,50 @@ describe("a post made while waiting", () => {
     expect(hasPost(OTHER, EVENT)).toBe(false);
     writeVisit(mine, forStorage(saved({ step: "choose", drafts: { "english:story": { state: "writing" } } })));
     expect(hasPost(CARD, EVENT)).toBe(false);
+  });
+
+  it("leaves nothing behind for the next person, also from an older event or without a badge", () => {
+    const OLD = "44444444-4444-4444-8444-444444444444";
+    savedBadge.write(OLD, OTHER);
+    savedBadge.write(EVENT, CARD);
+    savedCaptions.write(OTHER, { english: "Hi", native: "வணக்கம்" });
+    claims.write(OTHER, { token: "secret" });
+    me.write({ ...ME, cardId: OTHER, eventId: OLD });
+    writeVisit({ cardId: OTHER, eventId: OLD }, saved());
+    me.write(ME);
+    writeVisit(mine, saved());
+    writeVisit({ cardId: null, eventId: EVENT }, saved());
+    pickedLanguage.write("bn-IN");
+    localStorage.setItem("something-else", "kept");
+    const told: (string | null)[] = [];
+    onForgotten((cardId) => told.push(cardId));
+    forgetPhone();
+    expect([localStorage.length, localStorage.getItem("something-else"), sessionStorage.length]).toEqual([1, "kept", 0]);
+    expect([hasPost(OTHER, OLD), handoffFor(EVENT), claims.read(OTHER), told]).toEqual([false, null, null, [null]]);
+  });
+
+  it("clears the tab too when this phone has no badge", () => {
+    writeVisit({ cardId: null, eventId: EVENT }, saved());
+    pickedLanguage.write("bn-IN");
+    forgetPhone();
+    expect([handoffFor(EVENT), pickedLanguage.read()]).toEqual([null, null]);
+  });
+
+  it.each(['{"name":"X"}', "[]", "7", "{", '{"step":"finish","language":"ta-IN","name":"X","nameNative":"X","said":[],"drafts":{"english:story":{"state":"done"}}}'])("counts %s as nothing saved", (text) => {
+    sessionStorage.setItem(`pramaan-post:anyone:${EVENT}`, text);
+    expect([readVisit({ cardId: null, eventId: EVENT }), handoffFor(EVENT)]).toEqual([null, null]);
+  });
+
+  it("has one next step, in the same words on every page", () => {
+    me.write(ME);
+    expect(postStep(CARD, EVENT)).toEqual({ href: postEditor(CARD), label: "Make your post" });
+    writeVisit(mine, saved());
+    expect(postStep(CARD, EVENT)).toEqual({ href: postWithBadge(CARD), label: "Put it on your post" });
+    const drafts = { "english:story": { state: "done" as const, own: false, history: startHistory({ text: readyPost("story", "Vaigai", ["Hi"]), design: newDesign("badge") }) } };
+    writeVisit(mine, saved({ drafts }));
+    expect(postStep(CARD, EVENT)).toEqual({ href: postEditor(CARD), label: "Open your post" });
+    // A studio without a badge may not draw one.
+    expect(JSON.stringify(withoutBadge(drafts))).not.toContain('"template":"badge"');
   });
 
   it("works on a phone that refuses storage", () => {
@@ -136,6 +185,28 @@ describe("a badge that starts from a post", () => {
     closeTheTab();
     expect(hasPost(CARD, EVENT)).toBe(true);
     expect(handoffFor(EVENT)).toBeNull();
+  });
+});
+
+describe("the badges on this phone", () => {
+  it("are found without an account, and one that was removed is left out", async () => {
+    savedBadge.write(EVENT, CARD);
+    savedBadge.write(OTHER, OTHER);
+    vi.stubGlobal("fetch", vi.fn(async (url: string) => {
+      if (url.includes(OTHER)) return Response.json({ error: "gone" }, { status: 404 });
+      return Response.json(url.includes("/verify/")
+        ? { cardId: CARD, status: "valid", languageCode: "ta-IN", fullNameEn: "Kartik Rao", fullNameNative: "கார்த்திக் ராவ்", fields: {}, issuerName: "Meena", eventName: "Vaigai", issuedAt: null, audioUrl: null }
+        : { event: { id: EVENT, name: "Vaigai", themeConfig: { fields: [] }, prompt: "for the organiser", organiserId: "o" } });
+    }));
+    const found = await phoneBadges(new AbortController().signal);
+    expect(found).toMatchObject([{ cardId: CARD, status: "valid", event: { id: EVENT, issuerName: "Meena" } }]);
+    expect(JSON.stringify(found)).not.toContain("for the organiser");
+  });
+
+  it("join the account's, each once, with the newest on this phone first", () => {
+    const one = (cardId: string, status = "pending") => ({ cardId, status }) as MyBadge;
+    me.write(ME);
+    expect(together([one("a"), one(CARD, "valid")], [one(CARD), one("b")]).map(({ cardId, status }) => `${cardId} ${status}`)).toEqual([`${CARD} valid`, "b pending", "a pending"]);
   });
 });
 
@@ -236,6 +307,11 @@ describe("POST /api/name-intake", () => {
     expect(fromVoice(body).readBackToken).toBeTruthy();
     expect(s.transliterateName).not.toHaveBeenCalledWith(expect.objectContaining({ targetLanguageCode: "ta-IN" }));
     expect(s.transcribeSpeech).not.toHaveBeenCalled();
+  });
+
+  it("writes the name again when the two spellings are two people", async () => {
+    s.transliterateName.mockImplementation(async ({ targetLanguageCode }) => (targetLanguageCode === "en-IN" ? "Meena Sundaram" : "கார்த்திக் ராவ்"));
+    expect((await (await send({ fullNameNative: "மீனா சுந்தரம்" })).json()).cardDraft.fullNameNative).toBe("கார்த்திக் ராவ்");
   });
 
   it("writes the name again when the event uses another script", async () => {
