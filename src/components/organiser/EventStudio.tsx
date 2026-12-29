@@ -302,8 +302,8 @@ export function EventStudio({ issuerName }: { issuerName: string }) {
           </div>
         </div>
 
-        <div className="flex min-w-0 flex-col gap-5 max-lg:contents lg:sticky lg:top-4 lg:min-h-[calc(100svh-13rem)] lg:self-start">
-          <section aria-labelledby="preview-heading" className={`hand-drawn flex grow flex-col bg-mist p-5 sm:p-7 ${step === 0 ? "max-lg:hidden" : ""}`}>
+        <div className="flex min-w-0 flex-col gap-5 max-lg:contents lg:sticky lg:top-4 lg:min-h-[calc(100svh-13rem)] lg:max-h-[calc(100svh-12.5rem)] lg:self-start">
+          <section aria-labelledby="preview-heading" className={`hand-drawn flex grow flex-col bg-mist p-5 sm:p-7 lg:min-h-0 lg:overflow-y-auto ${step === 0 ? "max-lg:hidden" : ""}`}>
             <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
               <div>
                 <h2 id="preview-heading" className="text-lg font-semibold">Badge preview</h2>
