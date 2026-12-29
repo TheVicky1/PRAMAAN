@@ -170,7 +170,7 @@ describe("requests", () => {
 
 const nothing = () => {};
 const check = (draft: Draft, loadingSound = false, soundFailed = false) =>
-  renderToStaticMarkup(createElement(CheckStep, { event, draft, playing: false, loadingSound, soundFailed, onHear: nothing, onTap: nothing, onChange: nothing, onConfirm: nothing, onCorrection: nothing, onType: nothing, onLetter: nothing, onRestart: nothing }));
+  renderToStaticMarkup(createElement(CheckStep, { mode: "check", onMode: nothing, event, draft, playing: false, loadingSound, soundFailed, onHear: nothing, onTap: nothing, onChange: nothing, onConfirm: nothing, onCorrection: nothing, onType: nothing, onLetter: nothing, onRestart: nothing }));
 
 describe("the draft on the phone", () => {
   it("names what is missing", () => {
