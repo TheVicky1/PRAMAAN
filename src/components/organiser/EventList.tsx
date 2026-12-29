@@ -4,6 +4,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
+import { EventsOutline } from "@/components/app/Outlines";
 import type { EventConfig } from "@/types/pramaan";
 import { BadgeLanyard } from "./BadgeLanyard";
 import { BadgePreview } from "./BadgePreview";
@@ -60,7 +61,7 @@ export function EventList({ organiserName }: { organiserName: string }) {
       <div className="mt-4 has-[>*]:mb-4">
         <Problem error={error} onRetry={load} />
       </div>
-      {!events && !error && <p role="status" className="text-lg text-ink-soft">Loading your events…</p>}
+      {!events && !error && <EventsOutline />}
       {events?.length === 0 && (
         <div className="fill hand-drawn grid overflow-hidden bg-white lg:grid-cols-[2fr_3fr]">
           <div className="flex flex-col items-start justify-center p-6 sm:p-10 lg:p-14">
