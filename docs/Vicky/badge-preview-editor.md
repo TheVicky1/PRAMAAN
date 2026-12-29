@@ -120,3 +120,60 @@ Reorganized `/participate/[eventId]` (when `status === "valid"`) from an uneven 
 
 ---
 
+## 5. End-to-End Sequence Flows
+
+### 5.1 Drag, Edit, Persist & Render Flow (Organiser → PostgreSQL → Participant)
+```text
+Organiser (/app/organiser/events/new)
+  │
+  ├─► Hover over any Badge Preview slot (title, logo, name, field:college, partner-logo:0, issuer, custom:1)
+  │     └─► EditableSlot renders dashed cobalt outline + cursor-grab + floating [Edit | ×] toolbar
+  │
+  ├─► Pointer drag (onPointerDown -> setPointerCapture -> onPointerMove -> onPointerUp)
+  │     └─► Updates layout[slotId] = { x: clamp(-180..180), y: clamp(-240..240) }
+  │
+  ├─► Double-click or click [Edit]
+  │     └─► Swaps slot to inline <input>; Enter/blur saves layout[slotId].text (syncs Event Name if slot === "title")
+  │
+  ├─► Click [×] Delete
+  │     └─► custom:* removed from layout; built-in slot sets hidden: true (restorable via "Reset layout")
+  │
+  ├─► Click "Create event" -> Opens centered Share Settings Modal (LinkedIn ON/OFF, X ON/OFF, Post Message)
+  │
+  ▼
+POST /api/events
+  ├─► ThemeSchema (Zod) validates layout bounds, partnerLogos (<= 6, LogoSchema), shareConfig
+  ├─► assertNotGovIdLookalike() enforces anti-impersonation guard
+  └─► Persists theme_config JSONB in PostgreSQL `events` table
+  │
+  ▼
+Participant (/participate/[eventId]) & Verifier (/verify/[cardId])
+  ├─► BadgePreview renders WITHOUT `editable` prop -> zero grab cursors, zero toolbars
+  ├─► Applies exact translate(x, y), custom text, hidden flags, partnerLogos, and <BadgeLanyard />
+  └─► SocialShareKit reads shareConfig (shows only enabled platforms, prefills Post Message, auto-downloads PNG)
+```
+
+### 5.2 Organiser vs. Participant Mutual Session Exclusion Flow
+```text
+Browser with Organiser session (`pramaan_session`)
+  │
+  ├─► User signs in or registers as Participant (`POST /api/participant/login` or `/register`)
+  │     ├─► Sets `pramaan_participant` (HttpOnly, SameSite=Lax, 7d TTL, purpose="participant-session")
+  │     └─► Immediately expires `pramaan_session` (`Max-Age=0`)
+  │
+  └─► Participant visits `/participate/[eventId]` or `/app/participant`
+        ├─► `SiteHeader` hides `Organisers` button (`participantSpace === true`)
+        └─► Direct navigation to `/app/organiser` shows Organiser Sign-In form (`AuthPanel`), never organiser data
+
+Browser with Participant session (`pramaan_participant`)
+  │
+  ├─► User signs in or registers as Organiser (`POST /api/auth/login` or `/register`)
+  │     ├─► Sets `pramaan_session` (HttpOnly, SameSite=Lax, 7d TTL)
+  │     └─► Immediately expires `pramaan_participant` (`Max-Age=0`)
+  │
+  └─► Organiser visits `/app/organiser`
+        └─► `SiteHeader` hides `Get a badge`, `Make a post`, and `My badges` (`organising === true`)
+```
+
+---
+
