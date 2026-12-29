@@ -10,7 +10,7 @@ import { applyChange, firstDraft, ownEvent } from "@/components/post/made";
 import { QuestionStep } from "@/components/post/QuestionStep";
 import { TypeBox } from "@/components/post/TalkStep";
 import { resetRateLimits } from "@/lib/intake/guards";
-import { ownSpelling } from "@/lib/post/names";
+import { nearestInStory, ownSpelling } from "@/lib/post/names";
 import type { PostText } from "@/lib/post/posts";
 import { understand, writePost } from "@/lib/post/writer";
 
@@ -36,6 +36,10 @@ describe("the event", () => {
     // Part of the college's name is in the story, but that is not an event.
     expect(await eventOf(MARATHI, "mr-IN", "Sangam Hackathon", "संगम")).toBe("");
     expect(await eventOf(MARATHI, "mr-IN", "Sangam Hackathon", "संगम Institute of Technology")).toBe("");
+    // The college itself is in the story, and it is still not the event.
+    expect(await eventOf(MARATHI, "mr-IN", "Sangam Institute of Technology", "संगम Institute of Technology")).toBe("");
+    expect(await eventOf("I study at Gomti University and built an app.", "hi-IN", "Gomti University", "Gomti University")).toBe("");
+    expect(await eventOf("We won at the Gomti College Tech Fest.", "hi-IN", "Gomti College Tech Fest", "Gomti College Tech Fest")).toBe("Gomti College Tech Fest");
   });
 
   it("is kept when the story has it, in either script", async () => {
@@ -86,9 +90,22 @@ describe("the person's own name", () => {
       expect(await listen(MARATHI, { ...JYOTSNA, name: "ज्योत्स्ना देशमुख" })).toMatchObject({ name: "Jyotsna Deshmukh", nameNative: "ज्योत्स्ना देशमुख" });
     });
 
+    it("is taken from the story when the model copied nothing", async () => {
+      expect(await listen(MARATHI, { ...JYOTSNA, nameHeard: null })).toMatchObject({ name: "Jyotsna Deshmukh", nameNative: "ज्योत्स्ना देशमुख" });
+    });
+
     it("is converted when they wrote it in English letters", async () => {
       expect(await listen("My name is Jyotsna Deshmukh.", { ...JYOTSNA, nameHeard: "Jyotsna Deshmukh" })).toMatchObject({ name: "Jyotsna Deshmukh", nameNative: "ज्योतस्ना देशमुख" });
     });
+  });
+
+  it("is found in the story from a spelling that is a little off", () => {
+    expect(nearestInStory(MARATHI, "ज्योतस्ना देशमुख")).toBe("ज्योत्स्ना देशमुख");
+    expect(nearestInStory("என் பெயர் கார்த்திக் ராஜா. நான் காவேரி ஹேக்கத்தானில் வந்தேன்.", "கார்திக் ராஜா")).toBe("கார்த்திக் ராஜா");
+    // Nothing close: another person's name is not theirs.
+    expect(nearestInStory("मेरी दोस्त फ़ातिमा ने सेंसर बनाया।", "अनुराधा त्रिपाठी")).toBeNull();
+    expect(nearestInStory("My name is Jyotsna.", "ज्योत्स्ना")).toBeNull();
+    expect(nearestInStory(MARATHI, "")).toBeNull();
   });
 
   it("is a spelling to keep only when the story has it", () => {

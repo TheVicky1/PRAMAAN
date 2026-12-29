@@ -333,6 +333,9 @@ export async function understand(said: string, languageCode: LanguageCode, deps:
   return { name, nameNative, event, question: known(parsed.data.question, 200), names };
 }
 
+const PLACE = /\b(institute|college|university|school|academy|vidyalaya|vidyapeeth|polytechnic)\b/;
+const GATHERING = /(fest|hack|summit|conf|meet|mela|utsav|expo|cup|day|week|night|workshop|bootcamp|jam|con\b|challenge|olympiad|convention|sammelan)/;
+
 /**
  * The event, or nothing when the story does not have it. The model answers in
  * English letters and the story can be in any script, so it also copies the
@@ -341,6 +344,8 @@ export async function understand(said: string, languageCode: LanguageCode, deps:
 function saidEvent(said: string, event: string, copied: string, languageCode: LanguageCode): string {
   // People type names without capitals.
   const [story, name, copy] = [said, event, copied].map((text) => text.toLowerCase());
+  // Where someone studies or works is not what they went to, unless the name says it is a fest or a meet.
+  if (PLACE.test(name) && !GATHERING.test(name)) return "";
   if (isIn(story, name)) return event;
   // A name with more words than the copy, or without its English words, is not what was said.
   const same = copy.split(/\s+/).length >= name.split(/\s+/).length && (copy.match(/[a-z0-9]+/g) ?? []).every((word) => isIn(name, word));
