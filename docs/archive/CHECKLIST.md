@@ -33,27 +33,27 @@
 - [x] Participant No-Login Mobile UI (`/participate/[eventId]`, `/participate/demo`) (Harshita, `#17`)
 - [x] Participant sign-in + "My badges" (`/app/participant`) + APIs (`/api/participant/*`) (Harshita & Abhinav for Vicky, `#73`, `#75`)
 - [x] Dual-Script Card Renderer (`IdCard.tsx`) + PNG/PDF Download (Harshita, `#21`)
-- [x] Public QR Verification Page (`/verify/[cardId]`) with `VALID`/`REVOKED`/`EXPIRED` + *"Hear this name"* (`/api/verify/[cardId]/audio`) (Harshita, `#21`, `#61`)
-- [x] Public Event Page (`/event/[eventId]`) + Post Studio (`/post`, 4 angles, Talking/Moving Post, `PostPreview`) (Harshita, Abhinav & Mahak, `#21`, `#72`, `#74`, `#82`, `#94`)
+- [x] Public QR Verification Page (`/verify/[cardId]`) with `VALID`/`REVOKED`/`EXPIRED` + *"Hear this name"* (`/api/verify/[cardId]/audio`) (Harshita, `#21`, PR `#61`)
+- [x] Public Event Page (`/event/[eventId]`) + Post Studio (`/post`, 4 angles, Talking/Moving Post, `PostPreview`) (Harshita, Abhinav & Mahak, `#21`, `#72`, `#74`, `#82`, PR `#94`)
 
 ## Phase 4: Agnipariksha — Indian Name Trial Suite (Dec 27–28)
 - [x] Consent-first Volunteer Submission Portal (`/agnipariksha/submit`) (Harshita, `#18`)
 - [x] 4-Step Batch Runner (`Hear`, `Read`, `Write`, `Say`) + `105B` respelling proposer (Mahak, `#22`)
 - [x] Owner Judgment UI (`/agnipariksha/judge` — *"That is my name"*) + Gap Number calculation (Mahak, `#22`)
-- [x] Public Scoreboard (`/agnipariksha`) + Sarvam Feedback Report export (`/api/agnipariksha/report`) + Naam Yatra (`/yatra`) (Mahak & Abhinav, `#23`, `#65`)
+- [x] Public Scoreboard (`/agnipariksha`) + Sarvam Feedback Report export (`/api/agnipariksha/report`) + Naam Yatra (`/yatra`) (Mahak, `#23`, `#57`, PR `#65`)
 - [ ] Confirm accepted respellings populate `pronunciation_fixes` and improve PRAMAAN read-back (Abhinav + Mahak)
 
 ## Phase 5: Add-On 5 Sarvam Products (Dec 28 — Only When Core 6 Is 100% Solid)
-- [x] **Content Studio:** 10s consented voice cloning on `/verify/[cardId]` (`src/lib/sarvam/voices.ts`, `/api/voice-clone`) (Abhinav, `#14`)
+- [x] **Content Studio:** consented voice cloning API (`src/lib/sarvam/voices.ts`, `/api/voice-clone`) stores a voice id on the card; API only, no screen yet, and `/verify/[cardId]` still speaks with Bulbul (Abhinav, `#14`)
 - [x] **Token Factory:** Second-opinion model disagreement flagging in `/api/doc-intake` (`src/lib/sarvam/token-factory.ts`) (Abhinav, `#13`)
-- [x] **Dictate:** Organiser spoken bulk roster import (`/api/dictate-roster`, `src/lib/sarvam/dictate.ts`) (Abhinav, `#14`)
-- [x] **Voice Agents:** Event help-desk web widget (`HelpDesk.tsx`) + `/api/voice-agent/status` & `/session/[...path]` (Mahak, `#19` — live call still to verify with `VOICE_AGENT_*`)
+- [x] **Dictate:** Organiser spoken bulk roster import (`/api/dictate-roster`, `src/lib/sarvam/dictate.ts`); API only, no screen yet (Abhinav, `#14`)
+- [x] **Voice Agents:** Event help-desk web widget (`HelpDesk.tsx`) + `/api/voice-agent/status` & `/session/[...path]` (Mahak, `#19`; one live call verified on the deployed site on 29 Dec, see `docs/Mahak/issue-19.md`)
 - [x] **Cowork:** `/api/mcp` MCP connector for organiser chat approvals (Vicky, Issue #11, PR #33 & #35)
 - [x] Talking Post: voice API and on-device video maker, tested in desktop Chrome, real phone still to check (Abhinav, `#74`)
 - [x] Moving Post: Picture or Video choice in the post studio, tested in desktop Chrome, real phone still to check (Abhinav, `#82`)
 
 ## Phase 6: 10-Language QA, Polish & Submission (Dec 28–29)
-- [ ] Test & check off all 10 languages end-to-end (`hi-IN`, `ta-IN`, `te-IN`, `kn-IN`, `ml-IN`, `bn-IN`, `mr-IN`, `gu-IN`, `pa-IN`, `od-IN`/`or-IN`) (Mahak, `#19`)
+- [ ] Test & check off all 10 languages end-to-end (`hi-IN`, `ta-IN`, `te-IN`, `kn-IN`, `ml-IN`, `bn-IN`, `mr-IN`, `gu-IN`, `pa-IN`, `od-IN`/`or-IN`) (Mahak, `#19`). Run on 29 Dec: 8 of 10 pass. Telugu and Malayalam are open, see `docs/Mahak/issue-19.md`
 - [ ] Verify every Sarvam product claimed in submission is visibly called in public code
 - [ ] Verify zero secrets in repo, zero source document retention, gov-ID blocklist active, and no-login intake size/rate-limit guards active
 - [ ] Fill in the team's 2-line real personal story (Section 1) for `/` and demo video intro
